@@ -617,6 +617,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 
 /* ===== Tooltip & menu ===== */
 .tooltip { position: fixed; z-index: 50; pointer-events: none; display: flex; gap: 8px; align-items: flex-start; }
+.tooltip[hidden] { display: none; }
 .tt-card {
   position: relative; width: 250px; padding: 10px 12px; border-radius: 9px;
   background: linear-gradient(#1f262d, #13171b); border: 2px solid var(--rc, var(--edge-hi));

@@ -958,11 +958,39 @@ button.op-hud { font: inherit; font-size: 12px; color: var(--text); }
 @keyframes op-belt { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } to { transform: translateX(72px); opacity: 0; } }
 .op-turn { animation: op-turn 14s ease-in-out infinite; }
 @keyframes op-turn { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(16deg); } }
+/* Ambient life. Effects that only make sense while moving start invisible, so reduced motion
+   (which stops every animation) simply leaves them out. */
+.op-chase { animation: op-chase 1.44s linear infinite; opacity: .35; }
+@keyframes op-chase { 0%, 30%, 100% { opacity: .35; } 8% { opacity: 1; } }
+.op-sweep { animation: op-sweep 7s ease-in-out infinite alternate; }
+@keyframes op-sweep { from { transform: rotate(-35deg); } to { transform: rotate(35deg); } }
+.op-twinkle { animation: op-twinkle 9s steps(1) infinite; }
+@keyframes op-twinkle { 0%, 88%, 100% { filter: none; } 90%, 94% { filter: brightness(.25); } 92% { filter: none; } }
+.op-cloud { animation: op-cloud 80s linear infinite; }
+@keyframes op-cloud { from { transform: translateX(-450px); } to { transform: translateX(1650px); } }
+.op-mote { opacity: 0; animation: op-mote 8s ease-in-out infinite; }
+@keyframes op-mote { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .75; } 100% { opacity: 0; transform: translate(var(--dx), -60px); } }
+.op-weld { opacity: 0; animation: op-weld 2.1s steps(1) infinite; }
+@keyframes op-weld { 0% { opacity: 1; } 6% { opacity: .2; } 10% { opacity: 1; } 16%, 100% { opacity: 0; } }
+.op-halo { opacity: 0; transform-box: fill-box; transform-origin: center; animation: op-halo 1.8s ease-out infinite; }
+@keyframes op-halo { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
+.op-burst circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: op-burst-ring 1.2s ease-out forwards; }
+@keyframes op-burst-ring { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(2.6); } }
+.op-burst text { opacity: 0; font: 22px var(--head); fill: #ffd27a; text-anchor: middle; paint-order: stroke; stroke: #14181d; stroke-width: 5px; animation: op-burst-text 1.8s ease-out forwards; }
+@keyframes op-burst-text { 0% { opacity: 0; transform: translateY(20px); } 20%, 70% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-24px); } }
+/* arriving: the yard's buildings drop into place one after another */
+.op-enter .op-pop { animation: op-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i) * 70ms); transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes op-pop { from { opacity: 0; transform: translateY(-26px) scale(.9); } }
+.op-plot:active .op-lift { transform: translateY(-1px) scale(.98); transition-duration: .05s; }
 /* a building's own screen */
 .op-crumb { cursor: pointer; opacity: .75; font-size: 15px; }
 .op-crumb:hover { opacity: 1; text-decoration: underline; }
 .op-sep { opacity: .6; font-size: 15px; }
 .op-screen { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 10px; }
+.op-screen.op-enter { animation: op-zoom .24s ease-out; }
+@keyframes op-zoom { from { opacity: 0; transform: scale(.97); } }
+.op-map.op-enter { animation: op-fade .3s ease-out; }
+@keyframes op-fade { from { opacity: 0; } }
 .op-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
 .op-back { align-self: flex-start; }
 .op-stage {

@@ -47,7 +47,23 @@ const DEFS = `<defs>
   ${rad('opYard', [[0, '#7a5c3c'], [.55, '#5c4631'], [1, '#36261a']], 'cx=".55" cy=".4" r=".62"')}
   ${rad('opDusk', [[0, '#f6a95b', .38], [.45, '#f6a95b', .08], [1, '#6a3b4c', 0]], 'cx=".82" cy=".05" r=".9"')}
   ${rad('opHaze', [[.45, '#2a1622', 0], [1, '#2a1622', .85]], 'cx=".5" cy=".5" r=".75"')}
+  <linearGradient id="opBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".42"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>
+  ${rad('opCloud', [[0, '#1e0f19', .34], [.6, '#1e0f19', .16], [1, '#1e0f19', 0]])}
 </defs>`;
+
+// Welding flashes on a construction site: little star bursts that flicker at staggered times.
+const welds = pts => pts.map(([x, y], i) => `<g class="op-weld" style="animation-delay:${(i * .7).toFixed(1)}s" transform="translate(${x} ${y})">
+  <circle r="16" fill="url(#opWin)"/><path d="M-7 0 H7 M0 -7 V7 M-4 -4 L4 4 M4 -4 L-4 4" stroke="#fff6c8" stroke-width="2" stroke-linecap="round"/><circle r="2.5" fill="#fff"/></g>`).join('');
+
+// A little scavenger rover, top-down and facing +x, hauling scrap around the yard.
+const ROVER = `<g transform="scale(1.1)"><rect x="-13" y="-8" width="30" height="20" rx="5" fill="#1e0f19" opacity=".45"/>
+  <rect x="-15" y="-12" width="7" height="5" rx="1.5" fill="#20252b" stroke="${OL}" stroke-width="1.5"/><rect x="7" y="-12" width="7" height="5" rx="1.5" fill="#20252b" stroke="${OL}" stroke-width="1.5"/>
+  <rect x="-15" y="7" width="7" height="5" rx="1.5" fill="#20252b" stroke="${OL}" stroke-width="1.5"/><rect x="7" y="7" width="7" height="5" rx="1.5" fill="#20252b" stroke="${OL}" stroke-width="1.5"/>
+  <rect x="-16" y="-9" width="32" height="18" rx="5" fill="url(#opTSteel)" stroke="${OL}" stroke-width="2.5"/>
+  <rect x="-13" y="-6" width="15" height="12" rx="2" fill="#2a3038" stroke="${OL}" stroke-width="1.5"/>
+  <rect x="-11" y="-5" width="6" height="5" rx="1" fill="#bc6c3c" stroke="${OL}" stroke-width="1"/><circle cx="-2" cy="2" r="2.6" fill="#a9b5c1" stroke="${OL}" stroke-width="1"/>
+  <rect x="5" y="-6" width="8" height="12" rx="2" fill="#c99634" stroke="${OL}" stroke-width="1.5"/><circle cx="9" cy="0" r="1.8" fill="#5ee7ff"/>
+  <path d="M16 -5 L52 -16 L52 16 L16 5 Z" fill="url(#opBeam)"/></g>`;
 
 // box: front face (w × h) under a roof (w × d); white L-shaped rim light like the drone's highlight stroke.
 const box = (x, w, h, d, top, front, r = 6) =>
@@ -89,7 +105,7 @@ SPR.workshop = building => {
   s += `<g class="op-sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round"><path d="M-24 3 l-6 -8 M-20 3 l3 -9 M-16 5 l8 -4"/></g>`;
   s += at(116, 8, box(-16, 32, 8, 22, C.wood, C.woodF) + `<rect x="-8" y="-26" width="10" height="7" rx="1.5" fill="${C.steelT}" stroke="${OL}" stroke-width="2"/>`);
   s += at(-100, 14, box(-12, 24, 9, 16, C.wood, C.woodF));
-  if (building) s += `<path d="M10 -128 H78 V-50 L24 -58 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + scaffold(-94, -142, 94, 8);
+  if (building) s += `<path d="M10 -128 H78 V-50 L24 -58 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + scaffold(-94, -142, 94, 8) + welds([[-90, -96], [60, -138], [90, -20]]);
   return s;
 };
 
@@ -107,7 +123,7 @@ SPR.recycler = building => {
   s += `<circle cx="46" cy="-17" r="5" fill="#6bffa8" stroke="${OL}" stroke-width="2"/>${glow(46, -17, 16, 'GlowG', .7)}`;
   s += `<rect x="70" y="-66" width="24" height="18" fill="${C.darkF}" stroke="${OL}" stroke-width="3"/>`;
   s += at(108, -40, box(-11, 22, 9, 16, C.steelT, C.steelF)) + at(124, -10, box(-11, 22, 9, 16, C.rustT, C.rustF)) + at(98, -6, box(-11, 22, 9, 16, C.steelT, C.steelF));
-  if (building) s += `<path d="M10 -138 H70 V-50 L20 -60 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + scaffold(-84, -150, 84, 2);
+  if (building) s += `<path d="M10 -138 H70 V-50 L20 -60 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + scaffold(-84, -150, 84, 2) + welds([[-80, -110], [40, -146], [80, -30]]);
   return s;
 };
 
@@ -134,7 +150,7 @@ SPR.dock = (_, look) => {
   s += `<path d="M-80 -92 A90 66 0 0 1 60 -122" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3" stroke-linecap="round"/>`;
   s += `<ellipse cx="0" cy="-62" rx="78" ry="58" fill="none" stroke="${OL}" stroke-width="10"/><ellipse cx="0" cy="-62" rx="78" ry="58" fill="none" stroke="#c99634" stroke-width="6" stroke-dasharray="18 10"/>`;
   s += `<g transform="translate(0 -62) scale(1 .78)" fill="#c99634" stroke="${OL}" stroke-width="3" opacity=".85"><path d="M-30 -36 h14 v28 h32 v-28 h14 v72 h-14 v-30 h-32 v30 h-14 z"/></g>`;
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; s += `<circle cx="${f(Math.cos(a) * 88)}" cy="${f(-62 + Math.sin(a) * 66)}" r="3" fill="#f2f5f8" stroke="${OL}" stroke-width="1.5" class="op-blink${i % 2 ? ' op-b2' : ''}"/>`; }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; s += `<circle cx="${f(Math.cos(a) * 88)}" cy="${f(-62 + Math.sin(a) * 66)}" r="3" fill="#f2f5f8" stroke="${OL}" stroke-width="1.5" class="op-chase" style="animation-delay:${(i * .18).toFixed(2)}s"/>`; }
   s += `<path d="M112 -38 C112 -20 96 -24 86 -36" fill="none" stroke="${OL}" stroke-width="5"/>` + at(112, -30, box(-10, 20, 22, 16, C.darkT, C.darkF) + `<rect x="-5" y="-17" width="10" height="7" fill="#7de8ff" opacity=".8"/>`);
   s += `<ellipse cx="0" cy="-60" rx="24" ry="10" fill="#1e0f19" opacity=".45"/>`;
   if (look) s += `<g class="op-hover"><svg x="-46" y="-178" width="92" height="86" viewBox="0 0 142 132" overflow="visible">${droneSVG(look, 'opdk').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg></g>`;
@@ -182,7 +198,11 @@ const DEC = {
     `<ellipse cx="22" cy="-30" rx="12" ry="9" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/><circle cx="22" cy="-30" r="2.5" fill="${OL}"/><circle cx="0" cy="-24" r="3" fill="#ff4d4d" class="op-blink"/>`,
   generator: () => shadow(-24, 48, 12, 28) + box(-24, 48, 12, 28, C.steelT, C.steelF) + `<path d="M-16 -34 H8 M-16 -28 H8" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/><circle cx="16" cy="-30" r="4" fill="${OL}"/>` +
     `<g transform="translate(16 -32)"><circle r="6" fill="#8a9098" class="op-smoke"/></g><circle cx="16" cy="-6" r="2.5" fill="#6bffa8"/>`,
-  tower: () => pool(0, 6, 44, .25) + `<rect x="-12" y="-36" width="34" height="36" rx="3" fill="#1e0f19" opacity=".4"/>` + box(-16, 32, 12, 26, C.darkT, C.darkF) + `<rect x="-8" y="-32" width="16" height="12" rx="2" fill="${C.wood}" stroke="${OL}" stroke-width="2"/><circle cx="0" cy="-26" r="2.5" fill="#ffd98a" class="op-blink"/>`,
+  // `aim`: degrees towards the yard; the searchlight sweeps ±35° around it.
+  tower: (aim, delay) => pool(0, 6, 44, .25) + `<rect x="-12" y="-36" width="34" height="36" rx="3" fill="#1e0f19" opacity=".4"/>` + box(-16, 32, 12, 26, C.darkT, C.darkF) +
+    `<rect x="-8" y="-32" width="16" height="12" rx="2" fill="${C.wood}" stroke="${OL}" stroke-width="2"/>` +
+    `<g transform="translate(0 -26) rotate(${aim})"><g class="op-sweep" style="animation-delay:${delay}s"><path d="M4 -4 L150 -34 Q162 0 150 34 L4 4 Z" fill="url(#opBeam)"/></g></g>` +
+    `<circle cx="0" cy="-26" r="3" fill="#fff3c4" stroke="${OL}" stroke-width="1.5"/>`,
 };
 
 // ---- Map ----
@@ -215,7 +235,7 @@ function backdrop() {
     s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="3" fill="${rnd() < .5 ? '#4a3240' : '#3d2a37'}" stroke="#1c1118" stroke-width="3"/>`;
     s += `<path d="M${f(x + 4)} ${f(y + h * .5)} H${f(x + w - 4)}" stroke="#1c1118" stroke-opacity=".5" stroke-width="2"/>`;
     s += `<path d="M${f(x + 5)} ${f(y + h - 6)} V${f(y + 5)} H${f(x + w - 6)}" fill="none" stroke="#f6a95b" stroke-opacity=".16" stroke-width="2"/>`;
-    if (rnd() < .45) { const wx = x + 10 + rnd() * (w - 30), wy = y + 8 + rnd() * (h - 24); s += `<rect x="${f(wx)}" y="${f(wy)}" width="12" height="9" fill="#ffd98a" opacity="${f(.35 + rnd() * .5)}"/><circle cx="${f(wx + 6)}" cy="${f(wy + 4)}" r="18" fill="url(#opWin)" opacity=".35"/>`; }
+    if (rnd() < .45) { const wx = x + 10 + rnd() * (w - 30), wy = y + 8 + rnd() * (h - 24); s += `<rect x="${f(wx)}" y="${f(wy)}" width="12" height="9" fill="#ffd98a" opacity="${f(.35 + rnd() * .5)}"${rnd() < .35 ? ` class="op-twinkle" style="animation-delay:${f(rnd() * -9)}s"` : ''}/><circle cx="${f(wx + 6)}" cy="${f(wy + 4)}" r="18" fill="url(#opWin)" opacity=".35"/>`; }
     if (rnd() < .3) s += `<path d="M${f(x + w * .55)} ${f(y)} l${f(w * .2)} ${f(h * .32)} l${f(w * .25)} ${f(-h * .08)} V${f(y)} Z" fill="#2a1c25" stroke="#1c1118" stroke-width="2"/>`;
   }
   // yard: packed dirt lit warm in the middle, tyre-track lanes from the pad to every plot
@@ -241,36 +261,67 @@ function backdrop() {
 function badge(x, y, p) {
   if (p.empty) return `<g class="op-lvb"><circle cx="${x}" cy="${y}" r="13" fill="#1b2127" stroke="#8b97a4" stroke-width="2" stroke-dasharray="4 3"/><text x="${x}" y="${y}" fill="#8b97a4">+</text></g>`;
   const ring = p.building ? '#ffb020' : p.canUp ? '#5fe07a' : '#8b97a4';
-  let s = `<g class="op-lvb"><circle cx="${x}" cy="${y}" r="15" fill="#1b2127" stroke="${OL}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="12" fill="none" stroke="${ring}" stroke-width="2.5"${p.building ? ' stroke-dasharray="5 3"' : ''}/><text x="${x}" y="${y}">${p.lv}</text></g>`;
+  let s = p.canUp && !p.building ? `<circle class="op-halo" cx="${x}" cy="${y}" r="15" fill="none" stroke="#5fe07a" stroke-width="3"/>` : '';
+  s += `<g class="op-lvb"><circle cx="${x}" cy="${y}" r="15" fill="#1b2127" stroke="${OL}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="12" fill="none" stroke="${ring}" stroke-width="2.5"${p.building ? ' stroke-dasharray="5 3"' : ''}/><text x="${x}" y="${y}">${p.lv}</text></g>`;
   if (p.alert) s += `<g class="op-alert"><circle cx="${x - 26}" cy="${y}" r="11" fill="#c4521f" stroke="${OL}" stroke-width="2.5"/><text x="${x - 26}" y="${y}">${p.alert}</text></g>`;
   return s;
 }
 
-// `info[id]`: { name, lv, building, canUp, alert, locked, empty } for each plot; `look`: droneLook().
-export function outpostMapSVG(info, look) {
-  let s = `<svg class="op-svg" viewBox="110 0 980 ${MAP_H}" preserveAspectRatio="xMidYMid meet" aria-label="Outpost">${DEFS}${backdrop()}`;
+// The rover's errand: in through the gate, up the lane to the Workshop, wait, drive back, wait.
+const ROVER_PATH = 'M600 738 L600 548 L472 474 L418 338 L472 474 L600 548 L600 738';
+function rover(calm) {
+  if (calm) return `<g transform="translate(600 600) rotate(-90)">${ROVER}</g>`;   // reduced motion: parked
+  return `<g pointer-events="none">${ROVER}<animateMotion dur="34s" repeatCount="indefinite" rotate="auto" path="${ROVER_PATH}"
+    calcMode="linear" keyPoints="0;0.5;0.5;1;1" keyTimes="0;0.38;0.5;0.88;1"/></g>`;
+}
+// Ambient life over the yard: cloud shadows drifting past and warm dust motes rising.
+let air = null;
+function ambience() {
+  if (air) return air;
+  const rnd = mulberry32(5);
+  let s = [[320, 170, 70, 0], [560, 230, 95, -40], [140, 150, 82, -62]].map(([y, r, d, o]) =>
+    `<g class="op-cloud" style="animation-duration:${d}s;animation-delay:${o}s"><ellipse cx="0" cy="${y}" rx="${r * 1.5}" ry="${r}" fill="url(#opCloud)"/></g>`).join('');
+  for (let i = 0; i < 18; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * .85;
+    s += `<circle class="op-mote" cx="${f(CX + Math.cos(a) * RX * r)}" cy="${f(CY + Math.sin(a) * RY * r)}" r="${f(1.4 + rnd() * 1.4)}" fill="#ffd98a"
+      style="--dx:${f(rnd() * 40 - 20)}px;animation-delay:${f(rnd() * -8)}s;animation-duration:${f(6 + rnd() * 4)}s"/>`;
+  }
+  return (air = s);
+}
+
+// `info[id]`: { name, lv, building, canUp, alert, burst, locked, empty } for each plot; `look`: droneLook().
+// `calm`: reduced motion (CSS stops the rest; the rover's SMIL path has to be left out here).
+export function outpostMapSVG(info, look, calm) {
+  let s = `<svg class="op-svg" viewBox="110 0 980 ${MAP_H}" preserveAspectRatio="xMidYMid meet" aria-label="Outpost">${DEFS}${backdrop()}${rover(calm)}`;
+  let pop = 0;
   const items = PLOTS.map(pl => ({ y: pl.y, pl }));
   const deco = [[DEC.mast(), 462, 150], [DEC.flood(), 482, 500], [DEC.flood(), 718, 500], [DEC.generator(), 200, 300],
     [DEC.tires(), 182, 420], [DEC.drums(), 712, 316], [DEC.scrap(), 1030, 450], [DEC.scrap(), 205, 500]];
   const site = PLOTS.find(pl => info[pl.id] && info[pl.id].building && pl.crane);
   if (site) deco.push([crane(site.crane[2]), site.crane[0], site.crane[1]]);
   deco.forEach(([str, x, y]) => items.push({ y, str: at(x, y, str) }));
-  for (const a of [Math.PI * 1.25, Math.PI * 1.75, Math.PI * .22, Math.PI * .78]) items.push({ y: CY + Math.sin(a) * RY, str: at(f(CX + Math.cos(a) * RX), f(CY + Math.sin(a) * RY + 8), DEC.tower()) });
+  [Math.PI * 1.25, Math.PI * 1.75, Math.PI * .22, Math.PI * .78].forEach((a, i) => {
+    const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY, aim = f(Math.atan2(CY - y, CX - x) * 180 / Math.PI);
+    items.push({ y, str: at(f(x), f(y + 8), DEC.tower(aim, -i * 2.3)) });
+  });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) {
     if (!it.pl) { s += it.str; continue; }
     const pl = it.pl, p = info[pl.id], h = pl.hit;
     const action = p.locked || p.empty ? 'opPeekMenu' : pl.id === 'dock' ? 'openExplore' : 'opOpen';
     s += `<g class="op-plot${p.locked ? ' locked' : ''}" data-action="${action}" data-b="${pl.id}" tabindex="0" role="button" aria-label="${p.name}"><g transform="translate(${pl.x} ${pl.y})">`;
-    s += `<g class="op-lift">${SPR[pl.id](p.building, look)}</g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
+    s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
     if (pl.badge) s += badge(pl.badge[0], pl.badge[1], p);
+    // a finished upgrade: a ring bursts out of the building and its new level floats up
+    if (p.burst) s += `<g class="op-burst" pointer-events="none"><circle cx="0" cy="-70" r="60" fill="none" stroke="#ffd27a" stroke-width="6"/>
+      <text x="0" y="-150">LEVEL ${p.lv}!</text></g>`;
     const tw = p.name.length * 7.6 + 24;
     s += `<g class="op-tag"><rect x="${f(-tw / 2)}" y="16" width="${f(tw)}" height="22" rx="7"/><text x="0" y="27">${p.locked ? '🔒 ' : ''}${p.name}</text></g></g></g>`;
   }
   s += at(556, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3)) + at(644, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3));
   s += `<rect x="570" y="720" width="60" height="8" rx="2" fill="${C.amber}" stroke="${OL}" stroke-width="2.5"/><path d="M582 721 v6 M596 721 v6 M610 721 v6" stroke="${OL}" stroke-width="5"/>`;
   // atmosphere, like the Explore scene: low dusk sun from the top-right, plum haze at the edges
-  s += `<g pointer-events="none"><rect x="-700" y="-500" width="${MAP_W + 1400}" height="${MAP_H + 1000}" fill="url(#opDusk)"/><rect x="-200" y="-200" width="${MAP_W + 400}" height="${MAP_H + 400}" fill="url(#opHaze)"/></g>`;
+  s += `<g pointer-events="none">${ambience()}<rect x="-700" y="-500" width="${MAP_W + 1400}" height="${MAP_H + 1000}" fill="url(#opDusk)"/><rect x="-200" y="-200" width="${MAP_W + 400}" height="${MAP_H + 400}" fill="url(#opHaze)"/></g>`;
   return s + '</svg>';
 }
 

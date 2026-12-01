@@ -660,7 +660,11 @@ const OP_PEEK = {
 // `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
 export function showOutpost(id, bld) {
   if (id != null) { ui.wsSel = +id; bld = 'workshop'; }
-  if (bld !== undefined) ui.opBld = bld === 'map' ? null : bld;
+  if (bld !== undefined) {
+    if (bld === 'map' && ui.opBld) ui.opEnter = true;   // back from a building: the yard drops in again
+    if (bld !== 'map' && bld !== ui.opBld) ui.opScreenEnter = true;   // a building's screen zooms in once
+    ui.opBld = bld === 'map' ? null : bld;
+  }
   setView('outpost');
   refreshOutpost();
 }
@@ -675,6 +679,7 @@ function setView(v) {
   if ((ui.view || 'explore') === v) return;
   ui.view = v;
   const op = v === 'outpost';
+  if (op) ui.opEnter = true;
   $('outpostView').hidden = !op;
   $('exploreView').hidden = op;
   $('exploreBtn').classList.toggle('active', !op);
@@ -697,6 +702,13 @@ function opInfo() {
   const workshop = bld('workshop'), recycler = bld('recycler'), sets = fuseGroups(state.inv).length;
   if (state.retune) workshop.alert = '!';
   if (sets) recycler.alert = sets;
+  // A level that went up since the last look celebrates for a moment on the map.
+  const now = Date.now(), seen = ui.opSeen || (ui.opSeen = { ...state.outpost });
+  for (const [b, p] of [['workshop', workshop], ['recycler', recycler]]) {
+    if (p.lv > seen[b]) ui.opBurst = { b, until: now + 2000 };
+    seen[b] = p.lv;
+    if (ui.opBurst && ui.opBurst.b === b && now < ui.opBurst.until) p.burst = true;
+  }
   return { workshop, recycler, dock: { name: 'Drone Dock' }, empty: { name: 'Empty plot', empty: true },
     hydro: { name: 'Hydroponics', locked: true }, bay: { name: 'Expedition Bay', locked: true } };
 }
@@ -709,11 +721,14 @@ function refreshOutpost() {
   if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
   const view = $('outpostView'), b = ui.opBld, bd = state.build;
   if (!b) {
-    const info = opInfo(), look = droneLook(), key = JSON.stringify([info, look]);
+    const info = opInfo(), look = droneLook(), calm = reducedMotion(), key = JSON.stringify([info, look, calm]);
     if (ui.opKey !== key) {
       ui.opKey = key;
+      // Buildings drop in only when you arrive, not when the map redraws for a change.
+      const enter = ui.opEnter ? ' op-enter' : '';
+      ui.opEnter = false;
       setHTML($('ribbon'), '<span>🏚️</span>Outpost');
-      setHTML(view, `<div class="op-map">${outpostMapSVG(info, look)}
+      setHTML(view, `<div class="op-map${enter}">${outpostMapSVG(info, look, calm)}
         <div class="op-hud op-title">🏚️ Scrapyard Outpost</div>
         <button class="op-hud op-away" data-action="openExplore" id="opAway" title="Back to Explore"></button>
         <div id="opCrew"></div></div>`);
@@ -728,7 +743,8 @@ function refreshOutpost() {
     ui.opKey = null;
     const B = BUILDINGS[b];
     setHTML($('ribbon'), `<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>${B.icon}</span>${B.name}`);
-    setHTML(view, opScreenHTML(b));
+    setHTML(view, opScreenHTML(b, ui.opScreenEnter));
+    ui.opScreenEnter = false;
   }
   const sc = $('wsScrap');
   if (sc) sc.textContent = fmt(state.scrap);
@@ -738,10 +754,10 @@ function refreshOutpost() {
   if (bd && fill) fill.style.width = (100 - Math.max(0, bd.left) / BUILD_TIME[state.outpost[bd.b] + 1] * 100) + '%';
 }
 // A building's screen: its picture and card on the left, its tools on the right.
-function opScreenHTML(b) {
+function opScreenHTML(b, enter) {
   const building = !!state.build && state.build.b === b;
   const tools = b === 'workshop' ? workshopHTML() : recyclerHTML();
-  return `<div class="op-screen">
+  return `<div class="op-screen${enter ? ' op-enter' : ''}">
     <div class="op-side">
       <button class="op-back" data-action="opBack">◀ Back to the Outpost</button>
       <div class="op-stage">${buildingSVG(b, building)}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>

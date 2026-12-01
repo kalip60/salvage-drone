@@ -456,7 +456,6 @@ select {
 .coach-skip { opacity: .7; }
 .coach-skip:hover { opacity: 1; }
 .coach-ack { border-color: var(--amber); color: var(--amber); }
-.coach-ack:disabled { opacity: .35; cursor: default; }
 .coach-ack[hidden], .coach-skip[hidden] { display: none; }
 
 /* ===== Cargo-full alert ===== */

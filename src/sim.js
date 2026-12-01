@@ -85,11 +85,9 @@ export function makeSignature(key, lvl, tier = 0) {
   return item;
 }
 
-// Starting kit: a junk arm so the first fights feel snappy, and enough scrap for its first upgrade
-// (the tutorial's upgrade step).
+// Starting kit: a junk arm so the first fights feel snappy.
 export function giveStarterKit() {
   state.equipped.arm = { id: state.nextId++, slot: 'arm', r: 0, lvl: 1, up: 0, dmg: 'kinetic', name: 'Bent Nail Driver', stats: { atk: 3 } };
-  state.scrap = Math.max(state.scrap, Math.ceil(upgradeCost(state.equipped.arm)));
 }
 
 // ============================================================
@@ -377,10 +375,14 @@ export function catchRoller(golden) {
 }
 
 // ---- Tutorial ----
-// The prompt to show now, or null. Steps never advance on their own: the player presses Next.
+// The prompt to show now, or null. Advances past steps that are already done.
 export function tutorialStep() {
   const t = state.tut;
   const shown = st => t.drops >= st.drops && (!st.ready || st.ready(state, rt));
+  while (t.step < TUTORIAL.length && shown(TUTORIAL[t.step]) && TUTORIAL[t.step].done(state)) {
+    t.step++;
+    if (t.step === TUTORIAL.length && !t.skipped) log('🎓 Tutorial complete. The city is yours to strip.', 'big');
+  }
   if (t.skipped || t.step >= TUTORIAL.length || !shown(TUTORIAL[t.step])) return null;
   return TUTORIAL[t.step];
 }
@@ -393,12 +395,10 @@ export function coachStep() {
   return TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state)) || null;
 }
 export const isTip = st => TIPS.includes(st);
-// Can the coach bubble's button be pressed? Explanation steps and tips always; action steps once done.
-export const canAck = st => !!st && (st.ack || st.done(state));
-// "Next" on a tutorial step, or "Got it" on a tip.
+// "Got it" on an explanation-only step or a tip.
 export function ackTutorial() {
   const st = coachStep();
-  if (!canAck(st)) return;
+  if (!st || !st.ack) return;
   if (isTip(st)) { state.tut.tips.push(st.id); return; }
   state.tut.step++;
   if (state.tut.step === TUTORIAL.length) log('🎓 Tutorial complete. Follow your 🎯 objective from here.', 'big');

@@ -693,6 +693,39 @@ with only today's grafts, at the old level (the Outpost counterfactual now keeps
 - Idle and returning: no real change; the idle outliers (not done in 96 h) are seed noise both ways.
 - Not yet decided: whether to lengthen the active run (to ~3 h?) before tuning grafts.
 
+**Playtest (2026-12-01):** full run in **~2h15m** with signature parts only: no upgrades, almost no
+buildings, no fusing, just re-forge. The greenhouse opened around 1h30m; one harvest, and it wasn't
+clear where the sap went or what to do with it.
+- The sim bot plays a different game: it spends ~92% of its scrap on upgrades. Signature parts
+  (Military+, ×1.1, boss drops +5 item levels) plus re-forge are enough alone, so upgrades, buildings
+  and fusing are optional. A slower curve has to slow *this* player too, so pricier upgrades alone won't do.
+- Grafts can't reach a signature-only build: **signature parts have no graft socket** (the Workshop
+  only says so once one is selected). Sap shows in the tray's Sap list and on the jar shelf and is spent
+  in Workshop → 🌿 Graft; the only pointer is one line in the trough details. One harvest gives 3–5 sap
+  for a 5-sap graft, and the 🌿 tip waits for 5 of one kind, so a first harvest can leave you with sap
+  and no hint.
+- Direction: **slow the whole curve** toward ~3 h rather than raising boss HP. Measure first.
+
+### 5.6 Balance checks (next)
+Build these into `tools/sim.mjs` before changing any numbers, so "~3 h" becomes targets the sim checks.
+1. **Playstyle bots** (`--bot`): today's optimiser, plus **sig** (signature parts + re-forge only, no
+   upgrades, buildings or fusing, like the playtest) and maybe **casual** (equips drops, upgrades a little,
+   ignores the Outpost). A curve change has to move them all.
+2. **Power breakdown per gate:** the drone's damage and HP when stuck, split into level, base part stats,
+   upgrades, re-forge, signature perks and grafts, so it's clear which number to turn.
+3. **System knockouts:** one run per system removed (upgrades, fusing, buildings, re-forge, greenhouse),
+   reporting how much slower each is. A system worth ~0 isn't pulling its weight. Generalises
+   `--no-outpost` / `--no-hydro`.
+4. **Unlock → payoff:** for each system, time from unlock to its first real effect (first re-forge, first
+   graft, first fusion…) against the run time left. Flags "unlocked, never paid off" (the greenhouse in
+   the playtest).
+5. **Zone pacing:** each zone's share of the run, so a slower curve spreads out instead of piling onto
+   the last boss.
+
+**Targets for the retune** (after the checks exist): every bot finishes the active run in ~3 h, no system
+is worth ~0, and grafts are in use well before the end. Open: whether signature parts get a graft socket,
+and the sap UX (pointer to the Workshop, first-harvest tip). Fix `fightEstimate` to count the Lotus heal.
+
 ### Decisions *(2026-12-01)*
 - ✔️ **Payoff = grafts (option B),** not flat % bonuses or timed buffs. The seed book reward stays small
   and capped.
@@ -803,7 +836,8 @@ become normal unlocks instead.
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
-5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
+5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G) — **next: 5.6 balance
+   checks**, then slow the whole curve to ~3 h
 6. Re-balance with the sim after each phase, then Phase 6/7 content
 
 ## Open questions for us

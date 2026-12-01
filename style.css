@@ -221,7 +221,9 @@ select {
 .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plv { color: #9fd0ff; white-space: nowrap; }
 .unit.enemy .plv { color: #ffb0a8; }
-.plate .bar { height: 9px; }
+.plate .bar { height: 16px; border-radius: 6px; }
+.plate .fill { border-radius: 5px; }
+.plate .bar-text { font-size: 12px; line-height: 14px; letter-spacing: .2px; }
 .sprite { position: relative; display: grid; place-items: center; }
 .sprite.drone { width: 120px; height: 110px; animation: bob 2s ease-in-out infinite; }
 .sprite.mob {
@@ -841,6 +843,8 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .unit { width: 130px; bottom: 6%; }
   .plate { min-width: 100px; max-width: 130px; padding: 3px 6px 4px; }
   .plate-top { font-size: 11px; }
+  .plate .bar { height: 14px; }
+  .plate .bar-text { font-size: 11px; line-height: 12px; }
   .sprite.mob { font-size: 56px; height: 80px; }
   .sprite.mob.boss { font-size: 72px; height: 90px; }
   .sprite.mob.art { width: 84px; height: 78px; }

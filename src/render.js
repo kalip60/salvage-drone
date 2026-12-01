@@ -15,6 +15,7 @@ import {
   ownedPart, chooseRetune, fuseLevel, bulkSalvageable,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
+import { outpostMapSVG, buildingSVG } from './outpost.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -299,7 +300,7 @@ export function renderPanels() {
   renderLogsBadge();
   $('outpostBtn').hidden = !outpostOpen(state);
   $('outpostBadge').hidden = !state.retune;
-  if (ui.outpost && !$('modal').hidden) refreshOutpost();
+  if (ui.view === 'outpost') refreshOutpost();
   const sel = $('autoSalvage');
   if (document.activeElement !== sel) {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
@@ -542,7 +543,6 @@ export function closeMenu() { $('ctx').hidden = true; }
 // ============================================================
 // `cls` is an extra class for the box (e.g. 'wide-box'); every call resets it.
 export function showModal(html, cls = '') {
-  ui.outpost = false;
   $('modalBody').innerHTML = html;
   $('modalBody')._html = html;   // keeps setHTML (refreshOutpost) in sync
   $('modalBody').parentElement.className = 'modalbox' + (cls ? ' ' + cls : '');
@@ -648,29 +648,110 @@ export function lootModal(lvl = state.lvl) {
     <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>
     ${farmBtn}`);
 }
-// ---- Outpost: Workshop (plan 4.1). Pick a part, then Retune (arms) or Re-forge. A paid retune
-// waiting for its pick takes over the panel until the player chooses. ----
-// `tab`: 'workshop' | 'recycler' (default: the last one shown).
-export function outpostModal(id, tab) {
-  if (id != null) ui.wsSel = +id;
-  if (tab) ui.opTab = tab;
-  if (!ui.outpost || $('modal').hidden) showModal('', 'wide-box outpost-box');   // already open: keep the scroll position
-  ui.outpost = true;
+// ---- Outpost city view: the centre column shows the compound instead of the scene and cargo (the
+// drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and
+// re-forge) and Recycler (plan 4.2, fusing), each under its building card (plan 4.3).
+// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler'.
+const OP_PEEK = {
+  empty: ['🏗️ Empty plot', 'Cleared ground for a future building.'],
+  hydro: ['🌱 Hydroponics', 'Coming later: grow the last plants on Earth. One sprout is still alive in there…'],
+  bay: ['🚚 Expedition Bay', 'Coming later: send scavenger sub-drones out on timed runs.'],
+};
+// `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
+export function showOutpost(id, bld) {
+  if (id != null) { ui.wsSel = +id; bld = 'workshop'; }
+  if (bld !== undefined) ui.opBld = bld === 'map' ? null : bld;
+  setView('outpost');
   refreshOutpost();
 }
-// Re-rendered from renderPanels while open; the scrap count is set separately so the HTML (and the
-// buttons under the cursor) only changes when something that matters does.
+export function showExplore() { setView('explore'); }
+// Esc steps back from a building to the map; returns whether it did anything.
+export function outpostBack() {
+  if (ui.view !== 'outpost' || !ui.opBld) return false;
+  showOutpost(null, 'map');
+  return true;
+}
+function setView(v) {
+  if ((ui.view || 'explore') === v) return;
+  ui.view = v;
+  const op = v === 'outpost';
+  $('outpostView').hidden = !op;
+  $('exploreView').hidden = op;
+  $('exploreBtn').classList.toggle('active', !op);
+  $('outpostBtn').classList.toggle('active', op);
+  ui.opKey = null;
+  if (!op) setHTML($('ribbon'), '<span>🧭</span>Explore');
+}
+export function opPeek(b, x, y) {
+  const [title, text] = OP_PEEK[b];
+  showMenu(`<div class="ctx-title">${title}</div><div class="op-peek">${text}</div>`, x, y);
+}
+// What the map shows for each plot.
+function opInfo() {
+  const cap = buildCap(state), bd = state.build;
+  const bld = b => {
+    const l = state.outpost[b];
+    return { name: BUILDINGS[b].name, lv: l, building: !!bd && bd.b === b,
+      canUp: !bd && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
+  };
+  const workshop = bld('workshop'), recycler = bld('recycler'), sets = fuseGroups(state.inv).length;
+  if (state.retune) workshop.alert = '!';
+  if (sets) recycler.alert = sets;
+  return { workshop, recycler, dock: { name: 'Drone Dock' }, empty: { name: 'Empty plot', empty: true },
+    hydro: { name: 'Hydroponics', locked: true }, bay: { name: 'Expedition Bay', locked: true } };
+}
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
 export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
 export function setFuseSelection(ids) { ui.fuseSel = ids; }
+// Re-rendered from renderPanels while open. The map SVG is only rebuilt when something drawn on it
+// changes; scrap, timers and progress bars are set separately so the buttons under the cursor stay put.
 function refreshOutpost() {
-  setHTML($('modalBody'), outpostHTML());
+  if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
+  const view = $('outpostView'), b = ui.opBld, bd = state.build;
+  if (!b) {
+    const info = opInfo(), look = droneLook(), key = JSON.stringify([info, look]);
+    if (ui.opKey !== key) {
+      ui.opKey = key;
+      setHTML($('ribbon'), '<span>🏚️</span>Outpost');
+      setHTML(view, `<div class="op-map">${outpostMapSVG(info, look)}
+        <div class="op-hud op-title">🏚️ Scrapyard Outpost</div>
+        <button class="op-hud op-away" data-action="openExplore" id="opAway" title="Back to Explore"></button>
+        <div id="opCrew"></div></div>`);
+    }
+    const z = ZONES[zoneOf(state.lvl)];
+    setHTML($('opAway'), `<span class="op-dot"></span>Scrappy · ${z.icon} ${z.name} ${stageOf(state.lvl)}/10 <span class="op-go">🧭 Explore</span>`);
+    setHTML($('opCrew'), bd
+      ? `<button class="op-hud op-crew" data-action="opOpen" data-b="${bd.b}" title="Open the ${BUILDINGS[bd.b].name}">🏗️ ${BUILDINGS[bd.b].name} → level ${state.outpost[bd.b] + 1}
+          <span class="op-crew-bar"><span class="fill" id="opBuildFill"></span></span><b id="opBuildLeft"></b></button>`
+      : `<div class="op-hud op-crew idle">🏗️ Crew idle</div>`);
+  } else {
+    ui.opKey = null;
+    const B = BUILDINGS[b];
+    setHTML($('ribbon'), `<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>${B.icon}</span>${B.name}`);
+    setHTML(view, opScreenHTML(b));
+  }
   const sc = $('wsScrap');
   if (sc) sc.textContent = fmt(state.scrap);
-  // Construction progress ticks every refresh without rebuilding the panel.
-  const bd = state.build, left = $('opBuildLeft'), fill = $('opBuildFill');
+  // Construction progress ticks every refresh without rebuilding anything.
+  const left = $('opBuildLeft'), fill = $('opBuildFill');
   if (bd && left) left.textContent = fmtTime(Math.max(0, Math.ceil(bd.left)));
   if (bd && fill) fill.style.width = (100 - Math.max(0, bd.left) / BUILD_TIME[state.outpost[bd.b] + 1] * 100) + '%';
+}
+// A building's screen: its picture and card on the left, its tools on the right.
+function opScreenHTML(b) {
+  const building = !!state.build && state.build.b === b;
+  const tools = b === 'workshop' ? workshopHTML() : recyclerHTML();
+  return `<div class="op-screen">
+    <div class="op-side">
+      <button class="op-back" data-action="opBack">◀ Back to the Outpost</button>
+      <div class="op-stage">${buildingSVG(b, building)}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>
+      ${buildingHTML(b)}
+    </div>
+    <div class="op-main panel">
+      <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap${b === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>
+      ${tools}
+    </div>
+  </div>`;
 }
 // A building's card at the top of its tab: level, perks, and the next upgrade or its progress.
 function buildingHTML(b) {
@@ -710,17 +791,10 @@ function wsPartHead(it) {
     <div><div class="ws-name" style="color:${rar.color}">${escapeHTML(it.name)}${it.up ? ' +' + it.up : ''}</div>
     <div class="muted ws-sub">${rar.name} ${SLOTS[it.slot].name} · L${it.lvl}${on ? ' · <b>Equipped</b>' : ''}${it.rt ? ` · retuned ${it.rt}×` : ''}</div></div></div>`;
 }
-function outpostHTML() {
-  if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
-  const r = state.retune;
-  const tab = r ? 'workshop' : ui.opTab || 'workshop';
-  const sets = fuseGroups(state.inv).length;
-  const tabBtn = (id, label, badge = '') => `<button class="op-tab${tab === id ? ' on' : ''}" data-action="opTab" data-tab="${id}" ${r ? 'disabled' : ''}>${label}${badge}</button>`;
-  const head = `<h2>🏚️ Outpost</h2>
-    <div class="op-tabs">${tabBtn('workshop', '🛠️ Workshop')}${tabBtn('recycler', '♻️ Recycler', sets ? `<span class="op-badge">${sets}</span>` : '')}</div>
-    <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap${tab === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>`;
-  if (tab === 'recycler') return head + buildingHTML('recycler') + recyclerHTML();
-
+// Workshop tools (plan 4.1): pick a part, then Retune (arms) or Re-forge. A paid retune waiting for
+// its pick takes over the panel until the player chooses.
+function workshopHTML() {
+  const r = state.retune, head = '';
   if (r) {
     const it = ownedPart(r.id);
     const card = d => `<button class="ws-offer" data-action="wsChoose" data-dmg="${d}" style="--dc:${DMG[d].color}">
@@ -735,7 +809,7 @@ function outpostHTML() {
   const eq = Object.keys(SLOTS).map(k => state.equipped[k]).filter(Boolean);
   const inv = [...state.inv].sort((a, b) => !!b.dmg - !!a.dmg || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const sel = ownedPart(ui.wsSel) || state.equipped.arm || eq[0] || inv[0];
-  if (!sel) return `${head}${buildingHTML('workshop')}<p class="muted">No parts to work on yet.</p>`;
+  if (!sel) return '<p class="muted">No parts to work on yet.</p>';
   ui.wsSel = sel.id;
   const tiles = list => list.map(it => tileHTML(it, `data-action="wsPick" data-id="${it.id}" title="${escapeAttr(it.name)}"`, it === sel ? ' on' : '')).join('');
 
@@ -758,8 +832,7 @@ function outpostHTML() {
       <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`;
   }
 
-  return `${head}${buildingHTML('workshop')}
-    <div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
+  return `<div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
     ${inv.length ? `<div class="ws-label">Cargo</div><div class="ws-grid">${tiles(inv)}</div>` : ''}
     <div class="ws-detail">${wsPartHead(sel)}
       <div class="tt-stats ws-stats">${statLines(sel)}</div>

@@ -15,7 +15,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, outpostModal, fuseSelection, setFuseSelection, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, fuseSelection, setFuseSelection, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -108,23 +108,26 @@ document.addEventListener('click', ev => {
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;
     case 'openWiki': wikiModal(); return;
-    case 'openOutpost': closeMenu(); hideTip(); outpostModal(el.dataset.id, el.dataset.id ? 'workshop' : undefined); return;
-    case 'opTab': outpostModal(null, el.dataset.tab); return;
+    case 'openOutpost': closeMenu(); hideTip(); $('modal').hidden = true; showOutpost(el.dataset.id, el.dataset.id ? 'workshop' : 'map'); return;
+    case 'openExplore': showExplore(); return;
+    case 'opOpen': showOutpost(null, el.dataset.b); return;
+    case 'opBack': showOutpost(null, 'map'); return;
+    case 'opPeekMenu': opPeek(el.dataset.b, ev.clientX + 4, ev.clientY + 4); return;
     case 'opBuild': startBuild(el.dataset.b); break;
     case 'fzToggle': {
       const id = +el.dataset.id, sel = fuseSelection();
       setFuseSelection(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
-      outpostModal(); return;
+      showOutpost(); return;
     }
-    case 'fzPick': setFuseSelection(fuseSuggest(el.dataset.slot, +el.dataset.r)); outpostModal(); return;
-    case 'fzClear': setFuseSelection([]); outpostModal(); return;
+    case 'fzPick': setFuseSelection(fuseSuggest(el.dataset.slot, +el.dataset.r)); showOutpost(); return;
+    case 'fzClear': setFuseSelection([]); showOutpost(); return;
     case 'fzFuse': {
       const ids = fuseSelection(), sets = [...new Set(ids.flatMap(id => loadoutsUsing(id).map(l => l.name)))];
       if (sets.length && !confirm(`Some of these parts are used in ${sets.join(', ')}. Fuse them anyway?`)) return;
       if (fuse(ids)) setFuseSelection([]);
       break;
     }
-    case 'wsPick': outpostModal(el.dataset.id); return;
+    case 'wsPick': showOutpost(el.dataset.id); return;
     case 'wsRetune': retune(+el.dataset.id); break;
     case 'wsChoose': chooseRetune(el.dataset.dmg || null); break;
     case 'wsReforge': reforge(+el.dataset.id); break;
@@ -161,7 +164,11 @@ setInterval(() => {
   if (!$('tooltip').hidden && (!tipEl || !tipEl.isConnected || !tipEl.matches(':hover'))) { tipEl = null; hideTip(); }
 }, 150);
 document.addEventListener('keydown', ev => {
-  if (ev.key === 'Escape') { closeMenu(); $('modal').hidden = true; }
+  if (ev.key === 'Escape') {
+    const busy = !$('modal').hidden || !$('ctx').hidden;
+    closeMenu(); $('modal').hidden = true;
+    if (!busy) outpostBack();   // nothing else open: step out of an Outpost building
+  }
   if ((ev.key === 'm' || ev.key === 'M') && !ev.target.closest('input, textarea, select')) {
     toggleMute();
     const t = $('muteToggle'); if (t) t.checked = state.muted;

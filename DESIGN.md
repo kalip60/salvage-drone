@@ -133,6 +133,15 @@ Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Stati
 Opens after the first boss (🏚️ in the sidebar, or 🛠️ Workshop… in a part's menu). Scrap buys choices
 about parts, never raw stats.
 
+- **City view:** the Outpost replaces the scene and cargo in the centre column with a top-down map of
+  the compound (the drone keeps fighting; a chip shows where, and 🧭 goes back). Fixed plots inside a
+  scrap wall: Workshop, Recycler, the Drone Dock with Scrappy in its current parts (tap = back to
+  Explore), an empty plot, and locked Hydroponics / Expedition Bay plots for later phases. Level badges:
+  green ring = can upgrade now, amber dashes = under construction (plus scaffolding and a crane); an
+  alert shows a waiting retune offer or full fusion sets. Tapping a building opens its screen (picture,
+  building card, tools); Esc or the ribbon goes back to the map. Art: `src/outpost.js`, in the Suburb
+  dusk palette with the drone's shading.
+
 - **Retune** (arms only): pay, then pick one of 2 random damage types (never the current one) or keep
   the current type. Each retune of the same part costs ×1.5 more. Offers show matchups in the
   frontier zone. A paid offer waits (and survives reloads) until picked.

@@ -466,6 +466,12 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
 - Battle-log line when a level finishes; the welcome-back screen shows construction finished offline.
 - **Save v12 → v13** adds `outpost: { workshop, recycler }` and `build`.
 
+### 4.3b Outpost city view ✅
+- The Outpost is no longer a modal: it swaps the centre column (scene + cargo) for a top-down map of the
+  compound, Travian-style, while the drone keeps fighting. Buildings open their own screens (the old
+  Workshop / Recycler tabs, each under its building card). Locked plots tease Hydroponics (Phase 5) and
+  the Expedition Bay (Phase 6). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
+
 ### 4.4 Sim pass
 - Bot uses Retune (picks the type the frontier boss is weak to, if offered), Re-forge on its boss arm,
   auto-fuse, and building upgrades.

@@ -907,9 +907,81 @@ html.reduce-motion .unit.player.down::before, html.reduce-motion .unit.player.do
 @keyframes rmFadeOut { to { opacity: 0; } }
 @keyframes rmFadeIn { from { opacity: 0; } }
 
+/* ===== Outpost city view: replaces the scene + cargo in the centre column (art in outpost.js) ===== */
+.explore-view:not([hidden]) { display: contents; }
+.op-view:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.op-map {
+  position: relative; flex: 1; min-height: 380px; overflow: hidden; border-radius: 10px;
+  border: 2px solid var(--edge); box-shadow: 0 8px 20px #0009; background: #2a1c25;
+}
+.op-map > .op-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.op-hud {
+  position: absolute; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 8px;
+  background: #0b0e11d9; border: 1px solid #ffffff1f; box-shadow: 0 3px 10px #0008; font-size: 12px; white-space: nowrap;
+}
+button.op-hud { font: inherit; font-size: 12px; color: var(--text); }
+.op-title { top: 10px; left: 50%; transform: translateX(-50%); font-family: var(--head); font-size: 14px; }
+.op-away { top: 10px; right: 10px; color: #9fd0ff; border-color: #4aa8ff55; }
+.op-away .op-go { color: var(--text); padding: 1px 7px; border-radius: 5px; background: #ffffff14; }
+.op-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; box-shadow: 0 0 6px #ff5a4e; animation: blink 1s steps(1) infinite; }
+.op-crew { bottom: 10px; left: 10px; }
+.op-crew.idle { color: var(--muted); }
+.op-crew-bar { width: 110px; height: 9px; border-radius: 5px; background: #000; border: 1px solid var(--edge-hi); overflow: hidden; }
+.op-crew-bar .fill { display: block; height: 100%; width: 0; background: repeating-linear-gradient(-45deg, #ffb020 0 6px, #c07800 6px 12px); transition: width .4s linear; }
+.op-plot { cursor: pointer; outline: none; }
+.op-plot .op-lift { transition: transform .15s ease, filter .15s ease; }
+.op-plot:hover .op-lift, .op-plot:focus-visible .op-lift { transform: translateY(-4px); filter: drop-shadow(0 0 1.5px #ffd27a) drop-shadow(0 0 10px #ffb02088); }
+.op-plot.locked .op-lift { filter: saturate(.3) brightness(.82); }
+.op-plot.locked:hover .op-lift { filter: saturate(.3) brightness(.9) drop-shadow(0 0 1.5px #8b97a4); }
+.op-tag { opacity: 0; transition: opacity .15s; pointer-events: none; }
+.op-plot:hover .op-tag, .op-plot:focus-visible .op-tag { opacity: 1; }
+.op-tag rect { fill: #0b0e11d9; stroke: #ffb020; }
+.op-tag text { font: 700 13px var(--body); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+.op-lvb text, .op-alert text { font: 17px var(--head); fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #14181d; stroke-width: 3px; }
+.op-alert text { font-size: 13px; }
+.op-peek { font-size: 12px; color: var(--muted); max-width: 230px; padding: 2px 4px 4px; line-height: 1.45; }
+.op-smoke { animation: op-smoke 3.4s ease-out infinite; }
+@keyframes op-smoke { from { transform: translate(0, 0) scale(.6); opacity: .55; } to { transform: translate(10px, -46px) scale(1.5); opacity: 0; } }
+.op-spin { animation: op-spin 4s linear infinite; }
+.op-spin.op-rev { animation-direction: reverse; animation-duration: 3s; }
+@keyframes op-spin { to { transform: rotate(360deg); } }
+.op-flicker { animation: op-flick .16s ease-in-out infinite alternate; }
+@keyframes op-flick { to { opacity: .72; } }
+.op-sparks { animation: op-sparks .9s steps(1) infinite; }
+@keyframes op-sparks { 0% { opacity: 1; } 30% { opacity: 0; } 60% { opacity: .8; } 80% { opacity: 0; } }
+.op-blink { animation: blink 1.2s steps(1) infinite; }
+.op-blink.op-b2 { animation-delay: .6s; }
+.op-hover { animation: op-hover 2.4s ease-in-out infinite; }
+@keyframes op-hover { 50% { transform: translateY(-7px); } }
+.op-belt { animation: op-belt 3s linear infinite; }
+.op-belt.op-b2 { animation-delay: -1.5s; }
+@keyframes op-belt { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } to { transform: translateX(72px); opacity: 0; } }
+.op-turn { animation: op-turn 14s ease-in-out infinite; }
+@keyframes op-turn { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(16deg); } }
+/* a building's own screen */
+.op-crumb { cursor: pointer; opacity: .75; font-size: 15px; }
+.op-crumb:hover { opacity: 1; text-decoration: underline; }
+.op-sep { opacity: .6; font-size: 15px; }
+.op-screen { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 10px; }
+.op-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.op-back { align-self: flex-start; }
+.op-stage {
+  position: relative; flex: none; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; border: 2px solid var(--edge);
+  background: radial-gradient(ellipse at 50% 80%, #7a5c3c 0, #4a3626 45%, #2a1c25 100%); box-shadow: inset 0 0 40px #000a;
+}
+.op-stage .op-svg { width: 100%; height: 100%; display: block; }
+.op-stage-lv { position: absolute; top: 8px; left: 8px; font: 13px var(--head); padding: 3px 9px; border-radius: 6px; background: #0b0e11d9; border: 1px solid #5fe07a88; color: #8ff0a2; }
+.op-side .op-bld { margin: 0; background: linear-gradient(180deg, var(--panel-2), var(--panel)); }
+.op-main { padding: 12px 16px; overflow: auto; min-height: 0; display: block; }
+@media (max-width: 860px) {
+  .op-map { min-height: 0; flex: none; aspect-ratio: 980 / 760; }
+  .op-title { display: none; }
+  .op-screen { grid-template-columns: 1fr; }
+  .op-stage { max-height: 220px; }
+}
+
 /* ===== Outpost: Workshop (plan 4.1) ===== */
 .side-item[hidden] { display: none; }
-.modalbox.outpost-box { width: min(520px, calc(100% - 32px)); }
 .ws-note { font-size: 12px; }
 .ws-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 10px 0 4px; }
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; font-size: 20px; }
@@ -935,10 +1007,6 @@ html.reduce-motion .unit.player.down::before, html.reduce-motion .unit.player.do
 .ws-match.bad { color: #ff8a6a; }
 
 /* ===== Outpost: tabs + Recycler (plan 4.2) ===== */
-.op-tabs { display: flex; gap: 6px; margin: -2px 0 6px; }
-.op-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; font-size: 13px; }
-.op-tab.on { border-color: var(--amber); color: #ffd27a; background: linear-gradient(#ffb02026, transparent); }
-.op-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box; background: var(--rust); color: #fff; font: 700 10px/16px var(--head, sans-serif); }
 .fz-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
 .fz-slots { display: flex; gap: 6px; }
 .fz-slots .tile.ghost .ticon { font-size: 16px; opacity: .4; }

@@ -675,6 +675,53 @@ in by `migrate()`):
 - ✔️ **The greenhouse is an interior screen** (troughs under glass), not a flat grid on the map.
 - ✔️ Plants never die (they go to seed). No water/power resource or building.
 
+## Scrappy's feelings (emotes + chat bubbles)
+
+Give Scrappy a personality: a short speech bubble above it plus an emotion animation when something
+happens, starting with equipping a better part. The drone already has a face to animate: visor eye
+(`.d-look`), eyelid (`.d-lid`, used for blinks), alarm light (`.d-alarm`), antenna wobble (`.d-ant`) and
+spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those parts, not new art.
+
+### E.1 Equip reactions (first slice)
+- `equip()` compares old vs new part power and emits a `react` event; FX (like damage numbers) shows
+  it. The sim never touches the DOM.
+- Reaction scales with the upgrade:
+
+  | Change | Emote | Example lines |
+  |---|---|---|
+  | Small upgrade (+5–15%) | quick nod, eye squint | "Neat." / "Ooh, shiny." |
+  | Big upgrade (+50%+) | hop + spin, sparks, ^ ^ eye | "WHOA. I feel *powerful*." |
+  | New rarity tier | bigger hop, seam glow flash | "Epic?! For ME?" |
+  | ✦ Signature part | held pose, gold flash, longer line | one line per signature |
+  | Downgrade | eyelid droops halfway, sigh | "…okay. If you say so." |
+  | Swapping the same part back and forth | dizzy spiral eye | "Make up your mind!" |
+
+- Slot flavour lines: arm "Pew pew!", chassis "Feels roomy.", core "I'm VIBRATING."
+- Moods (happy, ecstatic, meh, sad) map to an emote class + line pool in `data.js`, so new moments
+  are data plus one event, not new code.
+- **Bubble:** small rounded bubble in `#fx`, placed over Scrappy like damage numbers; pops in, holds
+  ~2 s, fades. A short beep "voice" via `audio.js` (rising = happy, falling = sad).
+
+### E.2 Anti-annoyance rules
+- Cooldown: at most one bubble per ~8 s; big moments (signature part, boss) may interrupt.
+- Bulk actions (auto-fuse, loadout swap, bulk salvage) react once, to the best result only.
+- Line pools skip the last 3 lines used.
+- Lines stay 1–5 words, readable on a phone.
+- Setting: Off / Emotes only / Emotes + chat; respects `state.fx` and `reducedMotion()`.
+
+### E.3 More moments (later)
+- **Boss:** alarm light + "Uh oh."; win in time → happy wiggle; escaped → grumble.
+- **Reboot:** eye flickers out, then "…I'm okay!"
+- **Golden roller smashed:** "Jackpot!"
+- **Idle a long time:** dozes, lid closed, "z z z" bubble; tap to wake.
+- **Greenhouse:** hums while misting, cheers on harvest.
+- **Story beats** (e.g. SD-7 "Scrappy was here before"): a quiet, puzzled "…huh."
+
+### Open questions
+- Tone: sweet, sarcastic, or chaotic?
+- "Better" = raw stats, or also damage-type matchups vs the current zone?
+- React only in the fight scene, or also at the Drone Dock in the outpost?
+
 ## Phase 6 — Expeditions & crafting materials
 
 - Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.

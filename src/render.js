@@ -201,6 +201,7 @@ export function renderHUD() {
     : paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
     : cleared ? 'Stage cleared — farming'
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
+    : need === 1 ? 'Destroy the enemy to clear the stage'
     : `Enemies destroyed ${state.kills} / ${need}`;
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   const fb = $('farmBtn'), canFarm = isCleared(state.lvl);

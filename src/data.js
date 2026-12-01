@@ -1,7 +1,7 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
 export const TICK = 0.1;                 // seconds per simulation step
-export const KILLS_PER_STAGE = 8;
+export const KILLS_PER_STAGE = 1;          // one enemy per stage
 export const INV_MAX = 30;
 export const OFFLINE_CAP = 8 * 3600;
 export const REBOOT_TIME = 3;

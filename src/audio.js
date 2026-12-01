@@ -218,8 +218,14 @@ on('loadout', sfxLoadout);
 document.addEventListener('click', ev => { if (ev.target.closest('button, [data-action]')) sfxUi(); });
 
 // ---- Generative music -----------------------------------------------------
-// Each zone gets its own key, tempo and 4-chord loop; bosses push the tempo and add a driving beat.
-// Chords are scale-degree roots (0-based) within the zone's mode.
+// Every zone has its own song: key, tempo, groove, instruments and melody all differ, so each map
+// sounds like a different place. Boss fights layer a driving beat and arpeggio on top of the song.
+//
+// Pattern strings are one bar of 16 sixteenth-notes ('.' = rest).
+//   bass:  x root · o octave up · f fifth (pitched two octaves down unless `oct` says otherwise)
+//   lead:  digit = scale degree above the current chord (array = one string per bar)
+//   kick:  x hard · o soft     snare: x snare · c clap · r rim     hat: x closed · o open · s shaker
+//   stab:  x = short chord hit
 const MODES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   aeolian: [0, 2, 3, 5, 7, 8, 10],
@@ -228,11 +234,52 @@ const MODES = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 const SONGS = {
-  suburb:  { root: 57, mode: 'mixolydian', bpm: 84,  prog: [0, 6, 3, 0], arp: [0, 2, 4, 2, 7, 4, 2, 4], lead: 'triangle', hat: 0.5 },
-  metro:   { root: 50, mode: 'dorian',     bpm: 92,  prog: [0, 3, 6, 4], arp: [0, 4, 2, 7, 4, 2, 9, 4], lead: 'square',   hat: 0.7 },
-  mall:    { root: 53, mode: 'lydian',     bpm: 78,  prog: [0, 1, 5, 4], arp: [0, 2, 4, 7, 9, 7, 4, 2], lead: 'sine',     hat: 0.4 },
-  server:  { root: 52, mode: 'aeolian',    bpm: 104, prog: [0, 5, 2, 6], arp: [0, 7, 4, 7, 2, 7, 4, 9], lead: 'square',   hat: 1 },
-  reactor: { root: 49, mode: 'phrygian',   bpm: 112, prog: [0, 1, 0, 6], arp: [0, 4, 7, 4, 1, 4, 7, 9], lead: 'sawtooth', hat: 1 },
+  // Suburb Ruins — warm, swung lo-fi with a nostalgic music-box melody.
+  suburb: {
+    root: 57, mode: 'mixolydian', bpm: 82, swing: 0.18, prog: [0, 6, 3, 0],
+    pad: { wave: 'triangle', level: 0.06, cut: [700, 1500] },
+    bass: { wave: 'triangle', pat: 'x.....x...x.....', level: 0.22, dur: 3 },
+    lead: { wave: 'triangle', level: 0.06, cut: 2200, send: 0.3,
+      bars: ['4.2.0...2.4.7...', '4.2.0.....2.....', '0.2.4.5.4.2.0...', '2...4...2.0.....'] },
+    drums: { kick: 'x......x..x.....', snare: '....r.......r...', hat: '..s...s...s...s.' },
+  },
+  // Flooded Metro — cavernous dub: sub bass, echoing off-beat skanks and water drips.
+  metro: {
+    root: 50, mode: 'dorian', bpm: 72, swing: 0, prog: [0, 3, 0, 4],
+    pad: { wave: 'sine', level: 0.05, cut: [350, 800] },
+    bass: { wave: 'triangle', pat: 'x.......x..x....', level: 0.32, dur: 4, cut: 320, oct: -1 },
+    stab: { wave: 'square', pat: '....x.......x...', level: 0.03, cut: 1100, send: 0.55 },
+    drums: { kick: 'x.........x.....', snare: '........r.......', hat: '..............o.' },
+    extra: drips,
+  },
+  // Dead Mall — slowed-down muzak: electric-piano chords, walking bass, soft claps.
+  mall: {
+    root: 53, mode: 'lydian', bpm: 70, swing: 0.1, prog: [0, 1, 5, 4],
+    pad: { wave: 'triangle', level: 0.045, cut: [900, 1800] },
+    stab: { wave: 'sine', pat: 'x.......x.x.....', level: 0.045, cut: 0, send: 0.2, layer: true, dur: 4 },
+    bass: { wave: 'triangle', pat: 'x...f...o...f...', level: 0.2, dur: 3 },
+    lead: { wave: 'sine', level: 0.05, cut: 0, send: 0.45, layer: true, dur: 6,
+      bars: ['7...6...4.......', '4...2...1.......', '0...2...4...6...', '4.......2.......'] },
+    drums: { kick: 'x.......x.......', snare: '....c.......c...', hat: 's.s.s.s.s.s.s.s.' },
+  },
+  // Server Farm — clinical techno: four-on-the-floor, off-beat acid bass, 16th-note bleeps.
+  server: {
+    root: 52, mode: 'aeolian', bpm: 120, swing: 0, prog: [0, 5, 2, 6],
+    pad: { wave: 'square', level: 0.022, cut: [500, 1100] },
+    bass: { wave: 'sawtooth', pat: '..x...x...x...x.', level: 0.14, dur: 0.8, cut: 700, q: 5 },
+    lead: { wave: 'square', level: 0.022, cut: 2600, send: 0.25, dur: 0.8,
+      bars: ['0747024707470249', '0747024707470247'] },
+    drums: { kick: 'x...x...x...x...', snare: '....c.......c...', hat: 'x.o.x.o.x.o.x.o.' },
+    extra: bleeps,
+  },
+  // Reactor Zone — industrial dread: grinding bass ostinato, metal clanks, a rising siren.
+  reactor: {
+    root: 49, mode: 'phrygian', bpm: 96, swing: 0, prog: [0, 1, 0, 6],
+    pad: { wave: 'sawtooth', level: 0.05, cut: [300, 900] },
+    bass: { wave: 'sawtooth', pat: 'x.x.o...x.x.o.x.', level: 0.15, dur: 0.7, cut: 520, q: 8, oct: -1 },
+    drums: { kick: 'x..x..x...x..x..', snare: '....x.......x..x', hat: '' },
+    extra: clanks,
+  },
 };
 
 let nextStep = 0, step = 0, schedTimer = null;
@@ -244,60 +291,105 @@ function degree(sng, deg, octave = 0) {
   const o = Math.floor(deg / sc.length);
   return sng.root + sc[((deg % sc.length) + sc.length) % sc.length] + 12 * (o + octave);
 }
+const at = (pat, i) => (pat && pat[i]) || '.';
+// Deterministic pseudo-random per step, so a song's "random" bits repeat bar to bar.
+const hash = n => { n = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 
-function pad(t, notes, len) {
+function pad(t, notes, len, p) {
   const g = ctx.createGain(), f = ctx.createBiquadFilter();
-  f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1400, t + len * 0.5);
-  f.frequency.linearRampToValueAtTime(600, t + len);
+  f.type = 'lowpass'; f.frequency.setValueAtTime(p.cut[0], t); f.frequency.linearRampToValueAtTime(p.cut[1], t + len * 0.5);
+  f.frequency.linearRampToValueAtTime(p.cut[0], t + len);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(0.05, t + len * 0.25);
-  g.gain.setValueAtTime(0.05, t + len * 0.7);
+  g.gain.linearRampToValueAtTime(p.level, t + len * 0.25);
+  g.gain.setValueAtTime(p.level, t + len * 0.7);
   g.gain.linearRampToValueAtTime(0.0001, t + len + 0.3);
   f.connect(g).connect(musicBus);
   for (const n of notes) for (const d of [-8, 8]) {
     const o = ctx.createOscillator();
-    o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = d;
+    o.type = p.wave; o.frequency.value = mtof(n); o.detune.value = d;
     o.connect(f); o.start(t); o.stop(t + len + 0.35);
   }
 }
+// A pitched voice for bass / lead / stabs; `layer` adds a quiet octave on top (bell / e-piano colour).
+function voice(t, note, v, spb, peakMul = 1) {
+  const dur = spb * (v.dur || 1.4), peak = v.level * peakMul;
+  tone({ t, type: v.wave, f0: mtof(note), dur, peak, filter: v.cut || 0, q: v.q || 1, out: musicBus, send: v.send || 0 });
+  if (v.layer) tone({ t, type: 'triangle', f0: mtof(note + 12), dur: dur * 0.5, peak: peak * 0.35, out: musicBus });
+}
+
 function kick(t, peak = 0.5) { tone({ t, type: 'sine', f0: 140, f1: 42, sweep: 0.12, dur: 0.22, peak, out: musicBus }); }
-function hat(t, peak = 0.04) { noise({ t, dur: 0.04, peak, type: 'highpass', f0: 8000, out: musicBus }); }
+function hat(t, peak = 0.04, open = false) { noise({ t, dur: open ? 0.18 : 0.04, peak, type: 'highpass', f0: 8000, out: musicBus }); }
+function shaker(t) { noise({ t, dur: 0.06, peak: 0.025, a: 0.02, type: 'bandpass', f0: 6000, q: 1.5, out: musicBus }); }
 function snare(t) {
   noise({ t, dur: 0.14, peak: 0.12, f0: 2200, q: 0.7, out: musicBus });
   tone({ t, type: 'triangle', f0: 220, f1: 150, sweep: 0.05, dur: 0.08, peak: 0.08, out: musicBus });
+}
+function clap(t) { for (let k = 0; k < 3; k++) noise({ t: t + k * 0.012, dur: 0.09, peak: 0.07, f0: 1400, q: 1.2, out: musicBus }); }
+function rim(t) { tone({ t, type: 'square', f0: 1700, dur: 0.025, peak: 0.05, filter: 3500, out: musicBus }); }
+
+// Zone-specific ear candy.
+function drips(t, i, s, sng, chord, spb) {
+  if (i % 2 || hash(s) > 0.18) return;
+  const n = degree(sng, chord + [0, 2, 4, 7][Math.floor(hash(s + 7) * 4)], 2);
+  tone({ t, type: 'sine', f0: mtof(n), f1: mtof(n) * 1.6, sweep: 0.05, dur: 0.12, peak: 0.05, out: musicBus, send: 0.7 });
+}
+function bleeps(t, i, s, sng, chord, spb) {
+  if (hash(s * 3) > 0.12) return;
+  tone({ t, type: 'square', f0: mtof(degree(sng, chord + 4, 3)), dur: 0.04, peak: 0.018, filter: 6000, out: musicBus, send: 0.4 });
+}
+function clanks(t, i, s, sng, chord, spb) {
+  if (i === 6 || i === 14) {
+    noise({ t, dur: 0.18, peak: 0.08, f0: 3200, q: 9, out: musicBus });
+    tone({ t, type: 'square', f0: 587, dur: 0.12, peak: 0.02, filter: 2500, out: musicBus, detune: 37 });
+  }
+  if (i === 0 && Math.floor(s / 16) % 2 === 0) {
+    const f = mtof(degree(sng, chord + 4, 1));
+    tone({ t, type: 'sawtooth', f0: f, f1: f * 1.06, sweep: spb * 16, a: spb * 4, dur: spb * 12, peak: 0.022, filter: 1400, out: musicBus, send: 0.4 });
+  }
 }
 
 // One 16th-note step. Bars are 16 steps; each chord lasts one bar.
 function playStep(s, t, spb) {
   const sng = song(), b = boss();
-  const bar = Math.floor(s / 16) % sng.prog.length, i = s % 16;
+  const barN = Math.floor(s / 16), bar = barN % sng.prog.length, i = s % 16;
   const chord = sng.prog[bar];
   const rebooting = rt.rebootT > 0;
+  if (i % 2) t += spb * (sng.swing || 0);
 
-  if (i === 0) pad(t, [degree(sng, chord), degree(sng, chord + 2), degree(sng, chord + 4)], spb * 16);
+  if (i === 0) pad(t, [degree(sng, chord), degree(sng, chord + 2), degree(sng, chord + 4)], spb * 16, sng.pad);
 
-  // Bass: root on the beat, octave hop on the off-beat 8th.
-  if (i % 4 === 0 || (b && i % 2 === 0)) {
-    const n = degree(sng, chord, -1) - (i % 8 === 4 ? 0 : 12) + (b && i % 4 === 2 ? 12 : 0);
-    tone({ t, type: 'triangle', f0: mtof(n), dur: spb * (b ? 1.6 : 3), peak: 0.22, out: musicBus });
-  }
-  // Arp: sparse while exploring, every 16th in boss fights.
-  if (!rebooting && (b ? true : i % 2 === 0)) {
-    const a = sng.arp[(b ? i : i / 2) % sng.arp.length];
-    const skip = !b && (s * 7 + bar * 3) % 11 === 0;   // gentle variation
-    if (!skip) tone({ t, type: sng.lead, f0: mtof(degree(sng, chord + a, 1)), dur: spb * 1.4, peak: sng.lead === 'sine' ? 0.06 : 0.025,
-      filter: b ? 3200 : 1800, out: musicBus, send: 0.35 });
-  }
-  // Drums: light hats + soft kick while exploring; four-on-the-floor + snare in boss fights.
+  // Bass (boss fights add driving 8ths on top of the song's own line).
+  const bc = at(sng.bass.pat, i);
+  if (bc !== '.') voice(t, degree(sng, chord + (bc === 'f' ? 4 : 0), sng.bass.oct ?? -2) + (bc === 'o' ? 12 : 0), sng.bass, spb);
+  else if (b && i % 2 === 0) voice(t, degree(sng, chord, sng.bass.oct ?? -2), { ...sng.bass, dur: 0.9 }, spb, 0.7);
+
   if (rebooting) return;
-  if (b) {
-    if (i % 4 === 0) kick(t, 0.45);
-    if (i === 4 || i === 12) snare(t);
-    hat(t, i % 2 ? 0.02 : 0.04);
-  } else {
-    if (i === 0 || i === 10) kick(t, 0.28);
-    if (i % 4 === 2 && Math.random() < sng.hat) hat(t);
+
+  if (sng.stab && at(sng.stab.pat, i) === 'x') {
+    for (const d of [0, 2, 4]) voice(t, degree(sng, chord + d), { ...sng.stab, dur: sng.stab.dur || 0.6 }, spb);
   }
+  if (sng.lead) {
+    const line = sng.lead.bars[barN % sng.lead.bars.length], c = at(line, i);
+    if (c !== '.') voice(t, degree(sng, chord + +c, 1), sng.lead, spb, b ? 1.3 : 1);
+  }
+  if (b) {   // boss arpeggio: urgent 16ths over the zone's chords
+    const a = [0, 2, 4, 7, 4, 2, 4, 9][i % 8];
+    tone({ t, type: sng.lead ? sng.lead.wave : 'square', f0: mtof(degree(sng, chord + a, 1)), dur: spb * 1.2, peak: 0.022,
+      filter: 3200, out: musicBus, send: 0.3 });
+  }
+  if (sng.extra) sng.extra(t, i, s, sng, chord, spb);
+
+  // Drums: the song's own groove, reinforced with four-on-the-floor + backbeat in boss fights.
+  const d = sng.drums;
+  const k = at(d.kick, i), sn = at(d.snare, i), h = at(d.hat, i);
+  if (k !== '.' || (b && i % 4 === 0)) kick(t, k === 'o' ? 0.22 : b ? 0.45 : 0.32);
+  if (sn === 'x' || (b && (i === 4 || i === 12))) snare(t);
+  else if (sn === 'c') clap(t);
+  else if (sn === 'r') rim(t);
+  if (h === 'x') hat(t);
+  else if (h === 'o') hat(t, 0.035, true);
+  else if (h === 's') shaker(t);
+  else if (b && i % 2 === 0) hat(t, 0.025);
 }
 
 function scheduler() {

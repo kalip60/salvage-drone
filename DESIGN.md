@@ -51,7 +51,7 @@ Higher tiers drop more often in later zones and from bosses.
 
 ## World
 
-Five zones × 10 stages. Stages 1–9: kill 8 enemies to clear. Stage 10: boss (drops a part every kill, plus maybe a signature part).
+Five zones × 10 stages. Stages 1–9: one enemy each — destroy it to clear. Stage 10: boss (drops a part every kill, plus maybe a signature part).
 Dying = reboot (3 s) and retreat one stage.
 
 **Bosses** must be killed within **30 s** or they escape and the drone retreats one stage (no reboot).

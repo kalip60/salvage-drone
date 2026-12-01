@@ -152,8 +152,8 @@ export function fightEstimate(lvl, s = calcStats()) {
     const dps = hit * (1 + crit * (s.critMult - 1)) * (1 + ((s.perks && s.perks.chain) || 0) / 100) / s.interval;
     const ttk = e.maxHp / dps;
     const netIn = takenDamage(s, e) / e.interval - s.regen;
-    // Normal stages are 8 fights back to back with little time to regen, so the drone has to
-    // last the whole stage: its HP is shared across KILLS_PER_STAGE fights.
+    // A normal stage is KILLS_PER_STAGE fights back to back with little time to regen, so the drone
+    // has to last the whole stage: its HP is shared across those fights.
     const fights = e.boss ? 1 : KILLS_PER_STAGE;
     const survive = netIn > 0 ? s.hp / netIn / fights : Infinity;
     const limit = e.boss ? s.bossTime : Infinity;

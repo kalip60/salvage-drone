@@ -287,8 +287,8 @@ export const TUTORIAL_DROPS = [
   { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
 ];
 // Guided steps, in order. A step shows once `drops` fixed drops have happened (and `ready(state, rt)`,
-// if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
-// clicks "Got it". Steps already done out of order complete instantly. `target` names what the
+// if given, is true). It moves on only when the player clicks "Next": `ack` steps allow that at once,
+// action steps once `done(state)` is true (the button stays disabled until then). `target` names what the
 // spotlight points at (render.js coachTarget); `dim` darkens everything else.
 export const TUTORIAL = [
   { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',

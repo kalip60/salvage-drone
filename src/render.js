@@ -9,7 +9,7 @@ import {
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
+  isCleared, farmTarget, coachStep, isTip, canAck, objective, unlocked, readStory, unreadStories,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -314,6 +314,8 @@ function coachTarget(step) {
     case 'enemy': return { el: $('enemyUnit'), clip: $('scene') };
     case 'weakness': return { el: q('#matchup .chip') };
     case 'chassis': case 'electric': {
+      // Done: point at the part on the drone while the player reads and presses Next.
+      if (step.done(state)) return { el: q(`#doll [data-action=eqMenu][data-slot=${step.target === 'chassis' ? 'chassis' : 'arm'}]`) };
       const btn = menu && ctx.querySelector('[data-action=equip]');
       if (btn && isTutItem(step.target, state.inv.find(i => i.id === +btn.dataset.id))) return { el: btn, avoid: ctx };
       const tiles = [...document.querySelectorAll('#cargoGrid [data-action=itemMenu]')];
@@ -390,11 +392,13 @@ export function positionCoach() {
     $('coachIcon').textContent = step.icon;
     $('coachCount').textContent = tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
     $('coachText').innerHTML = step.text;
-    $('coachAck').hidden = !step.ack;
+    $('coachAck').textContent = tip ? 'Got it' : 'Next';
     $('coachSkip').hidden = tip;   // a tip is a single bubble: "Got it" is all it needs
     if (newStep) bubble.classList.remove('enter'), void bubble.offsetWidth, bubble.classList.add('enter');
     if (r.top < 0 || r.bottom > innerHeight) t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  const ack = $('coachAck'), can = canAck(step);   // action steps: Next unlocks once the action is done
+  if (ack.disabled === can) ack.disabled = !can;
   const pad = 6, spot = $('coachSpot');
   Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
 

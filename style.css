@@ -1443,6 +1443,9 @@ button.op-hud.op-away { color: #9fd0ff; }
 .gh-n { font-size: 11px; color: var(--muted); }
 .gh-dig { margin-left: auto; }
 .gh-store { flex: none; }
+.gh-store .op-bld { margin-bottom: 10px; }
+.gh-packs { margin-top: 8px; }
+.gh-pack.used { font-size: 12px; color: var(--muted); padding: 3px 8px; border: 1px dashed #ffffff26; border-radius: 6px; }
 .gh-body { padding: 8px 12px 10px; }
 .gh-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin-bottom: 4px; border-radius: 7px; background: #0b0e1166; border: 1px solid #ffffff10; font-size: 13px; }
 .gh-item b { margin-left: auto; font-family: var(--head); font-size: 14px; }
@@ -1528,6 +1531,7 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 .gh-card.unk svg { filter: brightness(0); opacity: .7; }
 .gh-card.unk .nm { color: var(--muted); }
 .gh-card.hyb { border-color: #6a54a0; }
+.gh-card.vlt { border-color: #8a6a20; background: radial-gradient(ellipse at 50% 70%, #3a2e10 0, #17130a 75%); }
 .gh-card.vault { background: radial-gradient(ellipse at 50% 70%, #3a1414 0, #160b0b 75%); border-color: #6e2510; }
 .gh-card.vault .nm { color: #ff8a6a; }
 .gh-card .lock { height: 64px; display: grid; place-items: center; font-size: 26px; }

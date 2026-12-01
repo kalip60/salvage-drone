@@ -215,6 +215,14 @@ export const BUILDINGS = {
   depot: { name: 'Cargo Depot', icon: '📦', perks: l => [
     `Cargo holds <b>${cargoMax({ outpost: { depot: l } })}</b> parts <span class="muted">(+${DEPOT_SLOTS} per level, ${CARGO_MAX} max)</span>`,
   ] },
+  hydro: { name: 'Hydroponics', icon: '🌱', perks: l => {
+    const g = troughGrid(l), nx = TROUGH_LEVELS.find(k => k > l), ng = nx && troughGrid(nx);
+    return [
+      `<b>${g.rows}×${g.cols}</b> troughs${ng ? ` <span class="muted">(${ng.rows}×${ng.cols} at level ${nx})</span>` : ''}`,
+      `Grow-lights: plants grow <b>+${Math.round((growSpeed(l) - 1) * 100)}%</b> faster`,
+      `Cross odds <b>${Math.round(mutChance(l) * 100)}%</b> per neighbour`,
+    ];
+  } },
 };
 
 // ---- Hydroponics (plan 5): keep the last plants alive ----
@@ -225,6 +233,34 @@ export const BUILDINGS = {
 export const HYDRO_ZONE = 1;
 export const hydroOpen = s => (s.mastery[HYDRO_ZONE] || 0) > 0;
 export const TROUGHS = 4;
+// Hydroponics building levels (plan 5.4): more troughs (2×2 → 2×3 → 3×3), faster grow-lights, better
+// cross odds; built like the other buildings (scrap + time, capped by bosses beaten). Troughs are
+// numbered row by row, back to front. A new column goes on the right and a new row at the front, so
+// planted troughs keep their place.
+export const TROUGH_LEVELS = [2, 4];   // the levels that add troughs
+export const gridOfCount = n => (n >= 9 ? { rows: 3, cols: 3 } : n >= 6 ? { rows: 2, cols: 3 } : { rows: 2, cols: 2 });
+export const troughCount = l => (l >= 4 ? 9 : l >= 2 ? 6 : 4);
+export const troughGrid = l => gridOfCount(troughCount(l));
+export const growSpeed = l => 1 + 0.1 * l;   // grow-lights: +10% growth speed per level
+// The troughs laid out again on a grid of n troughs: each plant keeps its row and column.
+export function regridTroughs(troughs, n) {
+  const from = gridOfCount(troughs.length), to = gridOfCount(n), out = Array(n).fill(null);
+  troughs.forEach((t, i) => {
+    const r = Math.floor(i / from.cols), c = i % from.cols;
+    if (t && r < to.rows && c < to.cols) out[r * to.cols + c] = t;
+  });
+  return out;
+}
+// Neighbour pairs in a greenhouse of n troughs: side by side and front to back.
+export function troughNB(n) {
+  const { rows, cols } = gridOfCount(n), nb = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (c + 1 < cols) nb.push([i, i + 1]);
+    if (r + 1 < rows) nb.push([i, i + cols]);
+  }
+  return nb;
+}
 export const SEED_GO = 2;
 export const SEED_SPARE = 0.25;
 export const SAP_MIN = 3, SAP_MAX = 5;
@@ -235,22 +271,37 @@ export const SEEDS = {
   ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 50 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
   bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Stronger crits' },
 };
-export const BASE_SEEDS = Object.keys(SEEDS);   // the five zone species, in zone order
+// Vault G (plan 5.4): beating The Meltdown opens the seed vault under the reactor — one seed of each
+// Precursor plant. They're the late payoff: stronger perks, slower growth, and they only cross with each
+// other. They come after the last gate, so they can't break one.
+export const VAULT_ZONE = 4;
+export const vaultOpen = s => (s.mastery[VAULT_ZONE] || 0) > 0;
+Object.assign(SEEDS, {
+  ironbark: { name: 'Ironbark',   icon: '🌳', vault: true, grow: 60 * 60, color: '#d6a35c', perk: 'Take less damage' },
+  sunvine:  { name: 'Sunvine',    icon: '🌻', vault: true, grow: 75 * 60, color: '#ffcf3a', perk: 'Hit bosses harder' },
+  rose:     { name: 'Vault Rose', icon: '🌹', vault: true, grow: 90 * 60, color: '#ff5a6e', perk: 'More Max HP' },
+});
+export const PLANTS = Object.keys(SEEDS);                          // every species that isn't a hybrid
+export const BASE_SEEDS = PLANTS.filter(k => !SEEDS[k].vault);     // the five zone species, in zone order
+export const VAULT_SEEDS = PLANTS.filter(k => SEEDS[k].vault);     // the Precursor plants
 export const seedOfZone = z => BASE_SEEDS.find(k => SEEDS[k].zone === z);
 
 // ---- Mutations (plan 5.3): harvesting a plant may cross it with a neighbour of another species ----
-// Troughs neighbour side by side and front to back (2×2). On harvest, each planted neighbour of a
-// different base species rolls MUT_CHANCE; the first hit gives one hybrid seed. Hybrids are species of
-// their own (key 'a+b' in zone order): they grow HYBRID_GROW × both parents' time, can't cross again, and
+// Troughs neighbour side by side and front to back (troughNB). On harvest, each planted neighbour of a
+// different species rolls crossOdds; the first hit gives one hybrid seed. Hybrids are species of
+// their own (key 'a+b' in PLANTS order): they grow HYBRID_GROW × both parents' time, can't cross again, and
 // their graft carries both parents' perks at HYBRID_GRAFT strength — two perks in one socket.
-export const TROUGH_NB = [[0, 1], [2, 3], [0, 2], [1, 3]];
 export const MUT_CHANCE = 0.12;
+export const mutChance = l => MUT_CHANCE + 0.02 * l;   // Hydroponics: +2% cross odds per level
 export const HYBRID_GROW = 2.5;
 export const HYBRID_GRAFT = 0.6;
 export const HYBRID_COLOR = '#c8a2ff';
-export const hybridOf = (a, b) => [a, b].sort((x, y) => BASE_SEEDS.indexOf(x) - BASE_SEEDS.indexOf(y)).join('+');
+export const hybridOf = (a, b) => [a, b].sort((x, y) => PLANTS.indexOf(x) - PLANTS.indexOf(y)).join('+');
 export const isHybrid = k => !!(SEEDS[k] && SEEDS[k].parents);
-export const canCross = (a, b) => a !== b && !isHybrid(a) && !isHybrid(b);
+// A Vault G plant, or a hybrid of two.
+export const isVault = k => !!(SEEDS[k] && (SEEDS[k].vault || (SEEDS[k].parents && SEEDS[SEEDS[k].parents[0]].vault)));
+// Zone plants cross with zone plants, Vault G plants with Vault G plants; hybrids never cross again.
+export const canCross = (a, b) => a !== b && !isHybrid(a) && !isHybrid(b) && !!SEEDS[a].vault === !!SEEDS[b].vault;
 for (const [a, b, name, hint] of [
   ['moss', 'lotus', 'Rust Lotus', 'something that rusts × something from the water'],
   ['moss', 'fern', 'Patina Fern', 'something that rusts × something from the shops'],
@@ -262,6 +313,9 @@ for (const [a, b, name, hint] of [
   ['fern', 'ivy', 'Wi-Fern', 'something from the shops × something in the wires'],
   ['fern', 'bloom', 'Neon Frond', 'something from the shops × something that glows'],
   ['ivy', 'bloom', 'Core Creeper', 'something in the wires × something that glows'],
+  ['ironbark', 'sunvine', 'Gilded Bark', 'two Vault G plants: the hard one × the bright one'],
+  ['ironbark', 'rose', 'Thornheart', 'two Vault G plants: the hard one × the red one'],
+  ['sunvine', 'rose', 'Dawn Rose', 'two Vault G plants: the bright one × the red one'],
 ]) {
   SEEDS[hybridOf(a, b)] = { name, icon: '🧬', parents: [a, b], hint: `Cross ${hint}`, color: HYBRID_COLOR,
     grow: (SEEDS[a].grow + SEEDS[b].grow) * HYBRID_GROW, perk: `${SEEDS[a].perk} + ${SEEDS[b].perk[0].toLowerCase()}${SEEDS[b].perk.slice(1)}` };
@@ -273,6 +327,17 @@ export const bookScrap = s => (s.hydro ? s.hydro.found.length : 0) * BOOK_SCRAP;
 // enemies, more often from the elite and the boss. Offline farming finds them at the same odds.
 export const SEED_DROP = { normal: 0.0005, elite: 0.02, boss: 0.01 };   // ~2 an hour of active play, ~6 an hour farming a boss
 export const seedChance = e => (e.boss ? SEED_DROP.boss : e.elite ? SEED_DROP.elite : SEED_DROP.normal);
+// Nutrient packs (plan 5.4): a scrap sink that buys time and odds, never power. One of each per planting.
+// Priced in kills at your furthest stage, so they cost about the same share of income all run long.
+export const GROW_PACK = 0.4;      // the plant grows 40% of its grow time at once (never past ripe)
+export const POLLEN_PACK = 0.15;   // +15% cross odds on this plant's harvest
+export const PACKS = {
+  grow:   { name: 'Grow pack',   icon: '🧪', kills: 20, text: `+${GROW_PACK * 100}% growth right now` },
+  pollen: { name: 'Pollen pack', icon: '🌼', kills: 30, text: `+${POLLEN_PACK * 100}% cross odds when it's harvested` },
+};
+export const packCost = (k, s) => PACKS[k].kills * killScrap(s.maxLvl);
+// The cross odds of this plant's harvest at Hydroponics level l.
+export const crossOdds = (t, l) => mutChance(l) + (t && t.pollen ? POLLEN_PACK : 0);
 
 // ---- Grafts (plan 5.2): sap puts a plant's perk into a part's one graft socket (it.graft) ----
 // A choice about parts, not raw power: one socket per part, a new graft replaces the old one, and the
@@ -289,6 +354,10 @@ export const GRAFT = {
   fern:  { perk: 'find',      base: 20,  text: v => `+${v}% Loot Find` },
   ivy:   { perk: 'critHaste', base: 30,  text: v => `After a crit, +${v}% attack speed for ${HASTE_TIME}s` },
   bloom: { perk: 'critDmg',   base: 40,  text: v => `Crits deal +${v}% damage` },
+  // Vault G (plan 5.4): stronger perks the zone plants don't give. They arrive after the last gate.
+  ironbark: { perk: 'dmgTaken', base: 15, text: v => `Take −${v}% damage` },
+  sunvine:  { perk: 'bossDmg',  base: 30, text: v => `+${v}% damage to bosses` },
+  rose:     { perk: 'hpPct',    base: 25, text: v => `+${v}% Max HP` },
 };
 export const graftable = it => !!it && !it.sig;
 export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, it.lvl / reforgeCap(s));

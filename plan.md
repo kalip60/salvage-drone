@@ -633,7 +633,28 @@ in by `migrate()`):
   gives a tiny, **capped** reward: cosmetic (vines on the Outpost wall, a plant on the dock) or a story
   line, and at most a few % of scrap gain over the whole book, not combat stats.
 
-### 5.4 Building levels, nutrients, Vault G
+### 5.4 Building levels, nutrients, Vault G ✅
+**Shipped** (no save bump: `outpost.hydro`, `hydro.packs`, `hydro.vault` and the trough grid are filled
+in by `migrate()`):
+- **🌱 Hydroponics is a building** (`BUILDINGS.hydro`, levels 0–5, same cost/time/`buildCap` as the
+  others). Its card sits above the seed pouch in the greenhouse; the map plot gets a level badge and a
+  crane. Each level: grow-lights **+10%** growth speed (`growSpeed`, also offline) and **+2%** cross odds
+  (`mutChance`, 12% → 22%). Level 2 makes it **2×3**, level 4 **3×3** (`troughCount`); a new column goes
+  on the right, a new row at the front, and planted troughs keep their row and column (`regridTroughs`).
+  Neighbours come from the grid (`troughNB`). The scene lays out 2 or 3 rows with perspective; front-row
+  plants let taps through to the trough behind.
+- **Nutrient packs** (tray, one of each per planting, gone when it's harvested, dug up or goes to seed):
+  🧪 **Grow pack** (20 frontier kills of scrap) grows the plant 40% of its grow time at once, never past
+  ripe; 🌼 **Pollen pack** (30 kills) adds **+15%** cross odds to that plant's harvest. Sachets show on the
+  trough; the pollen chip shows the better side's odds. Statistics count packs.
+- **Vault G:** The Meltdown's first kill gives one seed each of 🌳 **Ironbark** (−15% damage taken),
+  🌻 **Sunvine** (+30% boss damage) and 🌹 **Vault Rose** (+25% Max HP) — perks the zone plants don't
+  have, 60–90 min to grow, after the last gate so they can't break one. They only cross with each other:
+  3 more hybrids (Gilded Bark, Thornheart, Dawn Rose). Gold sap jar, their own sprigs on the drone, and
+  the seed book's Vault G row fills in (21 entries, +6.3% Scrap Gain for all). Saves past The Meltdown
+  get the seeds on load.
+- Sim: unchanged (the bot doesn't build Hydroponics or use the greenhouse; 5.5). Seed 1 active: 2h13m.
+
 - **Hydroponics building levels (1–5)** like the Workshop/Recycler (scrap + build time, capped by bosses
   beaten): more troughs (2×2 → 2×3 → 3×3), faster grow-lights, better mutation odds. No separate
   water/power building.

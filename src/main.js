@@ -7,7 +7,7 @@ import {
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse, startBuild,
-  plantSeed, harvest, digUp, graft, ownedPart,
+  plantSeed, harvest, digUp, feed, graft, ownedPart,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -140,6 +140,7 @@ document.addEventListener('click', ev => {
     case 'ghBook': bookModal(); return;
     case 'ghPlant': plantSeed(+el.dataset.i, el.dataset.sp); break;
     case 'ghHarvest': harvest(+el.dataset.i); break;
+    case 'ghFeed': feed(+el.dataset.i, el.dataset.k); break;
     case 'ghDig': {
       const i = +el.dataset.i, t = state.hydro.troughs[i];
       guarded(t && t.age > 60 && {

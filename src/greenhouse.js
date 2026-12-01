@@ -4,7 +4,7 @@
 // Scene viewBox 1000×560. Prototype: prototypes/greenhouse.html. Animation classes are prefixed `gh-`.
 
 import { droneSVG } from './art.js';
-import { SEEDS, BASE_SEEDS, plantStage, plantProgress, SEED_GO, TROUGH_NB, MUT_CHANCE, canCross, hybridOf, isHybrid, HYBRID_COLOR } from './data.js';
+import { SEEDS, BASE_SEEDS, plantStage, plantProgress, SEED_GO, troughNB, crossOdds, gridOfCount, canCross, hybridOf, isHybrid, isVault, HYBRID_COLOR } from './data.js';
 
 const OL = '#14181d';
 const f = n => +(+n).toFixed(1);
@@ -85,7 +85,44 @@ ART.bloom = r => {
   s += [30, 90, 150, 210, 270, 330].map(a => leaf(0, -116, 18, 9, a, '#f4ffc0', 1.5)).join('');
   return s + `<circle cx="0" cy="-116" r="7" fill="#fff6c8" stroke="${OL}" stroke-width="2"/>`;
 };
-const SPROUT_C = { moss: '#9aa84a', lotus: '#3f8a52', fern: '#4fb35c', ivy: '#2f9a78', bloom: '#86b84a' };
+// ---- Vault G plants (plan 5.4): Precursor seeds from under the reactor ----
+// Ironbark: a stubby tree whose bark is riveted plate, with a dark crown flecked with gold.
+ART.ironbark = r => {
+  let s = `<path d="M-14 2 Q-10 -30 -16 -58 L16 -58 Q10 -30 14 2 Z" fill="url(#ghIronbark)" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s += [[-6, -14], [6, -30], [-5, -46]].map(([x, y]) => `<rect x="${x - 6}" y="${y - 5}" width="12" height="9" rx="2" fill="#a9b5c1" stroke="${OL}" stroke-width="1.6"/><circle cx="${x}" cy="${y - 1}" r="1.3" fill="${OL}"/>`).join('');
+  s += stem('M-10 -50 Q-30 -62 -38 -80', '#6b4a2a', 3) + stem('M10 -52 Q30 -60 40 -78', '#6b4a2a', 3);
+  if (r) s += `<circle cx="0" cy="-96" r="70" fill="url(#ghGlowGold)" class="gh-ready"/>`;
+  const CROWN = [[-44, -84, 24], [-18, -104, 30], [16, -106, 30], [44, -86, 24], [0, -80, 26], [-28, -72, 18], [28, -72, 18]];
+  s += CROWN.map(([x, y, q]) => `<circle cx="${x}" cy="${y}" r="${q + 3}" fill="${OL}"/>`).join('');
+  s += CROWN.map(([x, y, q]) => `<circle cx="${x}" cy="${y}" r="${q}" fill="url(#ghCrown)"/>`).join('');
+  s += [[-30, -96], [8, -118], [34, -92], [-6, -88], [20, -76]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#ffd27a" stroke="${OL}" stroke-width="1.2"${r ? ` class="gh-pulse" style="animation-delay:${(i * .4).toFixed(1)}s"` : ''}/>`).join('');
+  return s + shine('M-36 -98 Q-26 -124 4 -128', .4);
+};
+// Sunvine: a tall sunflower turned toward the grow-light.
+ART.sunvine = r => {
+  let s = stem('M0 2 C-10 -40 12 -80 4 -120', '#5f8a2e', 3.4);
+  s += leaf(-2, -30, 38, 15, -70, '#5f9a34') + leaf(2, -58, 34, 14, 66, '#6fae3e') + leaf(0, -86, 26, 11, -58, '#5f9a34');
+  s += `<circle cx="4" cy="-128" r="60" fill="url(#ghGlowY)"${r ? ' class="gh-ready"' : ' opacity=".4"'}/>`;
+  s += Array.from({ length: 12 }, (_, i) => leaf(4, -128, 34, 9, i * 30, i % 2 ? '#ffcf3a' : '#ffb020', 1.6)).join('');
+  s += `<circle cx="4" cy="-128" r="15" fill="#6b3a14" stroke="${OL}" stroke-width="2.5"/>`;
+  s += [[-4, -132], [6, -136], [12, -126], [0, -122], [8, -120]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#3a1e0a"/>`).join('');
+  return s + shine('M-6 -138 Q0 -144 8 -142', .5);
+};
+// Vault Rose: a thorny bush with three deep-red blooms.
+const ROSE = (x, y, q) => `<circle cx="${x}" cy="${y}" r="${q + 2.5}" fill="${OL}"/><circle cx="${x}" cy="${y}" r="${q}" fill="#d8283e"/>`
+  + `<path d="M${f(x - q * .7)} ${y} Q${x} ${f(y - q * 1.1)} ${f(x + q * .7)} ${y}" fill="none" stroke="#8a0f22" stroke-width="2"/><path d="M${f(x - q * .4)} ${f(y + q * .1)} Q${x} ${f(y - q * .6)} ${f(x + q * .4)} ${f(y + q * .1)}" fill="none" stroke="#ff8a9a" stroke-width="1.6"/>`
+  + `<circle cx="${x}" cy="${f(y - q * .15)}" r="${f(q * .3)}" fill="#a0142c"/>`;
+ART.rose = r => {
+  let s = '';
+  for (const [d, k] of [['M0 2 C-6 -30 -30 -50 -34 -84', 0], ['M0 2 C4 -40 2 -80 4 -110', 1], ['M0 2 C10 -26 34 -46 38 -78', 2]]) {
+    s += stem(d, '#2f6a32', 2.6);
+  }
+  s += [[-14, -34, -60], [16, -36, 60], [-24, -62, -40], [22, -60, 40], [-4, -78, -30], [8, -92, 30]].map(([x, y, a]) => leaf(x, y, 20, 9, a, '#3f8a46', 1.8)).join('');
+  s += [[-20, -50], [24, -44], [2, -64], [-30, -72], [30, -66]].map(([x, y]) => `<path d="M${x} ${y} l-4 -3 l4 -2 Z" fill="#c9d2dc" stroke="${OL}" stroke-width="1"/>`).join('');
+  if (r) s += `<circle cx="0" cy="-96" r="62" fill="url(#ghGlowR)" class="gh-ready"/>`;
+  return s + ROSE(-34, -88, 13) + ROSE(38, -82, 12) + ROSE(4, -116, 15) + shine('M-6 -126 Q2 -132 10 -128', .5);
+};
+const SPROUT_C = { moss: '#9aa84a', lotus: '#3f8a52', fern: '#4fb35c', ivy: '#2f9a78', bloom: '#86b84a', ironbark: '#6b4a2a', sunvine: '#6fae3e', rose: '#3f8a46' };
 function sprout(k) {
   const c = SPROUT_C[k];
   if (k === 'lotus') return `<ellipse cx="-10" cy="2" rx="16" ry="5" fill="${c}" stroke="${OL}" stroke-width="2"/>` + stem('M6 3 Q4 -6 6 -12', c, 2.2) + leaf(6, -10, 10, 5, 0, '#ff86bd', 1.6);
@@ -130,6 +167,10 @@ export const GH_DEFS = `<defs>
   ${rad('ghGlowP', [[0, '#ffd9ea', .9], [.45, '#ff86bd', .35], [1, '#ff86bd', 0]])}
   ${rad('ghGlowY', [[0, '#f4ffc0', .95], [.4, '#d8ff5e', .4], [1, '#d8ff5e', 0]])}
   ${rad('ghGlowV', [[0, '#e6d4ff', .5], [.5, '#a07ae0', .2], [1, '#a07ae0', 0]])}
+  ${rad('ghGlowGold', [[0, '#fff0c0', .7], [.45, '#ffcf3a', .25], [1, '#ffcf3a', 0]])}
+  ${rad('ghGlowR', [[0, '#ffd0d6', .75], [.45, '#ff5a6e', .3], [1, '#ff5a6e', 0]])}
+  ${rad('ghCrown', [[0, '#5f9a4a'], [.6, '#2f5e32'], [1, '#1c3a22']], 'cx=".35" cy=".3" r=".8"')}
+  ${lin('ghIronbark', [[0, '#8a6a44'], [.4, '#5e4228'], [1, '#3a2614']], 1, 0)}
   ${rad('ghReadyG', [[0, '#c8ffd8', .7], [.5, '#6bffa8', .22], [1, '#6bffa8', 0]])}
   ${rad('ghLampPool', [[0, '#ffe2bc', .36], [.5, '#ffb3e6', .12], [1, '#ffb3e6', 0]])}
   ${rad('ghCloud', [[0, '#1e0f19', .5], [.6, '#1e0f19', .22], [1, '#1e0f19', 0]])}
@@ -216,14 +257,27 @@ function background() {
   s += `<text x="920" y="516" text-anchor="middle" font-family="Russo One, sans-serif" font-size="11" fill="#5c4631" opacity=".8">NUTRI</text><text x="920" y="530" text-anchor="middle" font-family="Russo One, sans-serif" font-size="9" fill="#5c4631" opacity=".7">MIX·50</text>`;
   return s;
 }
-// Trough positions: back row smaller (perspective), front row bigger.
-export const TROUGH_POS = [{ x: 350, y: 382, s: .78 }, { x: 650, y: 382, s: .78 }, { x: 290, y: 536, s: 1.04 }, { x: 710, y: 536, s: 1.04 }];
-const LAMP_Y = [146, 146, 40, 40];
+// Trough positions for a greenhouse of n troughs (plan 5.4: 2×2, 2×3, 3×3), rows back to front: the
+// back rows smaller (perspective), three across a little smaller still. Each spot: x, y (the trough's
+// foot), scale s, row r, column c, `hit` (how far up its tap area reaches before the row behind) and
+// `lamp` (the grow-light's height).
+const ROWS = { 2: [[382, .78, 146], [536, 1.04, 40]], 3: [[352, .62, 170], [446, .8, 108], [548, .98, 40]] };
+const LAYOUTS = {};
+export function troughPos(n) {
+  if (LAYOUTS[n]) return LAYOUTS[n];
+  const { rows, cols } = gridOfCount(n), out = [];
+  for (let r = 0; r < rows; r++) {
+    const [y, s0, lamp] = ROWS[rows][r], s = s0 * (cols === 3 ? .84 : 1), gap = 395 * s;
+    const hit = r ? (y - ROWS[rows][r - 1][0]) / s : 290;
+    for (let c = 0; c < cols; c++) out.push({ x: f(500 + (c - (cols - 1) / 2) * gap), y, s, r, c, cols, hit, lamp });
+  }
+  return (LAYOUTS[n] = out);
+}
 // Drips from the drip line into the back troughs, a light shaft, and motes in the grow-light.
-function ambience() {
-  const P = TROUGH_POS;
-  let s = [P[0].x - 40, P[0].x + 50, P[1].x - 30, P[1].x + 44].map((x, i) =>
-    `<g transform="translate(${x} 0)">${frame('M0 282 V290', 2.5, '#5d6773')}<circle cx="0" cy="294" r="2.6" fill="#8fe0ff" class="gh-drip" style="--fall:30px;animation-delay:${(i * .55).toFixed(2)}s"/></g>`).join('');
+function ambience(n) {
+  const back = troughPos(n).filter(p => p.r === 0);
+  let s = back.flatMap(p => [p.x - 50 * p.s, p.x + 62 * p.s]).map((x, i) =>
+    `<g transform="translate(${f(x)} 0)">${frame('M0 282 V290', 2.5, '#5d6773')}<circle cx="0" cy="294" r="2.6" fill="#8fe0ff" class="gh-drip" style="--fall:30px;animation-delay:${(i * .55).toFixed(2)}s"/></g>`).join('');
   s += `<path class="gh-breathe" d="M450 -10 L560 -10 L640 560 L470 560 Z" fill="url(#ghShaft)" opacity=".5" pointer-events="none"/>`;
   for (let i = 0; i < 22; i++) {
     const x = 120 + (i * 137) % 780, y = 180 + (i * 89) % 320;
@@ -231,14 +285,17 @@ function ambience() {
   }
   return s;
 }
-// Sap jars on a shelf at the back right, one per species, filled by what's been harvested.
-const JARS = [...BASE_SEEDS, 'hybrid'];
-const JAR_X = k => 782 + JARS.indexOf(isHybrid(k) ? 'hybrid' : k) * 26;
+// Sap jars on a shelf at the back right, one per zone species, one violet jar for hybrids and one gold
+// jar for Vault G sap, filled by what's been harvested.
+const JARS = [...BASE_SEEDS, 'vault', 'hybrid'];
+const JAR_C = { vault: '#ffcf3a', hybrid: HYBRID_COLOR };
+export const jarOf = k => (isVault(k) ? 'vault' : isHybrid(k) ? 'hybrid' : k);
+const JAR_X = k => 782 + JARS.indexOf(jarOf(k)) * 24;
 export function shelfSVG(sap) {
   let s = `<rect x="768" y="236" width="170" height="9" rx="2" fill="url(#ghRustT)" stroke="${OL}" stroke-width="3"/><path d="M778 245 l10 16 M928 245 l-10 16" stroke="${OL}" stroke-width="4"/>`;
-  const hySap = Object.keys(sap).filter(isHybrid).reduce((t, k) => t + sap[k], 0);
+  const inJar = j => Object.keys(sap).filter(k => jarOf(k) === j).reduce((t, k) => t + sap[k], 0);
   for (const k of JARS) {
-    const n = k === 'hybrid' ? hySap : sap[k] || 0, x = JAR_X(k), lv = Math.min(1, n / 10), c = k === 'hybrid' ? HYBRID_COLOR : SEEDS[k].color;
+    const n = inJar(k), x = JAR_X(k), lv = Math.min(1, n / 10), c = JAR_C[k] || SEEDS[k].color;
     s += `<g class="gh-jar" data-jar="${k}"><rect x="${x - 10}" y="206" width="20" height="30" rx="5" fill="#a9c8d6" fill-opacity=".18" stroke="${OL}" stroke-width="2.5"/>`;
     if (n) s += `<rect x="${x - 8}" y="${f(234 - 24 * lv)}" width="16" height="${f(24 * lv)}" rx="3" fill="${c}" opacity=".85"/><circle cx="${x}" cy="222" r="16" fill="${c}" opacity=".18"/>`;
     s += `<rect x="${x - 7}" y="201" width="14" height="6" rx="1.5" fill="url(#ghSteelT)" stroke="${OL}" stroke-width="2"/><path d="M${x - 6} 230 V212" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/></g>`;
@@ -248,11 +305,11 @@ export function shelfSVG(sap) {
 
 // One trough: salvaged steel or rust sheet, soil (water for the lotus), its plant, a name plate with
 // a growth bar (#ghBar<i>, set by render.js) and a READY pill when ripe. Tapping it selects it.
-function trough(i, t, sel, grew) {
-  const P = TROUGH_POS[i], st = plantStage(t), water = t && hasWater(t.sp), rust = i === 1 || i === 2, I = t && SEEDS[t.sp];
-  let s = `<g class="gh-trough" data-action="ghSel" data-i="${i}" tabindex="0" role="button" aria-label="Trough ${i + 1}: ${t ? I.name : 'empty'}" transform="translate(${P.x} ${P.y}) scale(${P.s})"><g class="gh-lift">`;
-  // front-row hit areas stay clear of the back troughs
-  s += i < 2 ? '<rect x="-150" y="-290" width="300" height="300" fill="transparent"/>' : '<rect x="-150" y="-150" width="300" height="160" fill="transparent"/>';
+function trough(i, t, sel, grew, P) {
+  const st = plantStage(t), water = t && hasWater(t.sp), rust = (P.r + P.c) % 2 === 1, I = t && SEEDS[t.sp];
+  let s = `<g class="gh-trough" data-action="ghSel" data-i="${i}" tabindex="0" role="button" aria-label="Trough ${i + 1}: ${t ? I.name : 'empty'}" transform="translate(${P.x} ${P.y}) scale(${f(P.s)})"><g class="gh-lift">`;
+  // a front trough's hit area stops short of the row behind it
+  s += `<rect x="-150" y="${f(-P.hit)}" width="300" height="${f(P.hit + 10)}" fill="transparent"/>`;
   s += `<ellipse cx="16" cy="4" rx="156" ry="16" fill="#1e0f19" opacity=".55"/>`;
   if (t) s += `<ellipse cx="0" cy="-66" rx="150" ry="40" fill="url(#ghLampPool)"/>`;
   if (st >= 4) s += `<ellipse cx="0" cy="-90" rx="150" ry="110" fill="url(#ghReadyG)" class="gh-ready"/>`;
@@ -260,7 +317,7 @@ function trough(i, t, sel, grew) {
   s += `<rect x="-130" y="-72" width="260" height="16" rx="4" fill="url(#${water ? 'ghWater' : 'ghSoil'})"/>`;
   s += water ? [-90, -20, 60].map((x, k) => `<path class="gh-ripple" style="animation-delay:${-k}s" d="M${x} -64 q8 -3 16 0 q8 3 16 0" stroke="#8fe0ff" stroke-opacity=".45" stroke-width="1.5" fill="none"/>`).join('')
     : [-100, -60, -14, 30, 84, 112].map((x, k) => `<ellipse cx="${x}" cy="${-64 + (k % 2) * 3}" rx="5" ry="2" fill="#1e0f19" opacity=".5"/>`).join('');
-  if (t) s += `<g transform="translate(0 -62) scale(1.35)"><g class="${grew ? 'gh-grow' : ''}">${plantSVG(t.sp, st, i)}</g></g>`;
+  if (t) s += `<g transform="translate(0 -62) scale(1.35)"${P.r ? ' pointer-events="none"' : ''}><g class="${grew ? 'gh-grow' : ''}">${plantSVG(t.sp, st, i)}</g></g>`;
   else s += `<g transform="translate(0 -64)">${frame('M-6 0 V-34', 3, '#90592e')}<rect x="-22" y="-52" width="44" height="20" rx="3" fill="#e0a868" stroke="${OL}" stroke-width="2.5"/><text x="0" y="-38" text-anchor="middle" font-family="Russo One, sans-serif" font-size="12" fill="#4a2a12">+ SEED</text></g>`;
   if (t && plantProgress(t) >= (1 + SEED_GO) / 2) s += [[-40, -140], [34, -120], [2, -176]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="7" fill="#8a5a2a" stroke="${OL}" stroke-width="2"/>`).join('');
   s += `<rect x="-142" y="-60" width="284" height="60" rx="5" fill="url(#${rust ? 'ghRustF' : 'ghSteelF'})" stroke="${OL}" stroke-width="4"/>`;
@@ -279,56 +336,68 @@ function trough(i, t, sel, grew) {
       s += [[-60, -120], [-10, -170], [44, -140], [80, -100], [-90, -90]].map(([x, y], k) =>
         `<circle class="op-mote" cx="${x}" cy="${y}" r="${2.4 + k % 2}" fill="${I.color}" style="--dx:${k * 6 - 12}px;animation-delay:${-k * .9}s;animation-duration:${3.5 + k % 3}s"/>`).join('');
     }
+    // Nutrient packs used on this planting (plan 5.4): little sachets clipped to the rim.
+    [t.fed && ['#7fd8ff', '🧪'], t.pollen && ['#ffe27a', '🌼']].filter(Boolean).forEach(([c, ic], k) => {
+      s += `<g transform="translate(${56 + k * 34} -42)"><rect x="-15" y="-15" width="30" height="28" rx="7" fill="#1b2127" stroke="${c}" stroke-width="3"/><text x="0" y="6" text-anchor="middle" font-size="18">${ic}</text></g>`;
+    });
   }
   if (sel) s += `<rect x="-154" y="-92" width="308" height="104" rx="12" fill="none" stroke="#ffb020" stroke-width="3.5" stroke-dasharray="12 8" class="gh-selring"/>`;
   return s + '</g></g>';
 }
 // A grow-light over each trough; it's on while something grows there. The last one flickers.
-function lamp(i, on) {
-  const P = TROUGH_POS[i], y = LAMP_Y[i], w = 110 * P.s, top = P.y - 72 * P.s;
+function lamp(i, on, P) {
+  const y = P.lamp, w = 110 * P.s, top = P.y - 72 * P.s, flick = i === 3;
   let s = frame(`M${P.x} -10 V${y - 8}`, 2, '#7d8896');
-  if (on) s += `<path d="M${f(P.x - w * .5)} ${y + 6} L${f(P.x + w * .5)} ${y + 6} L${f(P.x + w * 1.35)} ${f(top)} L${f(P.x - w * 1.35)} ${f(top)} Z" fill="url(#ghCone)" class="${i === 3 ? 'gh-flickerslow' : 'gh-breathe'}" style="animation-delay:${-i * 1.1}s" pointer-events="none"/>`;
+  if (on) s += `<path d="M${f(P.x - w * .5)} ${y + 6} L${f(P.x + w * .5)} ${y + 6} L${f(P.x + w * 1.35)} ${f(top)} L${f(P.x - w * 1.35)} ${f(top)} Z" fill="url(#ghCone)" class="${flick ? 'gh-flickerslow' : 'gh-breathe'}" style="animation-delay:${-i * 1.1}s" pointer-events="none"/>`;
   s += `<rect x="${f(P.x - w * .55)}" y="${y - 10}" width="${f(w * 1.1)}" height="16" rx="5" fill="url(#ghSteelT)" stroke="${OL}" stroke-width="3"/>`;
-  s += `<rect x="${f(P.x - w * .48)}" y="${y + 2}" width="${f(w * .96)}" height="6" rx="3" fill="${on ? '#ffe9f6' : '#3a424c'}" stroke="${OL}" stroke-width="2"${on && i === 3 ? ' class="gh-flickerslow"' : ''}/>`;
+  s += `<rect x="${f(P.x - w * .48)}" y="${y + 2}" width="${f(w * .96)}" height="6" rx="3" fill="${on ? '#ffe9f6' : '#3a424c'}" stroke="${OL}" stroke-width="2"${on && flick ? ' class="gh-flickerslow"' : ''}/>`;
   return s;
 }
 // Pollination links (plan 5.3): a dotted arc between neighbours that can cross, with the odds on a
-// chip. `found` lists species in the seed book: an unknown hybrid's chip glows brighter.
-function links(troughs, found) {
+// chip (the better of the two plants' odds: a pollen pack raises one side). `found` lists species in the
+// seed book: an unknown hybrid's chip glows brighter. Only the links whose front end is in a row in `rows`.
+function links(troughs, found, odds, POS, rows) {
   let s = '';
-  for (const [a, b] of TROUGH_NB) {
-    const A = troughs[a], B = troughs[b];
-    if (!A || !B || !canCross(A.sp, B.sp)) continue;
-    const pa = [TROUGH_POS[a].x, TROUGH_POS[a].y - 150 * TROUGH_POS[a].s], pb = [TROUGH_POS[b].x, TROUGH_POS[b].y - 150 * TROUGH_POS[b].s];
-    const horiz = a + 1 === b;
-    const mx = horiz ? (pa[0] + pb[0]) / 2 : Math.min(pa[0], pb[0]) - 70 + (a === 1 ? 210 : 0);
+  for (const [a, b] of troughNB(troughs.length)) {
+    const A = troughs[a], B = troughs[b], PA = POS[a], PB = POS[b];
+    if (!A || !B || !canCross(A.sp, B.sp) || !rows.includes(PB.r)) continue;
+    const pa = [PA.x, PA.y - 150 * PA.s], pb = [PB.x, PB.y - 150 * PB.s];
+    const horiz = PA.r === PB.r, side = PA.c < (PA.cols - 1) / 2 ? -1 : PA.c > (PA.cols - 1) / 2 ? 1 : 0;
+    const mx = horiz ? (pa[0] + pb[0]) / 2 : side < 0 ? Math.min(pa[0], pb[0]) - 70 : side > 0 ? Math.max(pa[0], pb[0]) + 70 : pa[0] + 90 * PA.s;
     const my = horiz ? Math.min(pa[1], pb[1]) - 46 : (pa[1] + pb[1]) / 2;
-    const known = found.includes(hybridOf(A.sp, B.sp));
+    const known = found.includes(hybridOf(A.sp, B.sp)), pct = Math.round(Math.max(crossOdds(A, odds), crossOdds(B, odds)) * 100);
     s += `<path d="M${f(pa[0])} ${f(pa[1])} Q${f(mx)} ${f(my)} ${f(pb[0])} ${f(pb[1])}" fill="none" stroke="#e6d4ff" stroke-opacity=".7" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" class="gh-pollen" pointer-events="none"/>`;
     const cx = f((pa[0] + 2 * mx + pb[0]) / 4), cy = f((pa[1] + 2 * my + pb[1]) / 4);
     s += `<g transform="translate(${cx} ${cy})" pointer-events="none"><rect x="-30" y="-12" width="60" height="24" rx="12" fill="#241d33" stroke="${OL}" stroke-width="2.5"/><rect x="-27" y="-9" width="54" height="18" rx="9" fill="none" stroke="#8a6ad0" stroke-width="1.5"/>
-      <text x="0" y="5" text-anchor="middle" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="12" fill="${known ? '#c9d2dc' : '#e6d4ff'}">🧬 ${Math.round(MUT_CHANCE * 100)}%</text></g>`;
+      <text x="0" y="5" text-anchor="middle" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="12" fill="${known ? '#c9d2dc' : '#e6d4ff'}">🧬 ${pct}%</text></g>`;
   }
   return s;
 }
-// The troughs and lamps, back row first, pollen links between the rows. `grew[i]`: that plant just
-// reached a new stage (pops up once).
-export function plotsSVG(troughs, sel, grew = [], found = []) {
-  const T = i => trough(i, troughs[i], sel === i, grew[i]), L = i => lamp(i, !!troughs[i]);
-  return T(0) + T(1) + L(0) + L(1) + links(troughs, found) + T(2) + T(3) + L(2) + L(3);
+// The troughs and lamps row by row, back to front. The pollen links reaching a row are drawn just before
+// it, so the troughs in front cover their ends. `grew[i]`: that plant just reached a new stage (pops up
+// once). `level`: the Hydroponics level (cross odds).
+export function plotsSVG(troughs, sel, grew = [], found = [], level = 0) {
+  const POS = troughPos(troughs.length), rows = POS[POS.length - 1].r + 1;
+  let s = '';
+  for (let r = 0; r < rows; r++) {
+    const idx = POS.map((p, i) => (p.r === r ? i : -1)).filter(i => i >= 0);
+    s += idx.map(i => trough(i, troughs[i], sel === i, grew[i], POS[i])).join('') + idx.map(i => lamp(i, !!troughs[i], POS[i])).join('');
+    if (r + 1 < rows) s += links(troughs, found, level, POS, r ? [r + 1] : [0, 1]);
+  }
+  return s;
 }
 // Where Scrappy hovers for a selected trough: beside it, a little above the plant.
-export function scrappyAt(i) {
-  const P = TROUGH_POS[i], x = P.x + (i % 2 ? -190 : 120) * P.s, y = P.y - 300 * P.s;
+export function scrappyAt(i, n = 4) {
+  const P = troughPos(n)[i] || troughPos(n)[0], x = P.x + (P.c > (P.cols - 1) / 2 ? -190 : 120) * P.s, y = P.y - 300 * P.s;
   return `translate(${f(x)}px, ${f(y)}px)`;
 }
-// The whole greenhouse; render.js fills #ghShelf and #ghPlots and moves #ghScrappy.
-export function greenhouseSVG(look, sel) {
+// The whole greenhouse for n troughs; render.js fills #ghShelf and #ghPlots and moves #ghScrappy.
+export function greenhouseSVG(look, sel, n = 4) {
   return `<svg class="gh-svg" viewBox="${VB}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${GH_DEFS}
     <g>${background()}</g><rect ${FULL} fill="#1e0f19" opacity=".3" pointer-events="none"/>
-    <g id="ghShelf"></g><g>${ambience()}</g>
+    <g id="ghShelf"></g><g>${ambience(n)}</g>
     <g id="ghPlots"></g>
-    <g class="gh-scrappy" id="ghScrappy" style="transform:${scrappyAt(sel)}" pointer-events="none"><g class="op-hover">
+    <g class="gh-scrappy" id="ghScrappy" style="transform:${scrappyAt(sel, n)}" pointer-events="none"><g class="op-hover">
       <svg width="96" height="90" viewBox="0 0 142 132" overflow="visible">${droneSVG(look, 'ghd').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg>
       <g class="gh-mist" id="ghMist">${[0, 1, 2, 3].map(k => `<circle cx="${24 + k * 14}" cy="94" r="2.4" fill="#8fe0ff" style="animation-delay:${k * .27}s"/>`).join('')}</g></g></g>
     <g id="ghFx" pointer-events="none"></g>
@@ -336,8 +405,8 @@ export function greenhouseSVG(look, sel) {
 }
 // Harvest: a ring bursts from the trough and `n` sap droplets arc up to the species' jar. The SMIL
 // animations start with begin="indefinite"; render.js calls beginElement() once they're in the page.
-export function harvestFxSVG(i, sp, n) {
-  const P = TROUGH_POS[i], x0 = P.x, y0 = P.y - 120 * P.s, x1 = JAR_X(sp), y1 = 214, c = SEEDS[sp].color;   // hybrids → the violet jar
+export function harvestFxSVG(i, sp, n, count = 4) {
+  const P = troughPos(count)[i], x0 = P.x, y0 = P.y - 120 * P.s, x1 = JAR_X(sp), y1 = 214, c = SEEDS[sp].color;   // hybrids → the violet jar
   let s = `<g class="gh-burst" transform="translate(${x0} ${f(P.y - 110 * P.s)})"><circle r="${f(70 * P.s)}" fill="none" stroke="#c8ffd8" stroke-width="6"/></g>`;
   for (let d = 0; d < n; d++) s += `<circle r="${f(5 - d * .4)}" fill="${c}" stroke="${OL}" stroke-width="1.5" opacity="0" data-delay="${d * 110}">
     <animateMotion begin="indefinite" dur=".9s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".4 0 .6 1" path="M${f(x0 + d * 8 - 16)} ${f(y0)} Q${f((x0 + x1) / 2)} ${f(Math.min(y0, y1) - 140 - d * 12)} ${x1} ${y1}"/>

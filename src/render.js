@@ -8,17 +8,18 @@ import {
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
-  BASE_SEEDS, isHybrid, canCross, hybridOf, TROUGH_NB, MUT_CHANCE, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
+  BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
+  growSpeed, PACKS, packCost, isVault, vaultOpen,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants,
+  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants, canFeed,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
-import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, GH_DEFS } from './greenhouse.js';
+import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -661,7 +662,7 @@ export function statsModal() {
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
     ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Hybrids crossed', fmt(state.hydro.hybrids || 0)],
-      ['Seed book', `${state.hydro.found.length} / ${Object.keys(SEEDS).length}`], ['Grafts', fmt(state.workshop.grafts || 0)]] : []),
+      ['Seed book', `${state.hydro.found.length} / ${Object.keys(SEEDS).length}`], ['Grafts', fmt(state.workshop.grafts || 0)], ['Nutrient packs used', fmt(state.hydro.packs || 0)]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Parts fused', fmt(state.workshop.fused)],
@@ -866,18 +867,18 @@ function opInfo() {
       canUp: !(b in bds) && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
   };
   const workshop = bld('workshop'), recycler = bld('recycler'), depot = bld('depot'), sets = fuseGroups(state.inv).length;
+  const hydro = { ...bld('hydro'), locked: !hydroOpen(state), alert: ripePlants() || '' };
   if (state.retune) workshop.alert = '!';
   if (sets) recycler.alert = sets;
   if (state.inv.length >= cargoMax(state)) depot.alert = '!';
   // A level that went up since the last look celebrates for a moment on the map.
   const now = Date.now(), seen = ui.opSeen || (ui.opSeen = { ...state.outpost });
-  for (const [b, p] of [['workshop', workshop], ['recycler', recycler], ['depot', depot]]) {
+  for (const [b, p] of [['workshop', workshop], ['recycler', recycler], ['depot', depot], ['hydro', hydro]]) {
     if (p.lv > seen[b]) ui.opBurst = { b, until: now + 2000 };
     seen[b] = p.lv;
     if (ui.opBurst && ui.opBurst.b === b && now < ui.opBurst.until) p.burst = true;
   }
-  return { workshop, recycler, depot, dock: { name: 'Drone Dock' },
-    hydro: { name: 'Hydroponics', locked: !hydroOpen(state), alert: ripePlants() || '' }, bay: { name: 'Expedition Bay', locked: true } };
+  return { workshop, recycler, depot, dock: { name: 'Drone Dock' }, hydro, bay: { name: 'Expedition Bay', locked: true } };
 }
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
 export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
@@ -938,16 +939,22 @@ function refreshOutpost() {
 // Scrappy's spot are swapped only when they change, and bars and countdowns are set in place, so the
 // scene's animations keep running and the tray's buttons stay put under the cursor.
 const STAGE_NAMES = ['', 'Sprout', 'Growing', 'Nearly there', 'Ripe'];
-const ghSel = () => (ui.ghSel ??= Math.max(0, state.hydro.troughs.findIndex(t => t && plantProgress(t) >= 1)));
+const ghSel = () => {
+  const n = state.hydro.troughs.length;
+  if (ui.ghSel != null && ui.ghSel >= n) ui.ghSel = null;
+  return (ui.ghSel ??= Math.max(0, state.hydro.troughs.findIndex(t => t && plantProgress(t) >= 1)));
+};
 export function selectTrough(i) { ui.ghSel = i; }
 on('harvest', (i, sp, n) => { ui.ghFx = { i, sp, n }; });
+// Real seconds until a plant has grown `to` × its grow time, with the grow-lights' speed.
+const growLeft = (t, to) => Math.ceil(Math.max(0, to * SEEDS[t.sp].grow - t.age) / growSpeed(state.outpost.hydro));
 function refreshGreenhouse(view, enter) {
-  const h = state.hydro, sel = ghSel(), calm = reducedMotion(), look = droneLook(), sceneKey = JSON.stringify([look, calm]);
+  const h = state.hydro, n = h.troughs.length, sel = ghSel(), calm = reducedMotion(), look = droneLook(), sceneKey = JSON.stringify([look, calm, n]);
   if (!$('ghScene') || ui.ghSceneKey !== sceneKey) {
     ui.ghSceneKey = sceneKey;
     ui.ghPlotsKey = ui.ghShelfKey = ui.ghSeen = null;
     setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}">
-      <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel)}
+      <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel, n)}
         <button class="op-hud gh-back" data-action="opBack" title="Back to the Outpost (Esc)">◀ Outpost</button>
         <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div>
         <button class="op-hud gh-bookbtn" data-action="ghBook" title="Every species and hybrid found">📗 Seed book <b id="ghBookN"></b></button></div></div>
@@ -957,13 +964,14 @@ function refreshGreenhouse(view, enter) {
   // Plots: rebuilt when a plant changes stage, starts going to seed, or the selection moves. A plant
   // that just reached a new stage pops up once.
   const now = h.troughs.map(t => (t ? t.sp + plantStage(t) : ''));
-  const key = h.troughs.map((t, i) => now[i] + (t && plantProgress(t) >= (1 + SEED_GO) / 2 ? 's' : '')).join('|') + sel;
+  const key = h.troughs.map((t, i) => now[i] + (t && plantProgress(t) >= (1 + SEED_GO) / 2 ? 's' : '') + (t && t.fed ? 'f' : '') + (t && t.pollen ? 'p' : '')).join('|')
+    + sel + '/' + state.outpost.hydro;
   if (ui.ghPlotsKey !== key) {
     const grew = ui.ghSeen ? now.map((k, i) => !!k && k !== ui.ghSeen[i]) : [];
     ui.ghSeen = now;
     ui.ghPlotsKey = key;
-    $('ghPlots').innerHTML = plotsSVG(h.troughs, sel, grew, h.found);
-    $('ghScrappy').style.transform = scrappyAt(sel);
+    $('ghPlots').innerHTML = plotsSVG(h.troughs, sel, grew, h.found, state.outpost.hydro);
+    $('ghScrappy').style.transform = scrappyAt(sel, n);
     const t = h.troughs[sel];
     $('ghMist').style.display = t && plantStage(t) < 4 ? '' : 'none';
   }
@@ -974,9 +982,9 @@ function refreshGreenhouse(view, enter) {
   setHTML($('ghStore'), ghStoreHTML());
   const t = h.troughs[sel], left = $('ghLeft'), fill = $('ghFill');
   if (t && left) {
-    const p = plantProgress(t), grow = SEEDS[t.sp].grow;
-    left.textContent = p < 1 ? `ripe in ${fmtTime(Math.ceil((1 - p) * grow))}`
-      : `goes to seed in ${fmtTime(Math.ceil((SEED_GO - p) * grow))} (a spare seed, nothing lost)`;
+    const p = plantProgress(t);
+    left.textContent = p < 1 ? `ripe in ${fmtTime(growLeft(t, 1))}`
+      : `goes to seed in ${fmtTime(growLeft(t, SEED_GO))} (a spare seed, nothing lost)`;
     fill.style.width = Math.min(100, p * 100) + '%';
   }
   if (ui.ghFx) { ghHarvestFx(ui.ghFx, calm); ui.ghFx = null; }
@@ -999,29 +1007,33 @@ export function bookModal() {
   const h = state.hydro, all = Object.keys(SEEDS);
   const card = k => {
     const S = SEEDS[k], got = h.found.includes(k), hy = isHybrid(k);
-    const hint = hy ? S.hint : `Drops in ${ZONES[S.zone].icon} ${ZONES[S.zone].name}`;
-    return `<div class="gh-card${got ? '' : ' unk'}${hy ? ' hyb' : ''}" title="${escapeAttr(got ? `${S.name}: ${S.perk}` : hint)}">
+    const hint = hy ? S.hint : S.vault ? 'Vault G' : `Drops in ${ZONES[S.zone].icon} ${ZONES[S.zone].name}`;
+    return `<div class="gh-card${got ? '' : ' unk'}${hy ? ' hyb' : ''}${isVault(k) ? ' vlt' : ''}" title="${escapeAttr(got ? `${S.name}: ${S.perk}` : hint)}">
       ${bookPlantSVG(k)}<span class="nm">${got ? `${S.icon} ${S.name}` : '???'}</span><span class="ds">${got ? S.perk : hint}</span></div>`;
   };
-  const vault = '<div class="gh-card vault" title="Beat The Meltdown to open Vault G"><div class="lock">🔒</div><span class="nm">Vault G</span><span class="ds">Beat The Meltdown</span></div>';
+  // Vault G (plan 5.4): locked until The Meltdown falls, then its Precursor plants and their hybrids.
+  const meltdown = ZONES[ZONES.length - 1].boss;
+  const lock = `<div class="gh-card vault" title="Beat ${escapeAttr(meltdown.name)} to open Vault G"><div class="lock">🔒</div><span class="nm">Vault G</span><span class="ds">Beat ${meltdown.icon} ${meltdown.name}</span></div>`;
+  const vaultKeys = all.filter(isVault);
   showModal(`<svg width="0" height="0" style="position:absolute">${GH_DEFS}</svg>
     <h2>📗 Seed book</h2>
     <p class="muted">${h.found.length} of ${all.length} found · each one adds <b>+${BOOK_SCRAP}%</b> Scrap Gain (now +${fmt(bookScrap(state))}%).
       Cross two different plants in neighbouring troughs to find hybrids.</p>
     <div class="ws-label">Plants</div><div class="gh-book">${BASE_SEEDS.map(card).join('')}</div>
-    <div class="ws-label">Hybrids</div><div class="gh-book">${all.filter(isHybrid).map(card).join('')}</div>
-    <div class="ws-label">Vault G</div><div class="gh-book">${vault.repeat(3)}</div>`, 'book-box');
+    <div class="ws-label">Hybrids</div><div class="gh-book">${all.filter(k => isHybrid(k) && !isVault(k)).map(card).join('')}</div>
+    <div class="ws-label">Vault G <span class="muted">· Precursor seeds: they only cross with each other</span></div>
+    <div class="gh-book">${vaultOpen(state) || h.vault ? vaultKeys.map(card).join('') : lock.repeat(vaultKeys.length)}</div>`, 'book-box');
 }
 // Sap droplets arc from the trough to its jar, and the jar bumps as they land.
 function ghHarvestFx({ i, sp, n }, calm) {
   if (calm) return;
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  g.innerHTML = harvestFxSVG(i, sp, n);
+  g.innerHTML = harvestFxSVG(i, sp, n, state.hydro.troughs.length);
   $('ghFx').append(g);
   g.querySelectorAll('circle[data-delay]').forEach(c =>
     setTimeout(() => c.querySelectorAll('animateMotion, animate').forEach(a => a.beginElement()), +c.dataset.delay));
   setTimeout(() => {
-    const jar = document.querySelector(`#ghShelf [data-jar="${sp}"]`);
+    const jar = document.querySelector(`#ghShelf [data-jar="${jarOf(sp)}"]`);
     if (jar) { jar.classList.remove('bump'); void jar.getBBox(); jar.classList.add('bump'); }
   }, 900 + n * 110);
   setTimeout(() => g.remove(), 1700 + n * 110);
@@ -1036,21 +1048,31 @@ function ghTrayHTML(sel) {
         : '<span class="muted">No seeds in the pouch. A harvest gives the seed back, sometimes a spare.</span>'}</div>`;
   }
   const S = SEEDS[t.sp], st = plantStage(t), z = ZONES[S.zone];
-  const from = isHybrid(t.sp) ? `🧬 ${S.parents.map(p => SEEDS[p].name).join(' × ')}` : `${z.icon} ${z.name}`;
-  // Cross odds with each neighbour (plan 5.3)
+  const from = isHybrid(t.sp) ? `🧬 ${S.parents.map(p => SEEDS[p].name).join(' × ')}` : S.vault ? '🔐 Vault G' : `${z.icon} ${z.name}`;
+  // Cross odds with each neighbour (plan 5.3; 5.4: the building level and a pollen pack raise them)
+  const odds = Math.round(crossOdds(t, state.outpost.hydro) * 100);
   const cross = isHybrid(t.sp) ? '<div class="muted">Hybrids don\'t cross again.</div>'
-    : TROUGH_NB.filter(p => p.includes(sel)).map(p => {
+    : troughNB(h.troughs.length).filter(p => p.includes(sel)).map(p => {
       const o = h.troughs[p[0] === sel ? p[1] : p[0]], j = p[0] === sel ? p[1] : p[0];
       if (!o) return `<div class="muted">Trough 0${j + 1} is empty</div>`;
-      if (!canCross(t.sp, o.sp)) return `<div class="muted">${SEEDS[o.sp].icon} ${SEEDS[o.sp].name}: ${o.sp === t.sp ? 'same plant' : 'a hybrid'}, no cross</div>`;
+      if (!canCross(t.sp, o.sp)) return `<div class="muted">${SEEDS[o.sp].icon} ${SEEDS[o.sp].name}: ${o.sp === t.sp ? 'same plant' : isHybrid(o.sp) ? 'a hybrid' : S.vault ? 'not a Vault G plant' : 'a Vault G plant'}, no cross</div>`;
       const k = hybridOf(t.sp, o.sp);
-      return `<div class="gh-x">🧬 ${Math.round(MUT_CHANCE * 100)}% with ${SEEDS[o.sp].icon} ${SEEDS[o.sp].name} → ${h.found.includes(k) ? SEEDS[k].name : '???'}</div>`;
+      return `<div class="gh-x">🧬 ${odds}% with ${SEEDS[o.sp].icon} ${SEEDS[o.sp].name} → ${h.found.includes(k) ? SEEDS[k].name : '???'}</div>`;
     }).join('');
+  // Nutrient packs (plan 5.4): one of each per planting, paid in scrap.
+  const pack = k => {
+    const P = PACKS[k], used = k === 'grow' ? t.fed : t.pollen, c = packCost(k, state);
+    if (k === 'pollen' && isHybrid(t.sp)) return '';
+    if (used) return `<span class="gh-pack used" title="${escapeAttr(P.text)}">${P.icon} ${P.name} ✓</span>`;
+    if (k === 'grow' && st >= 4) return '';
+    return `<button class="mini" data-action="ghFeed" data-i="${sel}" data-k="${k}" title="${escapeAttr(`${P.text}. One per planting.`)}" ${canFeed(sel, k) ? '' : 'disabled'}>${P.icon} ${P.name} <span class="gh-n">🔩${fmt(c)}</span></button>`;
+  };
   return `<h3>${S.icon} ${S.name} <span class="gh-zone">${from}</span></h3>
     <p class="gh-sub">${STAGE_NAMES[st]} · <span id="ghLeft"></span></p>
     <div class="gh-bar"><div class="fill${st >= 4 ? ' ready' : ''}" id="ghFill"></div></div>
     <p class="gh-perk">Its sap will graft <b>${S.perk}</b> onto a part <span class="muted">· 🛠️ Workshop → 🌿 Graft</span></p>
     <div class="gh-cross"><span class="muted">On harvest it may cross with its neighbours:</span>${cross}</div>
+    <div class="gh-row gh-packs"><span class="muted">🧺 Nutrients:</span>${pack('grow')}${pack('pollen')}</div>
     <div class="gh-row">${st >= 4 ? `<button class="primary" data-action="ghHarvest" data-i="${sel}">🌿 Harvest</button>` : ''}
       <button class="ghost mini gh-dig" data-action="ghDig" data-i="${sel}">Dig up (keep the seed)</button></div>`;
 }
@@ -1062,6 +1084,7 @@ function ghStoreHTML() {
       : `<p class="muted ws-note">${empty}</p>`;
   };
   return `<div class="panel-head">🫘 Seeds &amp; sap</div><div class="gh-body">
+    ${buildingHTML('hydro')}
     <div class="ws-label">Seed pouch</div>${list(h.seeds, 'Empty — every seed is in the soil.', '')}
     <div class="ws-label">Sap</div>${list(h.sap, 'Harvest a ripe plant for its sap.', ' sap')}
   </div>`;

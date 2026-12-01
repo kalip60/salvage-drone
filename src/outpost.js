@@ -238,7 +238,7 @@ export const PLOTS = [
   { id: 'recycler', x: 850, y: 300, badge: [92, -150], hit: [-152, -158, 290, 172], crane: [985, 236, false] },
   { id: 'dock', x: 600, y: 470, hit: [-100, -180, 225, 185] },
   { id: 'depot', x: 600, y: 170, badge: [74, -124], hit: [-118, -132, 236, 146], crane: [760, 132, false] },
-  { id: 'hydro', x: 355, y: 612, hit: [-94, -152, 188, 160], alertAt: [86, -128] },
+  { id: 'hydro', x: 355, y: 612, badge: [86, -128], hit: [-94, -152, 188, 160], crane: [225, 560, true] },
   { id: 'bay', x: 850, y: 614, hit: [-102, -144, 205, 152] },
 ];
 
@@ -338,7 +338,7 @@ export function outpostMapSVG(info, look, calm) {
     const action = p.locked || p.empty ? 'opPeekMenu' : pl.id === 'dock' ? 'openExplore' : 'opOpen';
     s += `<g class="op-plot${p.locked ? ' locked' : ''}" data-action="${action}" data-b="${pl.id}" tabindex="0" role="button" aria-label="${p.name}"><g transform="translate(${pl.x} ${pl.y})">`;
     s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look, p.lv, p)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
-    if (pl.badge) s += badge(pl.badge[0], pl.badge[1], p);
+    if (pl.badge && !p.locked) s += badge(pl.badge[0], pl.badge[1], p);
     else if (pl.alertAt && p.alert) s += `<g class="op-alert"><circle cx="${pl.alertAt[0]}" cy="${pl.alertAt[1]}" r="12" fill="#2f9a5a" stroke="${OL}" stroke-width="2.5"/><text x="${pl.alertAt[0]}" y="${pl.alertAt[1]}">${p.alert}</text></g>`;
     // a finished upgrade: a ring bursts out of the building and its new level floats up
     if (p.burst) s += `<g class="op-burst" pointer-events="none"><circle cx="0" cy="-70" r="60" fill="none" stroke="#ffd27a" stroke-width="6"/>

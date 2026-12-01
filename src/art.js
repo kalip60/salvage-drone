@@ -256,6 +256,13 @@ const SPRIG = {
     + `<circle class="d-glow" cx="-1" cy="-12" r="1.5" fill="#5ee7ff"/>`,
   bloom: () => `<circle cx="0" cy="-12" r="9" fill="#d8ff5e" opacity=".3"/>${gStem('M0 0 Q-2 -6 0 -11', '#7fae4a')}`
     + [0, 72, 144, 216, 288].map(a => gLeaf(0, -12, 6, 2.6, a, '#d8ff5e')).join('') + `<circle class="d-glow" cx="0" cy="-12" r="2" fill="#fff6c8" stroke="${DK}" stroke-width="1"/>`,
+  // Vault G (plan 5.4)
+  ironbark: () => `${gStem('M0 1 V-7', '#6b4a2a')}` + [[-4, -10, 4.5], [4, -11, 4.5], [0, -15, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1.4}" fill="${DK}"/>`).join('')
+    + [[-4, -10, 4.5], [4, -11, 4.5], [0, -15, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#2f5e32"/>`).join('') + `<circle class="d-glow" cx="1" cy="-13" r="1.4" fill="#ffd27a"/>`,
+  sunvine: () => `${gStem('M0 1 Q-2 -6 0 -11', '#5f8a2e')}` + gLeaf(-1, -4, 6, 2.6, -60, '#6fae3e')
+    + Array.from({ length: 8 }, (_, i) => gLeaf(0, -13, 6, 2.2, i * 45, '#ffcf3a')).join('') + `<circle cx="0" cy="-13" r="2.6" fill="#6b3a14" stroke="${DK}" stroke-width="1"/>`,
+  rose: () => `${gStem('M0 1 Q-1 -6 0 -10', '#2f6a32')}` + gLeaf(-1, -4, 6, 3, -60, '#3f8a46') + gLeaf(1, -6, 6, 3, 60, '#3f8a46')
+    + `<circle cx="0" cy="-13" r="4.6" fill="#d8283e" stroke="${DK}" stroke-width="1.4"/><path d="M-2.5 -13 Q0 -16.5 2.5 -13" fill="none" stroke="#8a0f22" stroke-width="1.2"/>`,
 };
 const GRAFT_AT = { chassis: [38, 19, -8, 1.3], sensor: [84, 18, 10, 1.15], utility: [15, 45, -10, 1.05], core: [74, 94, 180, 1], arm: [108, 58, 0, 1.05] };
 // A hybrid (key 'a+b', plan 5.3) grows a little of both parents.

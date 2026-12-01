@@ -1,7 +1,8 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE } from './data.js';
+import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
+  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
@@ -14,7 +15,7 @@ const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
 
-export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0 });
+export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false });
 
 export function newState() {
   return {
@@ -43,7 +44,7 @@ export function newState() {
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
-    outpost: { workshop: 0, recycler: 0, depot: 0 },   // Outpost building levels
+    outpost: { workshop: 0, recycler: 0, depot: 0, hydro: 0 },   // Outpost building levels
     builds: {},                   // constructions in progress: building key → seconds left
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     hydro: newHydro(),            // Hydroponics (plan 5): troughs [{ sp, age } | null], seeds and sap by species
@@ -193,17 +194,22 @@ export function migrate(data) {
   // Hydroponics: known species only, whole counts, troughs with a valid plant or empty.
   const hd = data.hydro || {}, counts = o => Object.fromEntries(Object.entries(o || {})
     .filter(([k, n]) => SEEDS[k] && Number.isFinite(+n) && +n > 0).map(([k, n]) => [k, Math.floor(+n)]));
+  // The trough grid follows the Hydroponics level (plan 5.4); nutrient packs mark a planting (fed, pollen).
+  const saved = Array.isArray(hd.troughs) && [4, 6, 9].includes(hd.troughs.length) ? hd.troughs : Array(TROUGHS).fill(null);
   s.hydro = {
-    troughs: Array.from({ length: TROUGHS }, (_, i) => {
-      const t = Array.isArray(hd.troughs) && hd.troughs[i];
-      return t && SEEDS[t.sp] && Number.isFinite(+t.age) ? { sp: t.sp, age: Math.max(0, +t.age) } : null;
-    }),
+    troughs: regridTroughs(saved.map(t => t && SEEDS[t.sp] && Number.isFinite(+t.age)
+      ? { sp: t.sp, age: Math.max(0, +t.age), ...(t.fed ? { fed: true } : {}), ...(t.pollen ? { pollen: true } : {}) } : null), troughCount(s.outpost.hydro)),
     seeds: counts(hd.seeds), sap: counts(hd.sap), harvests: Math.max(0, Math.floor(+hd.harvests || 0)),
-    hybrids: Math.max(0, Math.floor(+hd.hybrids || 0)),
+    hybrids: Math.max(0, Math.floor(+hd.hybrids || 0)), packs: Math.max(0, Math.floor(+hd.packs || 0)), vault: !!hd.vault,
   };
   // Species ever found (first-find log lines); saves from before 5.2 count what they hold.
   const h = s.hydro, held = [...Object.keys(h.seeds), ...Object.keys(h.sap), ...h.troughs.filter(Boolean).map(t => t.sp)];
   h.found = [...new Set([...(Array.isArray(hd.found) ? hd.found : []), ...held])].filter(k => SEEDS[k]);
+  // Vault G (plan 5.4): saves that beat The Meltdown before it held seeds get them now.
+  if (!h.vault && s.mastery[VAULT_ZONE] > 0) {
+    h.vault = true;
+    for (const k of VAULT_SEEDS) { h.seeds[k] = (h.seeds[k] || 0) + 1; if (!h.found.includes(k)) h.found.push(k); }
+  }
   // A graft must name a species, and signature parts have no socket.
   for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && (!SEEDS[it.graft] || it.sig)) delete it.graft;
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];

@@ -11,7 +11,8 @@ import {
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
   HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_GO, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
-  TROUGH_NB, MUT_CHANCE, hybridOf, canCross, bookScrap,
+  troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
+  VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -302,6 +303,7 @@ function onKill(s, e) {
       addSeed(FIRST_SEED);
       log(`🌱 A <b>${SEEDS[FIRST_SEED].icon} ${SEEDS[FIRST_SEED].name} seed</b>! <b>Hydroponics</b> is open at the Outpost — keep the last plants alive.`, 'big');
     }
+    if (first && z === VAULT_ZONE) openVault();
   }
   let firstElite = false;
   if (e.elite) {
@@ -761,6 +763,8 @@ export function buildTick(dt) {
     if ((state.builds[b] -= dt) > 0) continue;
     delete state.builds[b];
     const l = ++state.outpost[b];
+    // Hydroponics (plan 5.4): a bigger grid; planted troughs keep their row and column.
+    if (b === 'hydro') state.hydro.troughs = regridTroughs(state.hydro.troughs, troughCount(l));
     log(`🏗️ ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
     emit('built', b, l);
     done.push({ b, l });
@@ -798,15 +802,18 @@ export function graft(id, sp) {
   return true;
 }
 // Returns how many plants went to seed (each cycle counts).
+// `age` counts grown seconds: the Hydroponics grow-lights make it run faster than the clock.
 export function hydroTick(dt, quiet = false) {
   let seeded = 0;
+  const speed = growSpeed(state.outpost.hydro);
   for (const t of state.hydro.troughs) {
     if (!t) continue;
-    t.age += dt;
+    t.age += dt * speed;
     const cycle = SEEDS[t.sp].grow * SEED_GO;
     if (t.age < cycle) continue;
     const n = Math.floor(t.age / cycle);
     t.age -= n * cycle;
+    delete t.fed; delete t.pollen;   // a new planting: the packs are used up
     addSeed(t.sp, n);
     seeded += n;
     if (!quiet) log(`🌾 Your ${SEEDS[t.sp].icon} <b>${SEEDS[t.sp].name}</b> went to seed: +${n} seed${n > 1 ? 's' : ''}, and it starts again.`);
@@ -832,10 +839,11 @@ export function harvest(i) {
   // Cross-pollination (plan 5.3): each planted neighbour of another base species rolls once; the
   // first hit gives a hybrid seed.
   let hybrid = null;
-  for (const [a, b] of TROUGH_NB) {
+  const odds = crossOdds(t, state.outpost.hydro);
+  for (const [a, b] of troughNB(h.troughs.length)) {
     if (hybrid || (a !== i && b !== i)) continue;
     const o = h.troughs[a === i ? b : a];
-    if (o && canCross(t.sp, o.sp) && rng() < MUT_CHANCE) hybrid = hybridOf(t.sp, o.sp);
+    if (o && canCross(t.sp, o.sp) && rng() < odds) hybrid = hybridOf(t.sp, o.sp);
   }
   h.troughs[i] = null;
   h.harvests++;
@@ -857,6 +865,33 @@ export function digUp(i) {
   addSeed(t.sp);
   state.hydro.troughs[i] = null;
   return true;
+}
+// Nutrient packs (plan 5.4), bought with scrap, one of each per planting. A grow pack can't go on a ripe
+// plant; a pollen pack only on one that can still cross.
+export function canFeed(i, k) {
+  const t = state.hydro.troughs[i];
+  if (!t || !PACKS[k] || state.scrap < packCost(k, state)) return false;
+  return k === 'grow' ? !t.fed && plantProgress(t) < 1 : !t.pollen && !SEEDS[t.sp].parents;
+}
+export function feed(i, k) {
+  if (!canFeed(i, k)) return false;
+  const t = state.hydro.troughs[i], S = SEEDS[t.sp];
+  state.scrap -= packCost(k, state);
+  if (k === 'grow') { t.fed = true; t.age = Math.min(S.grow, t.age + S.grow * GROW_PACK); }
+  else t.pollen = true;
+  state.hydro.packs = (state.hydro.packs || 0) + 1;
+  log(`${PACKS[k].icon} ${PACKS[k].name} for the ${S.icon} <b>${S.name}</b>: ${PACKS[k].text}.`);
+  emit('feed', i, k);
+  return true;
+}
+// Vault G (plan 5.4): The Meltdown's first kill opens the seed vault: one seed of each Precursor plant.
+export function openVault() {
+  const h = state.hydro;
+  if (h.vault) return;
+  h.vault = true;
+  for (const k of VAULT_SEEDS) addSeed(k);
+  log(`🌱 <b>Vault G</b> is open: ${VAULT_SEEDS.map(k => `${SEEDS[k].icon} <b>${SEEDS[k].name}</b>`).join(', ')} — Precursor seeds for the greenhouse.`, 'big');
+  emit('vault');
 }
 export const ripePlants = () => state.hydro.troughs.filter(t => t && plantProgress(t) >= 1).length;
 

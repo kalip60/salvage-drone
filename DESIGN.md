@@ -81,7 +81,7 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
 - **Boss signature parts:** each boss can drop two named parts with a perk (e.g. *Warlord's Blade* —
   ⚡ arm, +25% damage vs bosses). They're an extra drop (10–33% per kill), at least Military.
 - **Mastery:** kills per boss; tiers at 1/5/10/25 kills raise boss rarity odds and signature chance.
-- **Boss drops are +6 item levels** above the boss stage, so the previous boss is the place to gear
+- **Boss drops are +5 item levels** above the boss stage, so the previous boss is the place to gear
   up for the next gate. Drone levels add little (+5% HP/ATK per level); parts carry the power.
 - **🔁 Farm mode:** repeat any cleared stage or beaten boss (3 s boss respawn, no retreat on escape).
   The wall hint names a farm target (the boss that drops the arm type the wall is weak to).

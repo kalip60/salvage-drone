@@ -134,7 +134,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const z = ZONES[zoneOf(lvl)];
   const boss = stageOf(lvl) === 10, elite = isElite(lvl);
   const t = foe || (boss ? z.boss : elite ? eliteOf(zoneOf(lvl)) : pick(z.enemies));
-  const hp = enemyHp(lvl) * (boss ? BOSS_HP : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
+  const hp = enemyHp(lvl) * (boss ? bossHpMult(lvl) : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
   return {
     ...t, boss, elite, lvl, hp, maxHp: hp,
     atk: enemyAtk(lvl) * (boss ? 1.5 : elite ? ELITE_ATK : 1), def: lvl * 0.4,
@@ -142,7 +142,11 @@ export function makeEnemy(lvl, avg = false, foe = null) {
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
   };
 }
-export const BOSS_HP = 8;
+// Boss HP as a multiple of a normal enemy at its stage. The first boss (the tutorial boss) stays
+// softer so Zone 1 keeps its ~7 min; later bosses are tougher so each gate needs real farming (plan 4.4).
+export const BOSS_HP = 11;
+export const FIRST_BOSS_HP = 8;
+export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP);
 
 export function hitDamage(s, e) {
   let mult = 1, tag = '';

@@ -280,7 +280,7 @@ export const masteryTier = kills => MASTERY.filter(k => kills >= k).length;
 
 // ---- Loot tables ----
 export const DROP_CHANCE = 0.22;         // chance a normal enemy drops a part (bosses always drop)
-export const BOSS_ILVL = 6;              // boss drops are this many item levels above the boss's stage
+export const BOSS_ILVL = 5;              // boss drops are this many item levels above the boss's stage
 export const partLevel = lvl => lvl + (stageOf(lvl) === 10 ? BOSS_ILVL : 0);
 
 // Rarity weights for a drop at this stage. Better tiers get likelier through the zone and from bosses

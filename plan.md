@@ -168,7 +168,7 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 - **Mastery** = kills per boss (`state.mastery[zone]`). Tiers at 1/5/10/25 kills raise boss rarity
   odds and the signature chance (10% → 12/17/24/33%). Shown in the loot modal, boss pip tooltip,
   Statistics and the farm status line.
-- **Boss drops are +6 item levels** above the boss stage (`BOSS_ILVL`). Without this, parts from the
+- **Boss drops are +6 item levels** above the boss stage (`BOSS_ILVL`; +5 since 4.4). Without this, parts from the
   previous boss were 10 levels behind the next gate (1.19¹⁰ ≈ 5.7× HP) and gates held for hours.
 - Signature parts never get auto-salvaged: with full cargo they replace the weakest ordinary part
   (online and offline).
@@ -203,7 +203,7 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 ### 2.5 Retune ✅
 
 - Drone base HP/ATK growth `1.08` → **`1.05`** per level (`droneHp` / `droneAtk` in data.js).
-- `BOSS_ILVL = 6` (swept 5/6/7; 6 centres the active run on ~2 h).
+- `BOSS_ILVL = 6` (swept 5/6/7; 6 centres the active run on ~2 h). *(4.4: now 5, with tougher bosses.)*
 - `BOSS_TIME` stays 30 s.
 
 **Measured (seeds 1–5, 48 h cap):**
@@ -472,10 +472,39 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
   Workshop / Recycler tabs, each under its building card). Locked plots tease Hydroponics (Phase 5) and
   the Expedition Bay (Phase 6). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
 
-### 4.4 Sim pass
-- Bot uses Retune (picks the type the frontier boss is weak to, if offered), Re-forge on its boss arm,
-  auto-fuse, and building upgrades.
-- Check: active run still ~2 h, gates still broken by parts (not by scrap), idle/returning gap shrinks.
+### 4.4 Sim pass ✅
+- **Bot:** retunes its boss arm when it owns no arm of the frontier boss's weakness (takes the weakness
+  if offered, else the best offer or keeps), re-forges its boss arm to the cap, auto-fuses Common →
+  Prototype (stops salvaging Commons) and builds Workshop/Recycler, lowest level first. Outpost actions
+  run before upgrades. `--no-outpost` keeps the old bot.
+- **Gate report** adds "broken by the Outpost alone": the parts owned when stuck, with today's retune /
+  re-forge but their old upgrades, at the old drone level.
+
+**Found (seeds 1–16, active):** the run had already drifted to ~1h27m during Phase 3 (not traced), and
+the Outpost took it to **1h08m** (48m–1h24m). No gate was broken by the Outpost alone.
+
+**Retuned:** later bosses have **11×** a normal enemy's HP (`BOSS_HP`, was 8; the first boss keeps 8,
+`FIRST_BOSS_HP`, so Zone 1 stays ~7 min) and boss drops are **+5** item levels (`BOSS_ILVL`, was 6).
+Boss HP was the only lever that lengthened the run without 5–20 h outlier seeds; per-zone HP ramps
+made outliers worse.
+
+| seeds 1–16 | before (old bot) | Outpost bot, old balance | **shipped** |
+|---|---|---|---|
+| Active run | 1h27m (1h02m–4h03m) | 1h08m (48m–1h24m) | **2h00m** (1h22m–2h36m) |
+| Active run, Outpost ignored | — | 1h27m | ~8h (4h18m–25h, 2 not done in 48 h) |
+| Longest active gate | ≤ 56% | ≤ 30% | ≤ 49% |
+| Returning (15 min / 4 h) | — | 12h (8–16h) | 14h (8–20h) |
+| Idle (4 h check-ins, 96 h cap) | — | 28h (20–40h) | 36h (24–64h, 2 not done) |
+| Gates broken by the Outpost alone | — | 0 | 1 of 102 |
+
+- ✔️ Active run ≈ 2 h; gates are still broken by parts (one gate in each run, the first boss, falls
+  to levels alone, as before).
+- ⚠️ **The Outpost is now required:** without re-forge, boss drops at +5 can't keep up with the tougher
+  bosses. Decided: accept it, the Outpost is a core system. *(2026-12-01)*
+- ⚠️ Late gates (Server Farm, Reactor boss) run 50–75 min on some seeds, over the 25% target.
+- ⚠️ The idle/returning gap did not shrink (everyone got slower). Upgrades still take 83–98% of scrap;
+  buildings ~1–2%, so they are a weak scrap sink. The active bot almost never retunes (it usually owns
+  the right type already); re-forge does the work.
 
 ### Decisions
 - ✔️ **No stat buildings.** Weapon Bench, Armor Bay, Generator and Scrap Magnet are dropped. *(2026-12-01)*

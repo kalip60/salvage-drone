@@ -306,6 +306,9 @@ counter just pulses), no debris or smoke, fewer and tighter sparks, damage numbe
 Transitions (bars, toggles) are kept. Picking any mode in Settings counts as a choice (`motionNoted`),
 so the log line never shows after that. Save v4 → v5 adds `motion: 'system'`, `motionNoted: false`.
 
+**Later (save v14):** the default is now **Full**; saves still on Follow system move to Full. Players who
+want the OS setting pick Follow system (or Reduced) in Settings.
+
 ### 3.3 Mid-zone elites (stage 5) ✅ (save v6)
 
 Moved here from Phase 2 step 6. Stages 1–9 had no friction at all.

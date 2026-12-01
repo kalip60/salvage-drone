@@ -560,7 +560,6 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .tile.sig .ticon { position: relative; filter: drop-shadow(0 2px 1px #000) drop-shadow(0 0 3px #ffb02088); }
 .tile.sig .tlv { color: #ffe08a; }
 @keyframes sigSpin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .tile.sig::before { animation: none; } }
 .tt-icon.sig { border-color: #ffd36b; background: radial-gradient(#ffb02066, transparent 70%), #1a1408; box-shadow: 0 0 10px #ffb02055; }
 .perk { color: #ffd36b; font-size: 12px; margin-top: 4px; }
 .tt-sub.sigsrc { color: #ffd36b; }

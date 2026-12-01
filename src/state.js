@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 13;
+export const CURRENT_V = 14;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -51,7 +51,7 @@ export function newState() {
     rollers: 0,      // scrap rollers smashed — a plain counter, defaults fill it in for older saves
     playTime: 0,
     fx: true,
-    motion: 'system',   // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
+    motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
     musicVol: 0.5,
     sfxVol: 0.7,
@@ -133,6 +133,9 @@ const MIGRATIONS = {
   },
   // v13: Outpost buildings. Everything starts at level 0 with nothing under construction.
   12: s => { s.outpost = { workshop: 0, recycler: 0 }; s.build = null; },
+  // v14: motion defaults to Full instead of Follow system (Windows often asks for reduced motion without
+  // the player meaning it). Saves still on 'system' almost all got it as the old default, so they move too.
+  13: s => { if (s.motion === 'system' || s.motion === undefined) s.motion = 'full'; },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -171,7 +174,7 @@ export function migrate(data) {
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
   s.salvageUpTo = Number.isInteger(s.salvageUpTo) ? Math.max(0, Math.min(4, s.salvageUpTo)) : 1;
-  if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
+  if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   return s;
 }
 

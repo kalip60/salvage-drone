@@ -323,7 +323,7 @@ function renderBulkSalvage() {
   const btn = $('salvageBtn');
   btn.title = title;
   btn.disabled = !n;
-  setHTML(btn, `♻ Salvage${n ? ` (${n})` : ''}`);
+  setHTML(btn, `♻ Salvage${n ? `<span class="btn-count">${n}</span>` : ''}`);
   $('cargoAlertSalvage').title = title;
   $('cargoAlertLabel').textContent = ` Clear ${r ? '≤ ' : ''}${RARITIES[r].name}`;
 }
@@ -510,7 +510,7 @@ export function openMenu(el, x, y) {
     html += `<button data-action="unequip" data-slot="${it.slot}" ${state.inv.length >= INV_MAX ? 'disabled' : ''}>⬇ Unequip</button>`;
   } else {
     html += `<button class="primary" data-action="equip" data-id="${it.id}">⬆ Equip</button>`;
-    html += `<button data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
+    html += `<button class="danger" data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
   }
   if (outpostOpen(state)) html += `<button data-action="openOutpost" data-id="${it.id}">🛠️ Workshop…</button>`;
   showMenu(html, x, y);
@@ -533,7 +533,7 @@ export function openLoadoutMenu(i, x, y) {
     html += `<button data-action="loadoutTrigger" data-i="${i}" data-t="${k}" ${empty && k !== 'never' ? 'disabled' : ''}>${l.trigger === k ? '● ' : '○ '}${t.icon} ${t.name}</button>`;
   }
   html += `<button data-action="loadoutRename" data-i="${i}">✏️ Rename</button>`;
-  if (!empty) html += `<button data-action="loadoutClear" data-i="${i}">🗑 Clear set</button>`;
+  if (!empty) html += `<button class="danger" data-action="loadoutClear" data-i="${i}">🗑 Clear set</button>`;
   showMenu(html, x, y);
 }
 export function closeMenu() { $('ctx').hidden = true; }
@@ -759,7 +759,7 @@ function opScreenHTML(b, enter) {
   const tools = b === 'workshop' ? workshopHTML() : recyclerHTML();
   return `<div class="op-screen${enter ? ' op-enter' : ''}">
     <div class="op-side">
-      <button class="op-back" data-action="opBack">◀ Back to the Outpost</button>
+      <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
       <div class="op-stage">${buildingSVG(b, building)}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>
       ${buildingHTML(b)}
     </div>
@@ -818,7 +818,7 @@ function workshopHTML() {
     return `${head}${wsPartHead(it)}
       <h3>🎲 Pick a damage type</h3>
       <div class="ws-offers">${r.opts.map(card).join('')}</div>
-      <button class="wide" data-action="wsChoose" data-dmg="">Keep ${DMG[it.dmg].icon} ${DMG[it.dmg].name}</button>
+      <button class="ghost wide" data-action="wsChoose" data-dmg="">Keep ${DMG[it.dmg].icon} ${DMG[it.dmg].name}</button>
       <p class="muted ws-note">The scrap is already spent — keeping the current type is still a retune.</p>`;
   }
 
@@ -899,7 +899,7 @@ function recyclerHTML() {
 
   return `<p class="muted ws-note">Fuse ${FUSE_COUNT} cargo parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the ${FUSE_COUNT}. A fused arm takes one of its parts' damage types. Signature and ${RARITIES[FUSE_MAX_R + 1].name} parts can't be fused.</p>
     <div class="fz-row"><div class="fz-slots">${slotsHTML}</div><span class="fz-arrow">➜</span>${result}</div>
-    <div class="row2"><button class="primary" data-action="fzFuse" ${ready ? '' : 'disabled'}>♻️ Fuse</button><button data-action="fzClear" ${picked.length ? '' : 'disabled'}>Clear</button></div>
+    <div class="row2"><button class="primary" data-action="fzFuse" ${ready ? '' : 'disabled'}>♻️ Fuse</button><button class="ghost" data-action="fzClear" ${picked.length ? '' : 'disabled'}>Clear</button></div>
     <div class="ws-label">Full sets in cargo</div>
     ${groups || '<p class="muted ws-note">None yet — collect 3 parts of the same slot and rarity.</p>'}
     <div class="ws-label">Cargo</div><div class="ws-grid">${tiles || '<span class="muted ws-note">Cargo is empty.</span>'}</div>
@@ -929,5 +929,5 @@ export function settingsModal() {
       <button data-action="importSave">📥 Import</button>
     </div>
     <p class="muted" id="saveMsg" style="font-size:12px;min-height:1em"></p>
-    <button class="wide" data-action="resetSave" style="border-color:#ff6b5e;color:#ffb3ab">🗑 Wipe save and restart</button>`);
+    <button class="danger wide" data-action="resetSave">🗑 Wipe save and restart</button>`);
 }

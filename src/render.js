@@ -321,8 +321,14 @@ function coachTarget(step) {
     case 'upgrade': {
       const btn = menu && ctx.querySelector('[data-action=upgrade]');
       if (btn) return { el: btn, avoid: ctx };
-      const slot = Object.keys(state.equipped).find(k => state.equipped[k] && state.scrap >= upgradeCost(state.equipped[k]));
-      return { el: slot ? q(`#doll [data-action=eqMenu][data-slot=${slot}]`) : q('#doll .doll-slot .slot-cost') };
+      // Point at an equipped part: one we can afford to upgrade, else the cheapest one's 🔧 cost
+      // (never an empty slot's "—").
+      const eq = Object.keys(state.equipped).filter(k => state.equipped[k])
+        .sort((a, b) => upgradeCost(state.equipped[a]) - upgradeCost(state.equipped[b]));
+      if (!eq.length) return {};
+      const tile = q(`#doll [data-action=eqMenu][data-slot=${eq[0]}]`);
+      if (state.scrap >= upgradeCost(state.equipped[eq[0]])) return { el: tile };
+      return { el: tile && tile.closest('.doll-slot').querySelector('.slot-cost') };
     }
     case 'bossPip': return { el: q('#pips .pip.boss') };
     case 'elite':   // the elite itself while it's on screen, else its pip

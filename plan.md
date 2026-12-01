@@ -344,18 +344,31 @@ dropped a level lower than before and the Warlord gate grew (Zone 1 median ~11 m
 - Elites show up as 1–2 min gates for the bot in some zones (Metro, Mall, Server Farm), never long walls.
 - Idle / returning (seeds 1–4, 48 h) are within seed noise: returning median ~16 h either way.
 
-### 3.4 Objectives strip ← next
+### 3.4 Objectives strip ✅ (save v7)
 
 A short list of goals with small scrap rewards that introduces the systems one at a time:
 
-> Equip a part → Upgrade a part → Beat the Lawnmower Warlord → Save a Boss loadout → Farm a boss → …
+> Beat the Lawnmower Warlord → Save a Boss loadout → Farm a boss → Turn on Auto-salvage → beat each
+> remaining zone boss (the last one is the final boss)
 
-- One or two goals visible at a time, with a reward on completion.
-- **Progressive UI:** loadouts, farm mode and auto-salvage stay hidden until the strip reaches them, so
-  the first screen is less crowded. Old saves unlock everything at once (migration).
+(Equip and Upgrade were already taught by the tutorial, so the strip starts at the Warlord.)
+
+- **Hand-off from the tutorial:** the strip stays hidden until the tutorial's last step (the Warlord).
+  That step is now a "Got it" step; on Got it its bubble shrinks into the strip (skipped with reduced
+  motion), which then flashes. Skipping the tutorial shows the strip at once.
+- **Where:** in the battle scene, in a centered column under the title: boss timer → objective →
+  matchup chips (Weak to…, wall, farm hint), all centered now. The old sidebar "Objective" box
+  (push to the Reactor) is gone. Hovering the strip shows a hint for the goal.
+- One goal at a time with its reward shown (`2 × boss kill scrap` at the goal's stage: ~100 🔩 early,
+  ~12.7k for the final boss). Paid automatically on completion with a log line and a scrap burst.
+  Goals already done when reached complete at once.
+- **Progressive UI:** the loadout row, the 🔁 Farm button (and the wall chip's farm hint) and the
+  Auto-salvage selector stay hidden until the strip reaches them (still shown if already in use).
+- **Save v6 → v7** adds `obj` (current goal, unlocked UI). Saves past the tutorial or the first boss
+  unlock everything at once and skip goals already done, without rewards.
 - Later goals can point to new systems as they ship (first Outpost building, first plant…).
 
-### 3.5 Scrap rollers (active bonus)
+### 3.5 Scrap rollers (active bonus) ← next
 
 Instead of an Overclock button (dropped, see *Wilder ideas*): every so often something **rolls across
 the scene towards the drone**. Click or tap it before it reaches the drone and it bursts into scrap.

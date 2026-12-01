@@ -4,16 +4,16 @@ import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL,
-  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
+  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget, tutorialStep,
+  isCleared, farmTarget, tutorialStep, objective, unlocked,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
-import { MOTION_MODES, systemReducesMotion } from './motion.js';
+import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
 
 const fmtStat = (k, v) => fmt(v) + (STAT_INFO[k].suffix || '');
@@ -219,6 +219,10 @@ export function renderHUD() {
   $('cargoCount').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   const fb = $('farmBtn'), canFarm = isCleared(state.lvl);
+  // Progressive UI: hidden until the objectives strip reaches it (always shown while it's in use).
+  fb.hidden = !unlocked('farm') && !farming;
+  $('loadouts').hidden = !unlocked('loadouts');
+  $('autoSalvageBox').hidden = !unlocked('autoSalvage') && !state.autoSalvage;
   fb.disabled = !canFarm && !farming;
   fb.classList.toggle('on', !!farming);
   fb.textContent = farming ? '🔁 Farming' : '🔁 Farm';
@@ -258,7 +262,7 @@ export function renderHUD() {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
       const ft = farmTarget(w);
       m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : isElite(w) ? 'the elite' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
-      if (ft && state.farm !== ft.lvl) {
+      if (ft && state.farm !== ft.lvl && unlocked('farm')) {
         const what = ft.dmg && ft.armChance ? `${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arms` : 'better parts';
         const sig = ft.sig ? ` (and ✦ ${SIGNATURES[ft.sig].name})` : '';
         m += `<button class="chip farmchip" data-action="farmAt" data-lvl="${ft.lvl}">🔁 Farm ${stageLabel(ft.lvl)} for ${what}${sig}</button>`;
@@ -267,11 +271,17 @@ export function renderHUD() {
     setHTML($('matchup'), m);
   }
 
-  // Sidebar objective
-  const pct = (state.maxLvl - 1) / (MAX_LVL - 1) * 100;
-  $('missionText').textContent = state.maxLvl >= MAX_LVL ? 'Silence the Reactor (final boss)' : `Push to the ${ZONES[ZONES.length - 1].name}`;
-  $('missionFill').style.width = pct + '%';
-  $('missionSub').textContent = `Furthest: ${ZONES[zoneOf(state.maxLvl)].name} ${stageOf(state.maxLvl)}/10`;
+  // Objectives strip (above the matchup chips); a new goal pops in.
+  const goal = objective(), ob = $('objective');
+  ob.hidden = !goal;
+  if (goal && ui.objId !== goal.id) {
+    ui.objId = goal.id;
+    $('objIcon').textContent = goal.icon;
+    $('objText').textContent = goal.text;
+    $('objReward').textContent = `+${fmt(objReward(goal))} 🔩`;
+    ob.title = goal.hint;
+    ob.classList.remove('new'); void ob.offsetWidth; ob.classList.add('new');
+  }
 
   if (ui.logDirty) { $('log').innerHTML = ui.log.join(''); ui.logDirty = false; }
 }
@@ -321,6 +331,29 @@ function coachTarget(step) {
       return stageOf(state.lvl) === 10 && rt.enemy ? { el: $('bossTimerBar'), avoid: $('scene'), below: true } : { el: q('#pips .pip.boss') };
   }
   return {};
+}
+
+// The last tutorial step hands over to the objectives strip: call this right after its "Got it"
+// with the bubble's box. A copy of the bubble shrinks into the strip, which then flashes.
+// One-shot classes come off again so the next one can play (`.arrive` would otherwise mask `.new`).
+$('objective').addEventListener('animationend', ev => ev.currentTarget.classList.remove('new', 'arrive'));
+export function handOffToObjective(from) {
+  renderHUD();   // shows the strip
+  const ob = $('objective');
+  const flash = () => { ob.classList.remove('arrive'); void ob.offsetWidth; ob.classList.add('arrive'); };
+  if (ob.hidden || reducedMotion() || !from || !from.width) { flash(); return; }
+  const to = ob.getBoundingClientRect();
+  const ghost = $('coachBubble').cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  ghost.classList.remove('enter');
+  ghost.classList.add('coach-ghost');
+  Object.assign(ghost.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px' });
+  document.body.appendChild(ghost);
+  ghost.animate([
+    { transform: 'none', opacity: 1 },
+    { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, opacity: 0.2 },
+  ], { duration: 650, easing: 'cubic-bezier(.55,0,.35,1)' }).onfinish = () => { ghost.remove(); flash(); };
 }
 
 const coach = { key: null };

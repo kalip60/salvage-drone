@@ -6,7 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
-  TUTORIAL, TUTORIAL_DROPS, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
+  TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -180,6 +180,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 export function tick(dt) {
   state.playTime += dt;
   tutorialStep();
+  objective();
   const s = calcStats();
   if (rt.rebootT > 0) {
     rt.rebootT -= dt;
@@ -369,7 +370,30 @@ export function skipTutorial() { state.tut.skipped = true; }
 // "Got it" on an explanation-only step.
 export function ackTutorial() {
   const st = tutorialStep();
-  if (st && st.ack) state.tut.step++;
+  if (!st || !st.ack) return;
+  state.tut.step++;
+  if (state.tut.step === TUTORIAL.length) log('🎓 Tutorial complete. Follow your 🎯 objective from here.', 'big');
+}
+
+// ---- Objectives strip ----
+// The strip starts once the tutorial is over (its last step hands over to it) or skipped.
+export const objectivesOn = () => state.tut.skipped || state.tut.step >= TUTORIAL.length;
+export const unlocked = key => state.obj.unlocks.includes(key);
+// The goal to show now, or null. Pays out and advances past goals that are done.
+export function objective() {
+  if (!objectivesOn()) return null;
+  const o = state.obj;
+  while (o.i < OBJECTIVES.length) {
+    const goal = OBJECTIVES[o.i];
+    if (goal.unlocks && !o.unlocks.includes(goal.unlocks)) o.unlocks.push(goal.unlocks);
+    if (!goal.done(state)) return goal;
+    const r = objReward(goal);
+    state.scrap += r;
+    o.i++;
+    log(`🎯 Objective complete: <b>${goal.text}</b> +${fmt(r)} 🔩`, 'big');
+    emit('objective', goal, r);
+  }
+  return null;
 }
 
 export function travel(lvl) {

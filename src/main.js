@@ -1,6 +1,6 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
@@ -13,7 +13,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, openLoadoutMenu, escapeHTML, positionCoach,
+  showModal, statsModal, settingsModal, motionNote, lootModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -84,7 +84,13 @@ document.addEventListener('click', ev => {
     }
     case 'salvageBelow': salvageBelow(+el.dataset.r); break;
     case 'skipTutorial': skipTutorial(); break;
-    case 'ackTutorial': ackTutorial(); break;
+    case 'ackTutorial': {
+      const last = tutorialStep() === TUTORIAL[TUTORIAL.length - 1];
+      const from = $('coachBubble').getBoundingClientRect();
+      ackTutorial();
+      if (last) handOffToObjective(from);
+      break;
+    }
     case 'upgrade': {
       // Keep the menu open so repeated upgrades are quick.
       const m = $('ctx'), x = parseFloat(m.style.left), y = parseFloat(m.style.top);

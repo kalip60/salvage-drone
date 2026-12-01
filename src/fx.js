@@ -226,6 +226,7 @@ on('revive', fxRevive);
 on('levelUp', fxLevelUp);
 on('loot', fxLoot);
 on('salvage', n => fxCoins(null, n));
+on('objective', () => { const o = $('objective'); fxCoins(o.hidden ? null : o, 5); });
 on('travel', () => $('enemyUnit').classList.add('dead'));
 on('escape', () => {
   fxNumber('ESCAPED!', 'enemyUnit', 'taken');

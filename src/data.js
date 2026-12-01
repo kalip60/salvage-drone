@@ -296,7 +296,34 @@ export const TUTORIAL = [
   { drops: 2, target: 'electric', dim: true, icon: '⚡',
     text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
-  { drops: 2, target: 'boss', icon: '👑',
-    text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime.',
+  // Last step: on "Got it" the bubble flies into the objectives strip, which takes over from here.
+  { drops: 2, target: 'boss', ack: true, icon: '👑',
+    text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime. Your <b>objective</b> keeps track from here.',
     done: s => (s.mastery[0] || 0) > 0 },
 ];
+
+// ---- Objectives strip (plan 3.4) ----
+// One goal at a time, shown once the tutorial reaches its last step (the Warlord). Each pays a small
+// scrap reward; `unlocks` names a piece of UI that stays hidden until the strip reaches that goal
+// (render.js). Goals already done when reached complete at once. `lvl` sets the reward size.
+export const objReward = o => Math.round(2 * killScrap(o.lvl, true));
+const bossGoal = z => ({
+  id: 'boss' + z, lvl: z * 10 + 10, icon: ZONES[z].boss.icon || '👑',
+  text: `Beat ${/^The /.test(ZONES[z].boss.name) ? '' : 'the '}${ZONES[z].boss.name}${z === ZONES.length - 1 ? ' (final boss)' : ''}`,
+  hint: `Stage 10 of ${ZONES[z].name}. It's weak to ${DMG[ZONES[z].boss.weak].icon} ${DMG[ZONES[z].boss.weak].name}.`,
+  done: s => (s.mastery[z] || 0) > 0,
+});
+export const OBJECTIVES = [
+  { ...bossGoal(0), hint: 'Beat it within 30 s or it escapes. Lost? Scrappy falls back, levels up and retries — upgrade parts meanwhile.' },
+  { id: 'loadout', lvl: 11, icon: '💾', unlocks: 'loadouts', text: 'Save a Boss loadout',
+    hint: 'Loadouts are under Equipment. Open a set\'s ⋯ menu, save your parts, then pick 👑 Boss stages — it swaps in on every boss.',
+    done: s => s.loadouts.some(l => l.trigger === 'boss' && Object.values(l.parts).some(id => id != null)) },
+  { id: 'farm', lvl: 12, icon: '🔁', unlocks: 'farm', text: 'Farm a boss',
+    hint: 'Go to a beaten boss stage and press 🔁 Farm. Every kill raises its mastery and drop quality.',
+    done: s => !!s.farm && stageOf(s.farm) === 10 },
+  { id: 'autoSalvage', lvl: 13, icon: '♻️', unlocks: 'autoSalvage', text: 'Turn on Auto-salvage',
+    hint: 'In Cargo, set Auto to scrap weak drops the moment they land.',
+    done: s => s.autoSalvage > 0 },
+  ...ZONES.slice(1).map((_, i) => bossGoal(i + 1)),
+];
+export const OBJ_UNLOCKS = OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks);

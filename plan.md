@@ -807,21 +807,53 @@ that doesn't finish counts as the whole cap. Systems a bot doesn't use are skipp
 - For 6.6: the "worth ~0" systems need a job (buildings that pay back, retune that's needed for
   weakness bosses, grafts on parts people use), or a slower curve will still leave them optional.
 
-### 6.4 Unlock → payoff
+### 6.4 Unlock → payoff (skipped for now)
 For each system, the time from unlock to its first real effect (first re-forge, first graft, first
-fusion…) against the run time left. Flags "unlocked, never paid off" (the greenhouse in the playtest).
+fusion…) against the run time left. Skipped: the playtest and 6.3 already answer it (the greenhouse pays
+off for nobody). Add it later if we want to watch it after 6.6.
 
-### 6.5 Zone pacing
-Each zone's share of the run, so a slower curve spreads out instead of piling onto the last boss.
+### 6.5 Zone pacing (folded into 6.6)
+Each zone's share of the run, so a slower curve spreads out instead of piling onto the last boss. The
+sim already prints time per zone; 6.6 turns it into a share and checks it while tuning.
 
-### 6.6 Retune to ~3 h
-Slow the whole curve (not just boss HP). **Targets:** every bot finishes the active run in ~3 h, no
-system is worth ~0, and grafts are in use well before the end.
+### 6.6 Retune to ~3 h (proposal)
+**Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
+it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
+re-forge playstyle is fastest, upgrades are only an "unstuck" button, and buildings, fusing, retune and
+the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
+
+1. **Re-forge cap lags; the Workshop raises it.** E.g. cap = furthest stage reached + Workshop level
+   (0–5), instead of the boss drop level. A real boss drop (stage + 5) is then ahead of re-forge, so
+   farming signature parts still pays, and the Workshop becomes a building you need. Slows the sig
+   playstyle most (the one that's too fast). Fused parts (Recycler +ilvl) matter more as a side effect.
+2. **Greenhouse:**
+   - **Graft socket on signature parts** (maybe at reduced strength), so a signature-gear player can
+     use sap at all.
+   - **Grow times ~10–15 min** for the five zone plants (hybrids follow at 2.5×, ~50–75 min); Vault G
+     plants stay slower. Tried 10 min: optimiser 6 → 32 harvests and ~2 → ~6 grafts per run, run 2h00m
+     → 1h47m, still 0 gates broken by Hydroponics alone. Alone it does nothing for the sig bot (no sockets).
+   - **Ripe plants wait** instead of going to seed: a plant left ripe stays ripe until you harvest it,
+     so an idle or returning player never loses a harvest and picks it up on return (the welcome-back
+     screen already lists ripe plants). Drop `SEED_GO` and the go-to-seed spare; seeds come from drops
+     and harvests instead.
+   - **More species:** e.g. each zone's first elite kill always drops that zone's seed (as the Leviathan
+     always drops the Lotus), so sap isn't 9-in-10 Sewer Lotus.
+   - **Sap UX:** a tip after the first harvest pointing to Workshop → 🌿 Graft, and a pointer from the
+     tray's Sap list.
+3. **One global knob for ~3 h:** probably the XP curve (`xpNeeded`, 1.2 per level; level is ~⅓ of
+   power and slows every playstyle evenly) or enemy HP growth (1.19 per stage). Sweep it until the
+   optimiser and the sig bot both land near 3 h, with zone shares (6.5) roughly even.
+4. **Maybe:** cheaper upgrade scaling (cost ×1.45 → ~×1.3 per level), so upgrades are a real choice and
+   not only the way out when stuck. Decide after 1–3.
+- Leave retune as a safety valve for damage-type bad luck.
+- Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts).
+
+**Targets:** every bot finishes the active run in ~3 h, no system is worth ~0 in the knockouts (6.3),
+grafts are in use well before the end, and still 0 gates broken by Hydroponics alone.
 
 ### Open
-- Do signature parts get a graft socket?
-- Sap UX: a pointer from the tray to Workshop → 🌿 Graft, and a tip after the first harvest.
-- `fightEstimate` should count the Lotus heal on kill.
+- Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
+- Signature sockets: full or reduced graft strength?
 
 ## Scrappy's feelings (emotes + chat bubbles)
 
@@ -927,7 +959,7 @@ become normal unlocks instead.
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
-6. **Phase 6: balance checks, then slow the whole curve to ~3 h** ← next
+6. **Phase 6: balance checks ✅ (6.1–6.3), then the 6.6 retune to ~3 h** ← next
 7. Re-balance with the sim after each phase, then Phase 7/8 content
 
 ## Open questions for us

@@ -38,6 +38,9 @@ export function newState() {
     salvaged: 0,
     playTime: 0,
     fx: true,
+    musicVol: 0.5,
+    sfxVol: 0.7,
+    muted: false,
     lastSave: Date.now(),
   };
 }

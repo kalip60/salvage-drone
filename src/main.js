@@ -9,6 +9,7 @@ import {
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
+import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
   showModal, statsModal, settingsModal, openLoadoutMenu, escapeHTML,
@@ -88,6 +89,7 @@ document.addEventListener('click', ev => {
       if (tile) openMenu(tile, x, y);
       break;
     }
+    case 'toggleMute': toggleMute(); return;
     case 'openStats': statsModal(); return;
     case 'openSettings': settingsModal(); return;
     case 'resetSave': if (confirm('Wipe your save and start over? This cannot be undone.')) resetGame(); return;
@@ -108,11 +110,22 @@ document.addEventListener('mousemove', ev => {
   const tip = $('tooltip');
   if (!tip.hidden) placeFloating(tip, ev.clientX + 16, ev.clientY + 16);
 });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { closeMenu(); $('modal').hidden = true; } });
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { closeMenu(); $('modal').hidden = true; }
+  if ((ev.key === 'm' || ev.key === 'M') && !ev.target.closest('input, textarea, select')) {
+    toggleMute();
+    const t = $('muteToggle'); if (t) t.checked = state.muted;
+  }
+});
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
+  if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'musicVol') { state.musicVol = +ev.target.value; applyVolumes(); }
+  if (ev.target.id === 'sfxVol') { state.sfxVol = +ev.target.value; applyVolumes(); }
 });
 
 // ============================================================
@@ -164,6 +177,7 @@ function start() {
     if (r) showOfflineSummary(r);
   }
   resetRuntime();
+  syncMuteButton();
   renderPanels();
   spawn();
   renderHUD();

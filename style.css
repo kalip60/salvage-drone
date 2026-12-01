@@ -38,6 +38,8 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 button.primary { background: linear-gradient(#ffc24a, #e08a00); color: #241500; border-color: #ffd27a; font-weight: 700; }
 button.wide { width: 100%; }
 button.mini { padding: 3px 8px; font-size: 12px; }
+button.mute { min-width: 30px; }
+input.vol { width: 140px; accent-color: #5fe07a; cursor: pointer; }
 
 /* ===== App grid ===== */
 .app {
@@ -499,7 +501,7 @@ select {
   .stagebar { flex-wrap: wrap; }
   .pips { order: 3; flex-basis: 100%; }
   .stagebar .nav { order: 1; }
-  .stagebar .switch, .stagebar .retry { order: 2; }
+  .stagebar .switch, .stagebar .retry, .stagebar .mute { order: 2; }
   .stagebar .nav + .nav { margin-right: auto; }
   .pip { height: 28px; }
   .cargo-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 8px; }

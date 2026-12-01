@@ -352,6 +352,9 @@ export function statsModal() {
 export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>
     <div class="kv"><span>Combat effects</span><label class="switch"><input type="checkbox" id="fxToggle" ${state.fx ? 'checked' : ''}><span class="knob"></span></label></div>
+    <div class="kv"><span>🎵 Music volume</span><input type="range" class="vol" id="musicVol" min="0" max="1" step="0.05" value="${state.musicVol}"></div>
+    <div class="kv"><span>🔊 Sound effects</span><input type="range" class="vol" id="sfxVol" min="0" max="1" step="0.05" value="${state.sfxVol}"></div>
+    <div class="kv"><span>Mute all audio <span class="muted">(M)</span></span><label class="switch"><input type="checkbox" id="muteToggle" ${state.muted ? 'checked' : ''}><span class="knob"></span></label></div>
     <p class="muted" style="font-size:12px">The game saves automatically every 10 seconds.</p>
     <h3>Backup / move your save</h3>
     <button class="wide" data-action="exportSave">📤 Export save</button>

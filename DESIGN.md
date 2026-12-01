@@ -143,7 +143,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Outpost:** buildings bought with scrap (Weapon Bench +ATK%, Armor Bay +HP%, Generator +speed, Scrap Magnet).
+- **Outpost:** spend scrap on the Workshop (retune an arm's damage type, re-forge item level) and Recycler (fuse 3 → 1). No stat buildings.
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).

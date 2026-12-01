@@ -13,7 +13,7 @@ a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
 Phase 2 (Dec 2026) added: boss signature parts, boss mastery, farm mode (online and offline),
 a farming bot with a gate report, and a retune. An active full run is ~2 h and its gates are broken
-by better parts, not levels. Next: early game & onboarding (Phase 3), then the Outpost (Phase 4) as a scrap sink.
+by better parts, not levels. Next: early game & onboarding (Phase 3), then the Outpost (Phase 4): scrap spent on Retune, Re-forge and fusing, not stats.
 
 ---
 
@@ -410,21 +410,47 @@ which sets up Hydroponics (Phase 5).
 - **Save v7 → v8** adds `story: { got, read }`. Existing saves get the boot log plus one per boss
   they have beaten, all unread, so the badge points returning players at the new panel.
 
-## Phase 4 — Outpost (scrap sink)
+## Phase 4 — Outpost (scrap → choices, not stats)
 
-Late-game scrap piles up with nothing to buy. Buildings fix that.
+**Why:** late-game scrap piles up with nothing to buy, and idle players sit on the biggest piles (the
+~13× active/idle gap in 1.4 is mostly unspent scrap). But scrap must not buy raw power: that would let
+saved-up scrap break gates (principle 6) and adds bigger numbers instead of decisions (principle 3).
+So the Outpost turns scrap into **better choices about parts**, never into flat stats.
 
-| Building | Effect | Notes |
-|---|---|---|
-| Weapon Bench | +ATK% | |
-| Armor Bay | +HP% / +DEF% | |
-| Generator | +Atk speed | |
-| Scrap Magnet | +Scrap% & passive scrap/sec | makes offline feel better |
-| Recycler | salvage gives more; unlock **crafting** (3 → 1 of next rarity) | |
-| Workshop | reroll a part's damage type / one stat | strong decision tool |
-| Comms Tower | unlocks Expeditions (Phase 6) | |
+### 4.1 Outpost screen + Workshop
+- New **🏚️ Outpost** panel in the sidebar, unlocked after the first boss (objectives strip points to it).
+- **Retune:** pay scrap to reroll an Arm's damage type. The Workshop offers **2 random types** (never
+  the part's current one) and the player **picks one** or cancels (scrap is spent either way). Fixes
+  "I'm holding the wrong damage type" without removing the puzzle.
+  - Cost scales with item level and rarity; each further retune of the same part costs more.
+  - Signature arms can be retuned too (their perk stays).
+- **Re-forge:** pay scrap to raise a part's item level up to the **frontier** (highest stage reached,
+  incl. `BOSS_ILVL` if the frontier boss is beaten). Keeps signature parts and lucky high-rarity drops
+  useful; capped at the frontier, so it never skips a gate. Upgrade levels are kept.
 
-- **Workshop → Re-forge:** raise an older part's item level for scrap (keeps boss signature parts useful).
+### 4.2 Recycler: fusing
+- Fuse **3 parts of the same slot and rarity → 1 random part of the next rarity** in that slot, at the
+  highest item level of the three. Precursor can't be fused; signature parts can't be inputs.
+- **Auto-fuse** toggle (per rarity, off by default) so idle and offline cargo turns into upgrades
+  instead of salvage. Runs in `tick()` / `offlineProgress` so the sim sees it.
+
+### 4.3 Workshop & Recycler upgrades (the scrap sink)
+- Building levels, bought with scrap, that make the tools better — not the drone:
+  - Workshop: Retune offers 3 types instead of 2 (one late upgrade); cheaper Re-forge.
+  - Recycler: fuse 3 → 1 at a better item level; small chance to keep one input.
+- Upgrades take **real time** (minutes → hours) and keep building offline: something to come back to.
+- Max building level is capped by bosses beaten, so saved-up scrap can't run ahead of progress.
+
+### 4.4 Sim pass
+- Bot uses Retune (picks the type the frontier boss is weak to, if offered), Re-forge on its boss arm,
+  auto-fuse, and building upgrades.
+- Check: active run still ~2 h, gates still broken by parts (not by scrap), idle/returning gap shrinks.
+
+### Decisions
+- ✔️ **No stat buildings.** Weapon Bench, Armor Bay, Generator and Scrap Magnet are dropped. *(2026-12-01)*
+- ✔️ **Retune offers 2 random damage types; the player picks one.** *(2026-12-01)*
+- Comms Tower moves to Phase 6 (it unlocks Expeditions). Power/Generator is reconsidered with Phase 5
+  if plants need it.
 
 ## Phase 5 — Hydroponics (the heart of the theme)
 
@@ -436,7 +462,7 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
   Server Ivy, Glow Bloom…).
 - **Mutations:** adjacent plots of different species have a chance to cross into a hybrid seed.
   Collectible "seed book" with silhouettes for undiscovered ones — great completionist hook.
-- Plants need **water/power** produced by the outpost → ties Phase 4 and 5 together.
+- Plants may need **water/power** from a new outpost building → ties Phase 4 and 5 together.
 
 ## Phase 6 — Expeditions & crafting materials
 
@@ -491,7 +517,7 @@ become normal unlocks instead.
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
-4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
+4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
 5. Phase 5: Hydroponics
 6. Re-balance with the sim after each phase, then Phase 6/7 content
 

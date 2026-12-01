@@ -278,9 +278,9 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
   not from this change.
 - Returning policy (seed 1): Zone 1 in 6 min instead of 4 h, full run 12 h instead of 16 h.
 
-### 3.2 Motion setting ← next
+### 3.2 Motion setting ✅ (save v5)
 
-**Why:** the game turns off *all* animation when the OS asks for reduced motion
+**Why:** the game turned off *all* animation when the OS asks for reduced motion
 (`@media (prefers-reduced-motion: reduce)` at the end of style.css). On Windows, Chrome asks for it
 whenever **Settings → Accessibility → Visual effects → Animation effects** is off, which is common and
 often not a deliberate choice. Those players get a static scene: no enemy or drone animation, no hit
@@ -297,7 +297,15 @@ flashes, no recoil. Only static state changes show (e.g. the drone's eye locking
 - When the system asks for reduced motion and the player hasn't picked a mode yet, mention it once in
   the log: "Animations are reduced to match your system setting — change it in ⚙️ Settings."
 
-### 3.3 Mid-zone elites (stage 5)
+**Shipped:** `src/motion.js` owns the setting (`applyMotion`, `reducedMotion()`); style.css stops every
+animation under `html.reduce-motion`, then brings back hurt flash, arm recoil, eye alarm, a small
+enemy attack flash, and fades for spawn / death / escape. Damage smoke and the drone's sparks show
+still instead of vanishing. In JS: the parallax camera holds, scrap and loot don't fly (the scrap
+counter just pulses), no debris or smoke, fewer and tighter sparks, damage numbers rise half as far.
+Transitions (bars, toggles) are kept. Picking any mode in Settings counts as a choice (`motionNoted`),
+so the log line never shows after that. Save v4 → v5 adds `motion: 'system'`, `motionNoted: false`.
+
+### 3.3 Mid-zone elites (stage 5) ← next
 
 Moved here from Phase 2 step 6. Stages 1–9 currently have no friction at all.
 

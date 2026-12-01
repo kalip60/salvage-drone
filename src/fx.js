@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { on } from './events.js';
 import { mobArt } from './mobs.js';
 import { $, fmt } from './util.js';
+import { reducedMotion } from './motion.js';
 
 // Visual randomness only — deliberately not the simulation RNG.
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -38,10 +39,11 @@ function fxNumber(text, unitId, cls) {
   el.animate([
     { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
     { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: .2 },
-    { transform: 'translate(-50%,-260%) scale(1)', opacity: 0 },
+    { transform: reducedMotion() ? 'translate(-50%,-130%) scale(1)' : 'translate(-50%,-260%) scale(1)', opacity: 0 },
   ], { duration: 900, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 function fxSparks(x, y, color, n = 8, spread = 40) {
+  if (reducedMotion()) { n = Math.ceil(n / 2); spread *= 0.4; }
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
     el.className = 'spark';
@@ -57,6 +59,7 @@ function fxSparks(x, y, color, n = 8, spread = 40) {
 }
 // Chunks of scrap metal that arc out and fall with a bit of spin.
 function fxDebris(x, y, n) {
+  if (reducedMotion()) return;
   const cols = ['#7d8896', '#a9b5c1', '#4a525c', '#ffb020'];
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
@@ -76,6 +79,7 @@ function fxDebris(x, y, n) {
   }
 }
 function fxSmoke(x, y, n, size = 1) {
+  if (reducedMotion()) return;
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
     el.className = 'smoke';
@@ -187,6 +191,7 @@ export function fxCoins(fromEl, n) {
   if (!fxOn()) return;
   const from = (fromEl || $('cargoGrid')).getBoundingClientRect();
   const target = $('scrapIcon');
+  if (reducedMotion()) { restartClass(target, 'pulse', 150); return; }   // no flying scrap, just the counter's pulse
   for (let i = 0; i < n; i++) {
     const c = document.createElement('div');
     c.className = 'flyer';
@@ -199,7 +204,7 @@ export function fxCoins(fromEl, n) {
   }
 }
 function fxLoot(it) {
-  if (!fxOn()) return;
+  if (!fxOn() || reducedMotion()) return;   // the new tile still gets its highlight in Cargo
   const rar = RARITIES[it.r];
   const el = document.createElement('div');
   el.className = `flyer tile ${rar.id}`;

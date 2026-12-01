@@ -753,6 +753,20 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .loadouts { padding: 8px 8px 0; }
   .tooltip { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
-}
+/* ---- Reduced motion (Settings → Motion; main.js sets html.reduce-motion, also for "Follow system").
+   Stop every looping or large animation, then bring back short, small feedback. ---- */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; }
+html.reduce-motion .unit.hurt .sprite { animation: hurt .22s !important; }
+html.reduce-motion .unit.player.hurt .d-alarm { animation: alarm .3s !important; }
+html.reduce-motion .unit.player.attack .d-arm { animation: recoil .2s ease-out !important; }
+html.reduce-motion .unit.enemy.attack .sprite { animation: rmFlash .25s ease-out !important; }
+html.reduce-motion .unit.enemy.dead .sprite, html.reduce-motion .unit.enemy.dead .plate,
+html.reduce-motion .unit.enemy.fled .sprite, html.reduce-motion .unit.enemy.fled .plate { animation: rmFadeOut .4s ease-in forwards !important; }
+html.reduce-motion .unit.enemy.enter { animation: rmFadeIn .3s ease-out !important; }
+/* Damage states that were only visible while animating: show them still. */
+html.reduce-motion .unit.player.low .d-sparks, html.reduce-motion .unit.player.down .d-sparks { opacity: .7; }
+html.reduce-motion .unit.low::before, html.reduce-motion .unit.low::after,
+html.reduce-motion .unit.player.down::before, html.reduce-motion .unit.player.down::after { opacity: .5; transform: translate(-40%, -18px) scale(1.4); }
+@keyframes rmFlash { 40% { filter: brightness(1.6); } }
+@keyframes rmFadeOut { to { opacity: 0; } }
+@keyframes rmFadeIn { from { opacity: 0; } }

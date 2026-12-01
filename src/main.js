@@ -10,9 +10,10 @@ import {
 import { emit } from './events.js';
 import './fx.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
+import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, lootModal, openLoadoutMenu, escapeHTML, positionCoach,
+  showModal, statsModal, settingsModal, motionNote, lootModal, openLoadoutMenu, escapeHTML, positionCoach,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -127,6 +128,12 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
+  if (ev.target.id === 'motionSel') {
+    state.motion = ev.target.value;
+    state.motionNoted = true;
+    applyMotion();
+    $('motionNote').innerHTML = motionNote();
+  }
   if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
 });
 document.addEventListener('input', ev => {
@@ -143,7 +150,7 @@ function frame(now) {
   lastFrame = now;
   const travelling = !rt.enemy && rt.rebootT <= 0;
   camV += ((travelling ? 260 : 6) - camV) * Math.min(1, dt * 5);
-  camX += camV * dt;
+  if (!reducedMotion()) camX += camV * dt;   // reduced motion: the background holds still
   $('layFar').style.backgroundPositionX = (-camX * 0.2) + 'px';
   $('layMid').style.backgroundPositionX = (-camX * 0.5) + 'px';
   $('layGround').style.backgroundPositionX = (-camX) + 'px';
@@ -185,6 +192,11 @@ function start() {
     emit('log', '🛸 SD-7 rebooted from saved state.');
     const r = offlineProgress();
     if (r) showOfflineSummary(r);
+  }
+  applyMotion();
+  if (state.motion === 'system' && !state.motionNoted && systemReducesMotion()) {
+    emit('log', '🎞️ Animations are reduced to match your system setting — change it in ⚙️ Settings.');
+    state.motionNoted = true;
   }
   resetRuntime();
   syncMuteButton();

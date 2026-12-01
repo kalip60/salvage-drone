@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS } from './data.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 4;
+export const CURRENT_V = 5;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -41,6 +41,8 @@ export function newState() {
     salvaged: 0,
     playTime: 0,
     fx: true,
+    motion: 'system',   // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
+    motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
     musicVol: 0.5,
     sfxVol: 0.7,
     muted: false,
@@ -66,6 +68,8 @@ const MIGRATIONS = {
   },
   // v4: first-run tutorial. Existing saves are past it: no fixed drops, no prompts.
   3: s => { s.tut = { drops: TUTORIAL_DROPS.length, step: TUTORIAL.length, skipped: false }; },
+  // v5: motion setting. Follows the system until the player picks a mode.
+  4: s => { s.motion = 'system'; s.motionNoted = false; },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -88,6 +92,7 @@ export function migrate(data) {
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
   s.mastery = Object.assign({}, data.mastery);
   s.tut = Object.assign(newState().tut, data.tut);
+  if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
   return s;
 }
 

@@ -341,7 +341,10 @@ function stageCleared(e) {
     }
   }
   if (state.farm === state.lvl) return;   // farm mode: repeat this stage
-  if (state.autoAdvance && state.lvl < state.maxLvl && !(state.lvl + 1 === state.maxLvl && bossPaused())) state.lvl++;
+  if (state.autoAdvance && state.lvl < state.maxLvl && !(state.lvl + 1 === state.maxLvl && bossPaused())) {
+    state.lvl++;
+    fullHp();
+  }
 }
 
 // ---- Walls: repeated failures (deaths or boss escapes) at the same stage ----
@@ -389,6 +392,7 @@ function bossEscaped(e) {
   rt.spawnT = TRAVEL_TIME;
   state.kills = 0;
   if (state.lvl > 1) state.lvl--;
+  fullHp();
 }
 
 function gainXp(x) {
@@ -486,6 +490,7 @@ export function travel(lvl) {
   if (state.farm && state.farm !== lvl) state.farm = 0;
   state.lvl = lvl;
   state.kills = 0;
+  fullHp();
   if (rt.rebootT <= 0) { rt.enemy = null; rt.spawnT = TRAVEL_TIME * 0.6; emit('travel'); }
 }
 
@@ -561,6 +566,8 @@ function addLoot(it, keep = false) {
 }
 
 const clampHp = () => { rt.hp = Math.min(rt.hp, calcStats().hp); };
+// Changing stage (either direction) restores the drone to full HP (not while rebooting).
+const fullHp = () => { if (rt.rebootT <= 0) rt.hp = calcStats().hp; };
 
 export function equip(id) {
   const idx = state.inv.findIndex(i => i.id === id);

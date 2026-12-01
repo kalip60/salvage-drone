@@ -876,7 +876,7 @@ function opInfo() {
 }
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
 export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
-export function setFuseSelection(ids) { ui.fuseSel = ids; }
+export function setFuseSelection(ids) { ui.fuseSel = ids; if (ids.length) ui.fuseLast = null; }
 // Re-rendered from renderPanels while open. The map SVG is only rebuilt when something drawn on it
 // changes; scrap, timers and progress bars are set separately so the buttons under the cursor stay put.
 function refreshOutpost() {
@@ -1146,55 +1146,111 @@ function workshopHTML() {
   </div>`;
 }
 
-// ---- Recycler (plan 4.2): pick 3 matching cargo parts and fuse them; auto-fuse by rarity. ----
+// ---- Recycler (plan 4.2): pick a set (or 3 matching cargo parts) on the left; the bench on the right
+// shows what the fusion makes, then the part it actually made. Auto-fuse toggles sit under the cargo.
+// The last fusion (manual or auto) stays on the bench until the player picks again or dismisses it.
+on('fuse', (out, kept, auto) => { ui.fuseLast = { id: out.id, kept: kept ? kept.name : null, auto }; });
+export function dismissFuseResult() { ui.fuseLast = null; }
+function fuseResultHTML() {
+  const last = ui.fuseLast;
+  const it = last && (state.inv.find(x => x.id === last.id) || Object.values(state.equipped).find(x => x && x.id === last.id));
+  if (!it) { ui.fuseLast = null; return ''; }
+  const rar = RARITIES[it.r], eq = state.equipped[it.slot], on = eq === it;
+  return `<div class="fz-done" style="--rc:${rar.color}">
+      <div class="fz-done-tag">${last.auto ? '♻️ Auto-fused' : '✨ Fused! You got'}</div>
+      <div class="ws-head">${tileHTML(it, '', ' still ws-big fz-pop')}
+        <div><div class="ws-name" style="color:${rar.color}">${escapeHTML(it.name)}</div>
+        <div class="muted ws-sub">${rar.name} ${SLOTS[it.slot].name} · L${it.lvl}${on ? ' · <b>Equipped</b>' : ' · in cargo'}</div></div></div>
+      <div class="tt-stats ws-stats">${statLines(it, on ? null : eq)}</div>
+      ${!on && eq ? `<div class="muted ws-sub">▲▼ compared with your equipped ${SLOTS[it.slot].name.toLowerCase()}.</div>` : ''}
+      ${last.kept ? `<div class="fz-kept">♻️ The Recycler saved <b>${escapeHTML(last.kept)}</b> — it's back in cargo.</div>` : ''}
+      <div class="fz-btns">${on ? '' : `<button class="primary" data-action="equip" data-id="${it.id}">Equip</button>`}
+        <button class="ghost" data-action="fzDone">OK</button></div>
+    </div>`;
+}
 function recyclerHTML() {
   // Keep the selection valid: owned cargo parts matching the first one picked.
   const sel = (ui.fuseSel || []).map(id => state.inv.find(it => it.id === id)).filter(it => it && fusable(it));
   const lead = sel[0];
   ui.fuseSel = sel.filter(it => it.slot === lead.slot && it.r === lead.r).slice(0, FUSE_COUNT).map(it => it.id);
   const picked = ui.fuseSel.map(id => state.inv.find(it => it.id === id));
-  const inSet = loadoutIds();
+  const ready = picked.length === FUSE_COUNT, inSet = loadoutIds();
+  const busy = it => state.retune && state.retune.id === it.id;
 
-  const slotsHTML = Array.from({ length: FUSE_COUNT }, (_, i) => picked[i]
-    ? tileHTML(picked[i], `data-action="fzToggle" data-id="${picked[i].id}" title="Remove from the fusion"`, ' still fz-in')
-    : '<div class="tile ghost still"><span class="ticon">＋</span></div>').join('');
-  let result = '<div class="fz-result muted">Pick 3 parts of one slot and rarity</div>';
-  if (lead) {
-    const lvl = fuseLevel(picked), nr = RARITIES[lead.r + 1];
-    const base = SLOTS[lead.slot].stats(lvl);
-    const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
-    const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];
-    result = `<div class="fz-result"><b style="color:${nr.color}">${nr.name} ${SLOTS[lead.slot].name}</b> <span class="muted">· L${lvl}</span>
-      ${types.length ? `<div class="ws-sub">Type: ${types.map(t => `<span style="color:${DMG[t].color}">${DMG[t].icon} ${DMG[t].name}${types.length > 1 ? ` ${Math.round(picked.filter(it => it.dmg === t).length / picked.length * 100)}%` : ''}</span>`).join(' · ')}</div>` : ''}
-      <div class="tt-stats ws-stats">${statLines(avg, state.equipped[lead.slot])}</div>
-      <div class="muted ws-sub">Average roll (±20%), compared with your equipped ${SLOTS[lead.slot].name.toLowerCase()}.</div></div>`;
-  }
-  const ready = picked.length === FUSE_COUNT;
+  // Left, step 1: the full sets in cargo; one tap picks the best 3.
+  const groups = fuseGroups(state.inv).sort((a, b) => b.r - a.r || a.slot.localeCompare(b.slot));
+  const setsHTML = groups.length
+    ? `<div class="fz-sets">${groups.map(g => {
+        const nr = RARITIES[g.r + 1], on = lead && lead.slot === g.slot && lead.r === g.r;
+        return `<button class="fz-set${on ? ' on' : ''}" data-action="fzPick" data-slot="${g.slot}" data-r="${g.r}" style="--rc:${RARITIES[g.r].color}">
+          <span class="fz-set-ic">${partSVG(g.slot)}</span>
+          <span class="fz-set-txt"><b style="color:${RARITIES[g.r].color}">${RARITIES[g.r].name} ${SLOTS[g.slot].name}</b>
+          <span class="muted">×${g.items.length} → <span style="color:${nr.color}">${nr.name}</span></span></span></button>`;
+      }).join('')}</div>`
+    : '<p class="muted ws-note fz-empty">No full sets yet — collect 3 parts of the same slot and rarity.</p>';
 
-  const groups = fuseGroups(state.inv).sort((a, b) => b.r - a.r || a.slot.localeCompare(b.slot)).map(g =>
-    `<div class="fz-group"><span>${SLOTS[g.slot].icon} <b style="color:${RARITIES[g.r].color}">${RARITIES[g.r].name}</b> ${SLOTS[g.slot].name} ×${g.items.length}</span>
-      <button class="mini" data-action="fzPick" data-slot="${g.slot}" data-r="${g.r}">Pick 3</button></div>`).join('');
-
+  // Left, step 2: cargo. Only parts that could go in now are shown; the rest are counted.
   const inv = [...state.inv].sort((a, b) => a.slot.localeCompare(b.slot) || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
-  const tiles = inv.map(it => {
-    const ok = fusable(it) && !(state.retune && state.retune.id === it.id) && (!lead || (it.slot === lead.slot && it.r === lead.r));
-    const badge = inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '';
-    return tileHTML(it, ok ? `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"` : `title="${escapeAttr(it.name)}${it.sig ? ' — signature parts can\'t be fused' : it.graft ? ' — grafted parts can\'t be fused' : !fusable(it) ? ' — already the top rarity' : ''}"`,
-      (ui.fuseSel.includes(it.id) ? ' on' : '') + (ok ? '' : ' fz-off'), badge);
-  }).join('');
+  const shown = inv.filter(it => fusable(it) && !busy(it) && (!lead || (it.slot === lead.slot && it.r === lead.r)));
+  const hidden = inv.length - shown.length;
+  const tiles = shown.map(it => tileHTML(it, `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"`,
+    ui.fuseSel.includes(it.id) ? ' on' : '', inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '')).join('');
+  const cargoLabel = lead ? `Matching ${RARITIES[lead.r].name} ${SLOTS[lead.slot].name} parts` : 'Or pick parts from cargo';
+  const hiddenNote = hidden ? `<p class="muted ws-note">${lead ? `${hidden} other part${hidden > 1 ? 's' : ''} hidden — they don't match.`
+    : `${hidden} part${hidden > 1 ? 's' : ''} hidden — signature, grafted and ${RARITIES[FUSE_MAX_R + 1].name} parts can't be fused.`}</p>` : '';
 
   const auto = RARITIES.slice(0, FUSE_MAX_R + 1).map((rr, i) =>
-    `<label class="fz-auto"><input type="checkbox" data-autofuse="${i}" ${state.autoFuse.includes(i) ? 'checked' : ''}><span style="color:${rr.color}">${rr.name}</span></label>`).join('');
+    `<label class="fz-chip${state.autoFuse.includes(i) ? ' on' : ''}" style="--rc:${rr.color}"><input type="checkbox" data-autofuse="${i}" ${state.autoFuse.includes(i) ? 'checked' : ''}>${rr.name}</label>`).join('');
 
-  return `<p class="muted ws-note">Fuse ${FUSE_COUNT} cargo parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the ${FUSE_COUNT}. A fused arm takes one of its parts' damage types. Signature and ${RARITIES[FUSE_MAX_R + 1].name} parts can't be fused.</p>
-    <div class="fz-row"><div class="fz-slots">${slotsHTML}</div><span class="fz-arrow">➜</span>${result}</div>
-    <div class="row2"><button class="primary" data-action="fzFuse" ${ready ? '' : 'disabled'}>♻️ Fuse</button><button class="ghost" data-action="fzClear" ${picked.length ? '' : 'disabled'}>Clear</button></div>
-    <div class="ws-label">Full sets in cargo</div>
-    ${groups || '<p class="muted ws-note">None yet — collect 3 parts of the same slot and rarity.</p>'}
-    <div class="ws-label">Cargo</div><div class="ws-grid">${tiles || '<span class="muted ws-note">Cargo is empty.</span>'}</div>
-    <h3>Auto-fuse</h3>
-    <div class="fz-autos">${auto}</div>
-    <p class="muted ws-note">When a ticked rarity has a full set in cargo, its 3 weakest parts fuse on their own — offline too, and before a full hold salvages a drop. Parts saved in a loadout are never auto-fused.${state.autoSalvage ? ` Auto-salvage scraps drops below ${RARITIES[state.autoSalvage].name} before they reach cargo.` : ''}</p>`;
+  // Right: the bench. A fresh result first; otherwise the 3 slots and what they'll make.
+  const done = !picked.length ? fuseResultHTML() : '';
+  const slotsHTML = Array.from({ length: FUSE_COUNT }, (_, i) => picked[i]
+    ? tileHTML(picked[i], `data-action="fzToggle" data-id="${picked[i].id}" title="Take ${escapeAttr(picked[i].name)} out"`, ' still fz-in')
+    : '<div class="tile ghost still"><span class="ticon">＋</span></div>').join('');
+  let preview;
+  if (lead) {
+    const lvl = fuseLevel(picked), nr = RARITIES[lead.r + 1], S = SLOTS[lead.slot];
+    const base = S.stats(lvl);
+    const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];
+    const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, dmg: types.length === 1 ? types[0] : undefined,
+      stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
+    const eq = state.equipped[lead.slot];
+    preview = `<div class="fz-out${ready ? ' ready' : ''}" style="--rc:${nr.color}">
+        <div class="ws-head">${tileHTML(avg, '', ' still ws-big')}
+          <div><div class="fz-out-tag">${ready ? 'You will get' : 'Will become'}</div>
+          <div class="ws-name" style="color:${nr.color}">${nr.name} ${S.name}</div>
+          <div class="muted ws-sub">Item level <b>L${lvl}</b>${lvl > Math.max(...picked.map(it => it.lvl)) ? ' <span class="up">(Recycler bonus)</span>' : ''}</div></div></div>
+        ${types.length > 1 ? `<div class="fz-types">Type, by chance: ${types.map(t => `<span style="color:${DMG[t].color}">${DMG[t].icon} ${DMG[t].name} ${Math.round(picked.filter(it => it.dmg === t).length / picked.length * 100)}%</span>`).join(' · ')}</div>` : ''}
+        <div class="tt-stats ws-stats">${statLines(avg, eq)}</div>
+        <div class="muted ws-sub">Typical roll, ±20%${eq ? ` · ▲▼ vs your equipped ${S.name.toLowerCase()}` : ''}.</div>
+      </div>`;
+  } else {
+    preview = `<div class="fz-out empty"><div class="tile ghost still ws-big"><span class="ticon">?</span></div>
+      <p class="muted ws-note">Pick a set, or tap 3 matching parts — what they'll fuse into shows up here.</p></div>`;
+  }
+  const bench = `${done}<div class="fz-bench-body${done ? ' dim' : ''}">
+      <div class="fz-slots">${slotsHTML}</div>
+      <div class="fz-arrow">▼</div>
+      ${preview}
+      <div class="fz-btns"><button class="primary" data-action="fzFuse" ${ready ? '' : 'disabled'}>♻️ Fuse${ready ? '' : ` (${picked.length}/${FUSE_COUNT})`}</button>
+        <button class="ghost" data-action="fzClear" ${picked.length ? '' : 'disabled'}>Clear</button></div>
+    </div>`;
+
+  return `<p class="fz-rule">♻️ <b>3</b> parts of one slot &amp; rarity → <b>1</b> of the <b>next rarity</b>, at their best item level.</p>
+    <div class="ws-layout">
+    <section class="ws-pick">
+      <div class="ws-label"><span class="fz-step">1</span>Pick a set</div>${setsHTML}
+      <div class="ws-label"><span class="fz-step">2</span>${cargoLabel}${shown.length ? ` · ${shown.length}` : ''}</div>
+      ${tiles ? `<div class="ws-grid">${tiles}</div>` : `<p class="muted ws-note">${inv.length ? 'Nothing here can be fused.' : 'Cargo is empty.'}</p>`}
+      ${hiddenNote}
+      <div class="fz-autobox">
+        <div class="ws-label">Auto-fuse</div>
+        <div class="fz-chips">${auto}</div>
+        <p class="muted ws-note">Ticked rarities fuse their 3 weakest parts on their own, offline too. Loadout parts are never auto-fused.</p>
+      </div>
+    </section>
+    <section class="ws-bench fz-bench">${bench}</section>
+  </div>`;
 }
 
 // ---- Cargo Depot: each level adds cargo slots, up to CARGO_MAX. ----

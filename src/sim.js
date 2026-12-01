@@ -730,7 +730,7 @@ export function fuse(ids, auto = false) {
   log(`♻️ ${auto ? 'Auto-fused' : 'Fused'} ${FUSE_COUNT} ${RARITIES[r].name} ${SLOTS[slot].name} parts → <span style="color:${rar.color}">${out.name}</span> <span class="muted">${rar.name} · L${out.lvl}</span>`, 'loot');
   if (kept) log(`♻️ The Recycler saved <b>${kept.name}</b> — it's back in cargo`);
   emit('newItem', out);
-  emit('fuse', out);
+  emit('fuse', out, kept, auto);
   return out;
 }
 

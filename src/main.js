@@ -16,7 +16,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, fuseSelection, setFuseSelection, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -145,6 +145,7 @@ document.addEventListener('click', ev => {
     }
     case 'fzPick': setFuseSelection(fuseSuggest(el.dataset.slot, +el.dataset.r)); showOutpost(); return;
     case 'fzClear': setFuseSelection([]); showOutpost(); return;
+    case 'fzDone': dismissFuseResult(); showOutpost(); return;
     case 'fzFuse': {
       const ids = fuseSelection(), sets = [...new Set(ids.flatMap(id => loadoutsUsing(id).map(l => l.name)))];
       if (sets.length && !confirm(`Some of these parts are used in ${sets.join(', ')}. Fuse them anyway?`)) return;

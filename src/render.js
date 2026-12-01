@@ -231,6 +231,8 @@ export function renderHUD() {
   $('xpText').textContent = `${fmt(state.xp)} / ${fmt(xpNeeded(state.level))} XP`;
   $('reboot').hidden = rt.rebootT <= 0;
   $('playerUnit').classList.toggle('moving', !rt.enemy && rt.rebootT <= 0);
+  $('playerUnit').classList.toggle('low', rt.rebootT <= 0 && rt.hp < s.hp * 0.3);
+  $('enemyUnit').classList.toggle('low', !!rt.enemy && rt.enemy.hp > 0 && rt.enemy.hp < rt.enemy.maxHp * 0.3);
 
   const e = rt.enemy || rt.lastEnemy;
   if (e) {

@@ -13,18 +13,25 @@ export function droneSVG(o, uid) {
     <radialGradient id="${uid}e"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${eye}"/><stop offset="1" stop-color="${eye}" stop-opacity="0"/></radialGradient>
     <radialGradient id="${uid}f" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="${flame}"/><stop offset="1" stop-color="${flame}" stop-opacity="0"/></radialGradient>
   </defs>
+  <g class="d-trail"><circle cx="58" cy="116" r="6" fill="${flame}" style="--i:0"/><circle cx="58" cy="116" r="5" fill="${flame}" style="--i:1"/><circle cx="58" cy="116" r="4" fill="${flame}" style="--i:2"/></g>
   <g class="d-flame"><ellipse cx="62" cy="106" rx="15" ry="24" fill="url(#${uid}f)"/></g>
   <rect x="51" y="86" width="22" height="11" rx="3" fill="#2a3038" stroke="#14181d" stroke-width="3"/>
-  <line x1="62" y1="22" x2="62" y2="8" stroke="#14181d" stroke-width="5" stroke-linecap="round"/>
-  <line x1="62" y1="22" x2="62" y2="8" stroke="#7d8896" stroke-width="2"/>
-  <circle class="d-blink" cx="62" cy="7" r="5" fill="#ff4d4d" stroke="#14181d" stroke-width="2"/>
+  <g class="d-ant">
+    <line x1="62" y1="22" x2="62" y2="8" stroke="#14181d" stroke-width="5" stroke-linecap="round"/>
+    <line x1="62" y1="22" x2="62" y2="8" stroke="#7d8896" stroke-width="2"/>
+    <circle class="d-blink" cx="62" cy="7" r="5" fill="#ff4d4d" stroke="#14181d" stroke-width="2"/>
+  </g>
   <path d="M32 62 L18 72" stroke="#14181d" stroke-width="10" stroke-linecap="round"/>
   <path d="M32 62 L18 72" stroke="#5d6773" stroke-width="5" stroke-linecap="round"/>
   <rect x="22" y="18" width="80" height="72" rx="26" fill="url(#${uid}b)" stroke="#14181d" stroke-width="4"/>
   <path d="M32 38 Q62 25 92 38" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>
   <rect x="34" y="34" width="60" height="32" rx="16" fill="#0a1013" stroke="#14181d" stroke-width="4"/>
-  <circle class="d-eye" cx="72" cy="50" r="15" fill="url(#${uid}e)"/>
-  <circle cx="72" cy="50" r="5" fill="#fff"/>
+  <g class="d-look">
+    <circle class="d-eye" cx="72" cy="50" r="15" fill="url(#${uid}e)"/>
+    <circle cx="72" cy="50" r="5" fill="#fff"/>
+  </g>
+  <rect class="d-alarm" x="36" y="36" width="56" height="28" rx="14" fill="#ff3b30"/>
+  <rect class="d-lid" x="34" y="34" width="60" height="32" rx="16" fill="#5d6773" stroke="#14181d" stroke-width="3"/>
   <rect x="40" y="72" width="44" height="12" rx="4" fill="${accent}" stroke="#14181d" stroke-width="3"/>
   <path d="M47 72 l6 12 M57 72 l6 12 M67 72 l6 12 M77 72 l5 10" stroke="#14181d" stroke-opacity=".45" stroke-width="3"/>
   <circle cx="31" cy="31" r="2.5" fill="#14181d" opacity=".55"/><circle cx="93" cy="31" r="2.5" fill="#14181d" opacity=".55"/>
@@ -33,7 +40,10 @@ export function droneSVG(o, uid) {
     <path d="M96 62 L112 66" stroke="#8592a0" stroke-width="6" stroke-linecap="round"/>
     <rect x="107" y="57" width="24" height="17" rx="4" fill="#3a424c" stroke="#14181d" stroke-width="3"/>
     <rect x="125" y="60" width="10" height="11" rx="2" fill="${arm}" stroke="#14181d" stroke-width="2.5"/>
-    <circle cx="137" cy="65.5" r="6" fill="${arm}" opacity=".55"/>
+    <circle class="d-emit" cx="137" cy="65.5" r="6" fill="${arm}" opacity=".55"/>
+  </g>
+  <g class="d-sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round">
+    <path d="M26 40 l-8 -5 M24 46 l-9 2"/><path d="M94 80 l7 6 M98 76 l9 1"/><path d="M48 20 l-4 -8"/>
   </g>
 </svg>`;
 }

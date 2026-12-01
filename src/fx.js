@@ -3,6 +3,7 @@
 import { DMG, RARITIES, SLOTS } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
+import { mobArt } from './mobs.js';
 import { $, fmt } from './util.js';
 
 // Visual randomness only — deliberately not the simulation RNG.
@@ -43,6 +44,39 @@ function fxSparks(x, y, color, n = 8, spread = 40) {
       { transform: 'translate(0,0) scale(1)', opacity: 1 },
       { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d + 10}px) scale(.2) rotate(${rand(90, 360)}deg)`, opacity: 0 },
     ], { duration: rand(350, 650), easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => el.remove();
+  }
+}
+// Chunks of scrap metal that arc out and fall with a bit of spin.
+function fxDebris(x, y, n) {
+  const cols = ['#7d8896', '#a9b5c1', '#4a525c', '#ffb020'];
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.className = 'debris';
+    const w = rand(5, 11), h = rand(4, 8);
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.background = cols[i % cols.length];
+    if (i % 3 === 0) el.style.borderRadius = '50%';
+    $('fx').appendChild(el);
+    const vx = rand(-90, 90), up = rand(40, 95), fall = rand(30, 60), spin = rand(-540, 540);
+    el.animate([
+      { transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${vx * .5}px), calc(-50% - ${up}px)) rotate(${spin * .5}deg)`, opacity: 1, offset: .4, easing: 'ease-in' },
+      { transform: `translate(calc(-50% + ${vx}px), calc(-50% + ${fall}px)) rotate(${spin}deg)`, opacity: 0 },
+    ], { duration: rand(650, 950), easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+}
+function fxSmoke(x, y, n, size = 1) {
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.className = 'smoke';
+    el.style.left = (x + rand(-20, 20) * size) + 'px'; el.style.top = (y + rand(-10, 15) * size) + 'px';
+    $('fx').appendChild(el);
+    const s = rand(1.6, 2.8) * size;
+    el.animate([
+      { transform: 'translate(-50%,-50%) scale(.4)', opacity: .85 },
+      { transform: `translate(calc(-50% + ${rand(-15, 15)}px), calc(-50% - ${rand(30, 60)}px)) scale(${s})`, opacity: 0 },
+    ], { duration: rand(700, 1100), delay: i * 40, easing: 'ease-out', fill: 'backwards' }).onfinish = () => el.remove();
   }
 }
 function fxPlayerHit(type, dmg, tag) {
@@ -95,9 +129,12 @@ function fxEnemyHit(dmg) {
 }
 function fxSpawn(e) {
   const unit = $('enemyUnit'), sp = $('enemySprite');
-  unit.classList.remove('dead');
-  sp.textContent = e.icon;
+  unit.classList.remove('dead', 'fled', 'low');
+  const art = mobArt(e);
+  if (art) sp.innerHTML = art.svg; else sp.textContent = e.icon;
+  sp.classList.toggle('art', !!art);
   sp.classList.toggle('boss', e.boss);
+  unit.classList.toggle('floaty', !!(art && art.floaty));
   $('enemyName').textContent = e.name;
   $('enemyLv').textContent = e.boss ? '👑 BOSS' : `LV ${e.lvl}`;
   if (fxOn()) restartClass(unit, 'enter');
@@ -110,6 +147,8 @@ function fxKill(e) {
   const p = scenePoint('enemyUnit', 0.5);
   fxSparks(p.x, p.y, '#ffb020', e.boss ? 30 : 14, e.boss ? 110 : 60);
   fxSparks(p.x, p.y, '#cfd6de', 8, 50);
+  fxDebris(p.x, p.y, e.boss ? 14 : 7);
+  fxSmoke(p.x, p.y, e.boss ? 7 : 4, e.boss ? 1.6 : 1);
   if (e.boss) restartClass($('scene'), 'shake');
   fxCoins(unit, e.boss ? 6 : 2);
 }
@@ -174,6 +213,6 @@ on('travel', () => $('enemyUnit').classList.add('dead'));
 on('escape', () => {
   fxNumber('ESCAPED!', 'enemyUnit', 'taken');
   const unit = $('enemyUnit');
-  unit.classList.remove('enter');
-  unit.classList.add('dead');
+  unit.classList.remove('enter', 'low');
+  unit.classList.add('dead', 'fled');
 });

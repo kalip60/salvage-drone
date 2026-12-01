@@ -29,8 +29,8 @@ export const RARITIES = [
   { id: 'common',    name: 'Common',      color: '#e3e8ef', mult: 1.3, weight: 30,  prefix: ['Salvaged', 'Basic', 'Patched'] },
   { id: 'refurb',    name: 'Refurbished', color: '#5fd068', mult: 1.7, weight: 13,  prefix: ['Refurbished', 'Tuned'] },
   { id: 'military',  name: 'Military',    color: '#4ea8ff', mult: 2.3, weight: 5,   prefix: ['Mil-Spec', 'Hardened'] },
-  { id: 'prototype', name: 'Prototype',   color: '#b07cff', mult: 3.2, weight: 1.6, prefix: ['Prototype', 'Experimental'] },
-  { id: 'precursor', name: 'Precursor',   color: '#ffb830', mult: 4.5, weight: 0.4, prefix: ['Precursor', 'Ancient'] },
+  { id: 'prototype', name: 'Prototype',   color: '#ff8c2a', mult: 3.2, weight: 1.6, prefix: ['Prototype', 'Experimental'] },
+  { id: 'precursor', name: 'Precursor',   color: '#ff3b3b', mult: 4.5, weight: 0.4, prefix: ['Precursor', 'Ancient'] },
 ];
 
 export const STAT_INFO = {

@@ -336,16 +336,14 @@ select option { background: #151b20; color: var(--text); }
 .emu { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
 .emu:empty { display: none; }
 .emu-b {
-  display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 4px; border-radius: 5px;
-  font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; cursor: help;
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: 5px;
+  font-size: 11px; font-weight: 800; line-height: 16px; white-space: nowrap; cursor: help;
   border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 16%, #0b0e11);
 }
-.emu-k { font-size: 9px; letter-spacing: .5px; }
 .emu-b.weak .emu-k { color: #7dff9a; }
 .emu-b.res .emu-k { color: #9aa6b2; }
-.emu-b .emu-n { color: var(--c); }
 .emu-b.res { opacity: .8; filter: saturate(.55); }
-.emu-b .emu-i { font-size: 13px; }
+.emu-b .emu-i { font-size: 12px; }
 .emu-b.weak.hit { border-color: #5fe07a; box-shadow: 0 0 8px #5fe07aaa; animation: emuPulse 1.4s ease-in-out infinite; }
 .emu-b.res.hit { opacity: 1; filter: none; border-color: #ff6b5e; background: #3a1310; box-shadow: 0 0 8px #ff6b5e99; }
 .emu-b.res.hit .emu-k { color: #ff8a80; }
@@ -1011,8 +1009,8 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .plate-top { font-size: 11px; }
   .plate .bar { height: 14px; }
   .plate .bar-text { font-size: 11px; line-height: 12px; }
-  .emu-l, .emu-n { display: none; }
-  .emu-b { padding: 0 5px 0 4px; }
+  .emu-b { font-size: 10px; line-height: 14px; padding: 0 4px 0 2px; }
+  .emu-b .emu-i { font-size: 11px; }
   .sprite.mob { font-size: 56px; height: 80px; }
   .sprite.mob.boss { font-size: 72px; height: 90px; }
   .sprite.mob.art { width: 84px; height: 78px; }

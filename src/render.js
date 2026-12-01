@@ -267,8 +267,7 @@ export function renderHUD() {
     // Weakness / resistance badges on the enemy's plate; the one your equipped arm hits lights up.
     const badge = (t, kind, mult, label) =>
       `<span class="emu-b ${kind}${s.dmgType === t ? ' hit' : ''}" style="--c:${DMG[t].color}" title="${label} ${DMG[t].name}: ×${mult} damage">` +
-      `<span class="emu-k">${kind === 'weak' ? '▲' : '▼'}<span class="emu-l"> ${kind === 'weak' ? 'WEAK' : 'RESIST'}</span></span>` +
-      `<span class="emu-i">${DMG[t].icon}</span><span class="emu-n">${DMG[t].name}</span></span>`;
+      `<span class="emu-i">${DMG[t].icon}</span><span class="emu-k">×${mult}</span></span>`;
     setHTML($('enemyMatch'), badge(e.weak, 'weak', 1.5, 'Weak to') + (e.resist ? badge(e.resist, 'res', 0.6, 'Resists') : ''));
     let m = s.dmgType === e.resist ? `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>` : '';
     const w = wallStage();

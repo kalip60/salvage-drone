@@ -718,10 +718,39 @@ clear where the sap went or what to do with it.
 The 5.5 playtest showed the sim bot plays a different game from a real player (see 5.5). Build better
 checks into `tools/sim.mjs` first, so "~3 h" becomes targets the sim checks, then slow the whole curve.
 
-### 6.1 Playstyle bots
-`--bot`: today's optimiser, plus **sig** (signature parts + re-forge only, no upgrades, buildings or
-fusing, like the playtest) and maybe **casual** (equips drops, upgrades a little, ignores the Outpost).
-A curve change has to move them all.
+### 6.1 Playstyle bots ✅
+`--bot optimiser|sig|casual|all` (default optimiser; works with `--seeds`). A curve change has to move them all.
+- **optimiser** (the 4.4/5.5 bot): upgrades cheapest-first with all its scrap, boss loadout, retune and
+  re-forge of the boss arm, builds, auto-fuses, greenhouse and grafts.
+- **sig** (the playtest): a signature part wherever it has one, re-forges every equipped part with all its
+  scrap, no upgrades, buildings, retune or fusing; plants and grafts what it can. After **15 min stuck
+  at one gate** it upgrades with all its scrap anyway (counted), since a strict no-upgrade bot can stall
+  forever with millions of scrap and nothing to spend it on.
+- **casual**: equips the best drop, upgrades only when it costs ≤ 25% of its scrap, no boss loadout,
+  ignores the Outpost and the greenhouse.
+
+**Found (seeds 1–16; active 17–40 in brackets):**
+
+| | optimiser | sig | casual |
+|---|---|---|---|
+| Active run | 2h00m (1h26m–3h07m) [2h12m] | **1h33m** (1h08m–2h30m) [1h45m] | 20h, 13 of 16 not done in 48 h |
+| Returning (15 min / 4 h) | 12h | 12h | none done in 48 h |
+| Idle (4 h, 96 h cap) | 36h, 2 not done | 32h | 1 of 16 done (68h) |
+| Ended at (active) | level 52, +10 per part, 1/5 signature | level 48, +3 per part, 3/5 signature | level 67, +22 per part, 0/5 signature |
+| Scrap went to | upgrades 92%, re-forge 3% | re-forge 58%, upgrades 42% | upgrades 100% |
+
+- ⚠️ **Re-forging signature parts beats upgrading.** The sig bot is ~25 min *faster* than the optimiser,
+  matching the playtest. Upgrades, buildings and fusing are optional, and the optimiser's "upgrade
+  everything cheapest-first" is the weaker strategy.
+- ⚠️ **But not upgrading at all stalls.** With the 15-min fallback off, 7 of 16 seeds never finished:
+  re-forge hits its cap, the next boss is out of reach, and scrap piles up with no use. With it on, 15 of
+  16 runs needed it (~2 gates per run). The playtest's no-upgrade 2h15m was likely a kind seed or the
+  player farmed through it. Upgrades are the "unstuck" button, not the main power source.
+- ⚠️ **Ignoring the Outpost is close to impossible** (casual): re-forge is required, as 4.4 found. A
+  player who misses the Workshop hits a wall around the Dead Mall and Server Farm.
+- The sig bot almost never grafts (signature parts have no socket): ~0.1 grafts per run.
+- Idea for 6.6: if the retune slows the curve, it has to slow re-forge too (cap, cost), or the sig
+  player stays at ~1h30m while the optimiser goes to 3 h.
 
 ### 6.2 Power breakdown per gate
 The drone's damage and HP when stuck, split into level, base part stats, upgrades, re-forge, signature

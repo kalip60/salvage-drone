@@ -1,0 +1,5 @@
+#!/bin/sh
+# Re-stamp cache-busting hashes so a commit can never ship stale module URLs.
+# Enabled per clone with: git config core.hooksPath .githooks
+node tools/stamp.mjs >/dev/null || { echo "pre-commit: tools/stamp.mjs failed" >&2; exit 1; }
+git add index.html version.json

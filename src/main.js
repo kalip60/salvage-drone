@@ -18,6 +18,7 @@ import {
   showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, outpostModal, fuseSelection, setFuseSelection, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
+import { startUpdateCheck } from './update.js';
 
 let saveTimer = null;
 
@@ -265,5 +266,6 @@ function start() {
   saveTimer = setInterval(save, 10000);
   window.addEventListener('beforeunload', save);
   requestAnimationFrame(frame);
+  startUpdateCheck();
 }
 start();

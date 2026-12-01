@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salvage Drone</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Russo+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== Sidebar ===== -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-drone" id="logoDrone"></div>
+      <div class="logo-text">SALVAGE<span>DRONE</span></div>
+    </div>
+    <div class="version">v0.2 · MVP</div>
+    <nav class="side-nav">
+      <button class="side-item active"><span class="si-icon">🧭</span><span class="si-label">Explore</span></button>
+      <button class="side-item" data-action="openStats"><span class="si-icon">📊</span><span class="si-label">Statistics</span></button>
+      <button class="side-item" data-action="openSettings"><span class="si-icon">⚙️</span><span class="si-label">Settings</span></button>
+    </nav>
+    <div class="wallet">
+      <div class="coin" id="scrapIcon">🔩</div>
+      <div>
+        <div class="wallet-label">Scrap</div>
+        <div class="wallet-value" id="scrap">0</div>
+      </div>
+    </div>
+    <div class="mission">
+      <div class="mission-title">Objective</div>
+      <div class="mission-text" id="missionText"></div>
+      <div class="bar thin"><div class="fill amber" id="missionFill"></div></div>
+      <div class="mission-sub" id="missionSub"></div>
+    </div>
+  </aside>
+
+  <!-- ===== Center ===== -->
+  <main class="center">
+    <div class="ribbon-row">
+      <div class="ribbon"><span>🧭</span>Explore</div>
+      <div class="hazard"></div>
+    </div>
+
+    <section class="scene-wrap">
+      <div class="scene" id="scene">
+        <div class="layer sky" id="laySky"></div>
+        <div class="layer far" id="layFar"></div>
+        <div class="layer fog"></div>
+        <div class="layer mid" id="layMid"></div>
+        <div class="layer ground" id="layGround"></div>
+
+        <div class="scene-title">
+          <span id="zoneIcon"></span><span id="zoneName"></span><span class="stage-tag" id="stageTag"></span>
+        </div>
+        <div class="matchup" id="matchup"></div>
+
+        <div class="unit player" id="playerUnit">
+          <div class="plate">
+            <div class="plate-top"><span class="pname">Scrappy</span><span class="plv">LV <b id="plvl">1</b></span></div>
+            <div class="bar"><div class="fill hp" id="playerHp"></div><span class="bar-text" id="playerHpText"></span></div>
+          </div>
+          <div class="sprite drone" id="playerSprite"></div>
+          <div class="shadow"></div>
+        </div>
+
+        <div class="unit enemy" id="enemyUnit">
+          <div class="plate">
+            <div class="plate-top"><span class="pname" id="enemyName"></span><span class="plv" id="enemyLv"></span></div>
+            <div class="bar"><div class="fill ehp" id="enemyHp"></div><span class="bar-text" id="enemyHpText"></span></div>
+          </div>
+          <div class="sprite mob" id="enemySprite"></div>
+          <div class="shadow"></div>
+        </div>
+
+        <div class="fx" id="fx"></div>
+        <div class="zone-buttons" id="zoneButtons"></div>
+        <div class="reboot" id="reboot" hidden>
+          <div class="reboot-title">⚠ SYSTEM FAILURE</div>
+          <div class="reboot-sub">Rebooting<span class="dots"></span></div>
+        </div>
+      </div>
+
+      <div class="stagebar">
+        <button class="nav" data-action="prev" title="Previous stage">◀</button>
+        <div class="pips" id="pips"></div>
+        <button class="nav" data-action="next" title="Next stage">▶</button>
+        <label class="switch" title="Advance automatically after clearing a stage">
+          <input type="checkbox" id="autoAdv"><span class="knob"></span><span class="switch-label">Auto</span>
+        </label>
+      </div>
+      <div class="killbar"><div class="fill" id="stageProg"></div><span class="bar-text" id="stageProgText"></span></div>
+    </section>
+
+    <section class="panel cargo">
+      <div class="panel-head">
+        <span class="ph-icon">📦</span>Cargo <span class="count" id="cargoCount"></span>
+        <div class="ph-actions">
+          <button class="mini" data-action="salvageBelow" data-r="0" title="Salvage all Junk parts">♻ Junk</button>
+          <button class="mini" data-action="salvageBelow" data-r="1" title="Salvage all Junk and Common parts">♻ ≤ Common</button>
+          <label class="mini-select" title="Automatically salvage new drops below this rarity">Auto
+            <select id="autoSalvage"></select>
+          </label>
+        </div>
+      </div>
+      <div class="cargo-grid" id="cargoGrid"></div>
+    </section>
+  </main>
+
+  <!-- ===== Right column ===== -->
+  <aside class="right">
+    <section class="panel equip">
+      <div class="panel-head"><span class="ph-icon">🦾</span>Equipment</div>
+      <div class="lvrow">
+        <div class="lvbadge">LV <b id="plvl2">1</b></div>
+        <div class="bar xpbar"><div class="fill xp" id="xpFill"></div><span class="bar-text" id="xpText"></span></div>
+      </div>
+      <div class="doll" id="doll"></div>
+    </section>
+
+    <section class="panel attrs">
+      <div class="panel-head"><span class="ph-icon">📈</span>Attributes</div>
+      <div class="attr-list" id="attrs"></div>
+    </section>
+
+    <section class="panel logp">
+      <div class="panel-head"><span class="ph-icon">📜</span>Battle Log</div>
+      <div class="log" id="log"></div>
+    </section>
+  </aside>
+</div>
+
+<div id="tooltip" class="tooltip" hidden></div>
+<div id="ctx" class="ctx" hidden></div>
+<div id="modal" class="modal" hidden>
+  <div class="modalbox">
+    <div id="modalBody"></div>
+    <button class="primary wide" data-action="closeModal">OK</button>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

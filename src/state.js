@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLO
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 14;
+export const CURRENT_V = 15;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -34,6 +34,7 @@ export function newState() {
     wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
     farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
     mastery: {},                  // zone index → kills of that zone's boss
+    sigsFound: {},                // SIGNATURES key → copies ever found (the loot table previews found ones)
     elites: {},                   // zone index → kills of that zone's stage-5 elite (0/absent = first-defeat drop pending)
     tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
@@ -136,6 +137,12 @@ const MIGRATIONS = {
   // v14: motion defaults to Full instead of Follow system (Windows often asks for reduced motion without
   // the player meaning it). Saves still on 'system' almost all got it as the old default, so they move too.
   13: s => { if (s.motion === 'system' || s.motion === undefined) s.motion = 'full'; },
+  // v15: signature parts found, for the loot table. Older saves count the copies they still have.
+  14: s => {
+    s.sigsFound = {};
+    for (const it of [...(s.inv || []), ...Object.values(s.equipped || {})])
+      if (it && it.sig) s.sigsFound[it.sig] = (s.sigsFound[it.sig] || 0) + 1;
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -159,6 +166,7 @@ export function migrate(data) {
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
   s.mastery = Object.assign({}, data.mastery);
   s.elites = Object.assign({}, data.elites);
+  s.sigsFound = Object.assign({}, data.sigsFound);
   s.tut = Object.assign(newState().tut, data.tut);
   s.tut.tips = Array.isArray(s.tut.tips) ? s.tut.tips.filter(id => TIPS.some(t => t.id === id)) : [];
   s.obj = Object.assign(newState().obj, data.obj);

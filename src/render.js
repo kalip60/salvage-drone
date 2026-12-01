@@ -3,7 +3,7 @@
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
@@ -663,42 +663,137 @@ export function statsModal() {
 }
 // Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
+const SLOT_ORDER = ['arm', 'chassis', 'core', 'sensor', 'utility'];
+// What a signature part would look like for the loot table: your best copy if you still have one,
+// else a Military one (the minimum) at the boss's part level with average stats.
+function sigPreview(key) {
+  const g = SIGNATURES[key];
+  const owned = [...state.inv, ...Object.values(state.equipped)].filter(it => it && it.sig === key)
+    .sort((a, b) => itemScore(b) - itemScore(a))[0];
+  if (owned) return { it: owned, owned: true };
+  const lvl = partLevel(g.zone * 10 + 10), base = SLOTS[g.slot].stats(lvl), stats = {};
+  for (const k in base) stats[k] = base[k] * RARITIES[SIG_MIN_RARITY].mult * SIG_STAT_MULT;
+  const it = { slot: g.slot, r: SIG_MIN_RARITY, lvl, up: 0, stats, sig: key, name: g.name };
+  if (g.dmg) it.dmg = g.dmg;
+  return { it, owned: false };
+}
+// One line: how this part compares to what's equipped in its slot.
+function vsEquipped(it, pre = '') {
+  const cur = state.equipped[it.slot];
+  if (cur === it) return '<div class="lt-vs muted">Equipped now</div>';
+  if (!cur) return `<div class="lt-vs up">Fills your empty ${SLOTS[it.slot].name} slot</div>`;
+  const a = itemScore(it), b = itemScore(cur);
+  const p = b > 0 ? (a / b - 1) * 100 : a > 0 ? Infinity : 0;
+  const cls = Math.abs(p) < 1 ? 'muted' : p > 0 ? 'up' : 'down';
+  const verdict = Math.abs(p) < 1 ? 'About the same as'
+    : `${p > 0 ? '▲' : '▼'} ${Number.isFinite(p) ? fmt(Math.abs(p)) + '% ' : ''}${p > 0 ? 'better than' : 'worse than'}`;
+  return `<div class="lt-vs ${cls}">${pre}${verdict} your <span style="color:${RARITIES[cur.r].color}">${escapeHTML(cur.name)}${cur.up ? ' +' + cur.up : ''}</span></div>`;
+}
+// A signature part card. Found ones show the real part and its stats; unfound ones a silhouette and
+// only the verdict, so the slot is always clear but the stats stay a surprise.
+function sigCard(key, chance) {
+  const g = SIGNATURES[key], found = state.sigsFound[key] || 0;
+  const { it, owned } = sigPreview(key);
+  const rar = RARITIES[it.r];
+  const icon = `<div class="tile sig lt-sigtile${found ? '' : ' unknown'}" style="--rc:${rar.color}">
+      <span class="ticon">${itemSVG(it)}</span>${found ? '' : '<span class="lt-q">?</span>'}
+      ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${dmgSVG(it.dmg)}</span>` : ''}</div>`;
+  const sub = `${partSVG(g.slot)} ${SLOTS[g.slot].name}${g.dmg ? ` · <span style="color:${DMG[g.dmg].color}">${DMG[g.dmg].name}</span>` : ''}`;
+  const stats = found
+    ? `<div class="lt-sigsrc muted">${owned ? `Your best copy · <span style="color:${rar.color}">${rar.name}</span> L${it.lvl}${it.up ? ' +' + it.up : ''}` : `You salvaged it · a ${rar.name} one at L${it.lvl}:`}</div>
+       <div class="tt-stats">${statLines(it, state.equipped[it.slot] === it ? undefined : state.equipped[it.slot])}</div>`
+    : `<div class="perk">${perkText(key)}</div>
+       <div class="lt-sigsrc muted">Not found yet · stats hidden until your first one</div>`;
+  return `<div class="lt-sig${found ? ' found' : ''}">
+    ${icon}
+    <div class="lt-sigbody">
+      <div class="lt-sighead"><b>${g.name}</b><span class="lt-pct">${pct(chance)}<small>per kill</small></span></div>
+      <div class="lt-slot">${sub} · <span class="muted">${RARITIES[SIG_MIN_RARITY].name}+</span>${found ? ` · <span class="lt-found">found ×${fmt(found)}</span>` : ''}</div>
+      ${stats}
+      ${vsEquipped(it, found ? '' : `<span class="muted">As ${rar.name}:</span> `)}
+    </div>
+  </div>`;
+}
 export function lootModal(lvl = state.lvl) {
   lvl = Math.max(1, Math.min(MAX_LVL, lvl));
-  const z = ZONES[zoneOf(lvl)];
-  const t = lootTable(lvl, stageOf(lvl) === 10 ? masteryTier(state.mastery[zoneOf(lvl)] || 0) : 0);
+  const zi = zoneOf(lvl), z = ZONES[zi], bossLvl = zi * 10 + 10;
+  const tier = masteryTier(state.mastery[zi] || 0);
+  const t = lootTable(lvl, stageOf(lvl) === 10 ? tier : 0);
+  const bt = t.boss ? t : lootTable(bossLvl, tier);
   const find = calcStats().find;
-  const elite = isElite(lvl) ? eliteOf(zoneOf(lvl)) : null;
+  const elite = isElite(lvl) ? eliteOf(zi) : null;
   const foe = t.boss ? `${z.boss.icon} ${z.boss.name}`
-    : elite ? `★ ${elite.icon} ${elite.name} (elite, weak to ${DMG[elite.weak].icon})` : z.enemies.map(e => e.icon).join(' ');
-  const bar = (p, color) => `<span class="lbar"><span style="width:${(p * 100).toFixed(1)}%;background:${color}"></span></span>`;
-  const parts = t.parts.map(p => {
-    const name = p.dmg ? `${DMG[p.dmg].icon} ${DMG[p.dmg].name} Arm` : `${SLOTS[p.slot].icon} ${SLOTS[p.slot].name}`;
-    return `<div class="lrow"><span>${name}</span>${bar(p.chance, p.dmg ? DMG[p.dmg].color : '#8fa3b8')}<b>${pct(p.chance)}</b></div>`;
-  }).join('');
-  const rars = t.rarities.map((p, i) => p > 0
-    ? `<div class="lrow"><span style="color:${RARITIES[i].color}">${RARITIES[i].name}</span>${bar(p, RARITIES[i].color)}<b>${pct(p)}</b></div>` : '').join('');
+    : elite ? `★ ${elite.icon} ${elite.name} <span class="muted">(elite, weak to ${DMG[elite.weak].icon})</span>` : z.enemies.map(e => e.icon).join(' ');
   const locked = lvl > state.maxLvl;
-  const sigs = t.boss ? `<h3>✦ Signature parts</h3>
-    <div class="kv"><span>Chance per kill <span class="muted">(extra drop)</span></span><b>${pct(t.sigChance)}</b></div>
-    ${t.sigs.map(k => { const g = SIGNATURES[k]; return `<div class="sigrow"><b>${SLOTS[g.slot].icon} ${g.name}</b>${g.dmg ? ` <span style="color:${DMG[g.dmg].color}">${DMG[g.dmg].icon}</span>` : ''} <span class="muted">${RARITIES[SIG_MIN_RARITY].name}+</span><div class="perk">${perkText(k)}</div></div>`; }).join('')}
-    <div class="kv"><span>🏅 ${masteryLabel(zoneOf(lvl))}</span><b></b></div>
-    <p class="muted" style="font-size:12px">Each mastery tier (${MASTERY.join(' / ')} kills) raises rarity odds and the signature chance.</p>` : '';
+
+  // Stage strip: the zone's ten stages, the boss last.
+  const strip = Array.from({ length: 10 }, (_, i) => {
+    const l = zi * 10 + i + 1;
+    const cls = (l === lvl ? ' on' : '') + (l > state.maxLvl ? ' locked' : '') + (i === 9 ? ' boss' : isElite(l) ? ' elite' : '');
+    return `<button class="lt-pip${cls}" data-action="lootStage" data-lvl="${l}" title="${stageLabel(l)}">${i === 9 ? z.boss.icon : isElite(l) ? '★' : i + 1}</button>`;
+  }).join('');
+
+  // Part types: one card per slot; the arm card lists its damage types.
+  const bySlot = {};
+  for (const p of t.parts) (bySlot[p.slot] = bySlot[p.slot] || []).push(p);
+  const cards = SLOT_ORDER.filter(s => bySlot[s]).map(slot => {
+    const ps = bySlot[slot], total = ps.reduce((a, p) => a + p.chance, 0);
+    const eq = state.equipped[slot];
+    const dmgs = slot === 'arm' ? `<div class="lt-dmgs">${ps.map(p =>
+      `<span class="lt-dmg" style="--dc:${DMG[p.dmg].color}" title="${DMG[p.dmg].name} Arm">${dmgSVG(p.dmg)}<b>${pct(p.chance)}</b></span>`).join('')}</div>` : '';
+    return `<div class="lt-slotcard${slot === 'arm' ? ' arm' : ''}" style="--share:${(total * 100).toFixed(1)}%">
+      <span class="lt-sicon">${partSVG(slot, slot === 'arm' ? DMG[ps[0].dmg].color : undefined, slot === 'arm' ? ps[0].dmg : undefined)}</span>
+      <span class="lt-sname">${SLOTS[slot].name}</span>
+      <b class="lt-spct">${pct(total)}</b>
+      ${dmgs}
+      <span class="lt-yours muted" title="Equipped">${eq ? `yours: <span style="color:${RARITIES[eq.r].color}">${RARITIES[eq.r].name}</span> L${eq.lvl}` : 'empty slot'}</span>
+      <span class="lt-share"></span>
+    </div>`;
+  }).join('');
+
+  // Rarity: one stacked bar, then a legend with the odds.
+  const rs = t.rarities.map((p, i) => ({ p, i })).filter(x => x.p > 0);
+  const stack = rs.map(({ p, i }) => `<span style="flex:${p} 0 0;background:${RARITIES[i].color}" title="${RARITIES[i].name} ${pct(p)}"></span>`).join('');
+  const legend = rs.map(({ p, i }) => `<div class="lt-rar"><i style="background:${RARITIES[i].color}"></i><span style="color:${RARITIES[i].color}">${RARITIES[i].name}</span><b>${pct(p)}</b></div>`).join('');
+
+  // Signature parts: always the zone boss's, so you can see what's waiting at stage 10.
+  const each = bt.sigChance / bt.sigs.length;
+  const sigs = `<section class="lt-col lt-sigs">
+    <h3>✦ ${z.boss.icon} ${z.boss.name}'s signature parts</h3>
+    <p class="muted lt-note">${t.boss ? `An <b>extra</b> drop on top of the normal part: ${pct(bt.sigChance)} per kill, either one.` : `Only the zone boss (stage 10) drops these: ${pct(bt.sigChance)} per kill.`}</p>
+    ${bt.sigs.map(k => sigCard(k, each)).join('')}
+    <div class="lt-mastery"><span>🏅 ${masteryLabel(zi)}</span>
+      <span class="muted">Each tier (${MASTERY.join(' / ')} kills) raises boss rarity odds and the signature chance.</span></div>
+    ${t.boss ? '' : `<button class="mini" data-action="lootStage" data-lvl="${bossLvl}">View the boss's loot ▶</button>`}
+  </section>`;
+
+  const dropTxt = t.boss ? '100%' : pct(dropChanceWith(t, find));
+  const chips = `<div class="lt-chips">
+    <div class="lt-chip"><span class="muted">Part drop per kill</span><b>${dropTxt}</b>${!t.boss && find ? `<small class="muted">${pct(t.dropChance)} + ${fmt(find)}% find</small>` : ''}</div>
+    <div class="lt-chip"><span class="muted">Part level</span><b>L${partLevel(lvl)}</b>${t.boss ? `<small class="muted">+${BOSS_ILVL} for bosses</small>` : ''}</div>
+    ${elite ? `<div class="lt-chip elite"><span class="muted">★ First defeat</span><b>${eliteBeaten(zi) ? `done · ${fmt(state.elites[zi])}×` : `${RARITIES[ELITE_MIN_RARITY].name}+`}</b><small class="muted">${eliteBeaten(zi) ? 'bonus collected' : `guaranteed, +${ELITE_ILVL} levels`}</small></div>` : ''}
+  </div>`;
   const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : 'this stage'}</button>` : '';
   showModal(`<h2>🎁 Loot table</h2>
-    <div class="lnav">
-      <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''}>◀</button>
-      <b>${z.icon} ${z.name} ${stageOf(lvl)}/10${t.boss ? ' 👑' : ''}</b>
-      <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''}>▶</button>
+    <div class="lt-nav">
+      <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''} title="Previous stage">◀</button>
+      <div class="lt-zone"><b>${z.icon} ${z.name}</b><div class="lt-strip">${strip}</div></div>
+      <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''} title="Next stage">▶</button>
     </div>
-    <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${partLevel(lvl)}${t.boss ? ` <span class="muted">(+${BOSS_ILVL} for bosses)</span>` : ''}${locked ? ' · 🔒 not reached yet' : ''}</p>
-    <div class="kv"><span>Drop chance per kill</span><b>${t.boss ? '100% (boss)' : `${pct(dropChanceWith(t, find))}${find ? ` <span class="muted">(${pct(t.dropChance)} base + ${fmt(find)}% find)</span>` : ''}`}</b></div>
-    ${elite ? `<div class="kv"><span>★ First defeat</span><b>${eliteBeaten(zoneOf(lvl)) ? `done · beaten ${fmt(state.elites[zoneOf(lvl)])}×` : eliteDropText}</b></div>` : ''}
-    <h3>Part type</h3>${parts}
-    <h3>Rarity</h3>${rars}
-    ${sigs}
-    <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>
-    ${farmBtn}`);
+    <p class="lt-foe">Stage ${stageOf(lvl)}/10 · ${foe}${locked ? ' · <span class="muted">🔒 not reached yet</span>' : ''}</p>
+    ${chips}
+    <div class="lt-grid">
+      <section class="lt-col">
+        <h3>What part drops</h3>
+        <div class="lt-slots">${cards}</div>
+        <h3>Rarity</h3>
+        <div class="lt-stack">${stack}</div>
+        <div class="lt-legend">${legend}</div>
+        <p class="muted lt-note">Odds are per part dropped. Arms are split by damage type.</p>
+      </section>
+      ${sigs}
+    </div>
+    ${farmBtn}`, 'loot-box');
 }
 // ---- Outpost city view: the centre column shows the compound instead of the scene and cargo (the
 // drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and

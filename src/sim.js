@@ -87,6 +87,7 @@ export function makeSignature(key, lvl, tier = 0) {
   for (const k in base) stats[k] = base[k] * RARITIES[r].mult * SIG_STAT_MULT * rand(0.9, 1.1);
   const item = { id: state.nextId++, slot: sig.slot, r, lvl: il, up: 0, stats, sig: key, name: sig.name };
   if (sig.dmg) item.dmg = sig.dmg;
+  state.sigsFound[key] = (state.sigsFound[key] || 0) + 1;   // the loot table previews found ones
   return item;
 }
 

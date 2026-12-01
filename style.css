@@ -174,22 +174,28 @@ select {
 .stage-tag.boss { background: #ff5a4e33; color: #ffb0a8; border-color: #ff5a4e88; }
 .stage-tag.elite { background: #ffb83033; color: #ffd98a; border-color: #ffb83088; }
 
-/* Centered column under the title: boss timer, objective, then the matchup chips. */
+/* Centered column under the title: boss timer, then the matchup chips. */
 .hud-center {
   position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: min(440px, 64%);
   display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
 }
 .hud-center > * { pointer-events: auto; }
 .matchup { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* Objectives strip: pinned to the scene's top-left corner. */
 .objective {
-  display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 8px; cursor: help;
+  position: absolute; top: 8px; left: 10px; z-index: 6; width: max-content; max-width: min(240px, calc(50% - 142px));
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 4px 10px; border-radius: 8px; cursor: help;
   background: #1c1606e6; border: 1px solid #ffb02099; box-shadow: 0 3px 10px #0008, 0 0 10px #ffb02033; font-size: 12px;
 }
 .objective[hidden] { display: none; }
 .objective .obj-icon { font-size: 15px; }
 .objective .obj-label { font-family: var(--head); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--amber); }
-.objective .obj-text { font-weight: 700; color: #ffe3a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.objective .obj-reward { font-size: 11px; font-weight: 700; color: #a9f5b8; white-space: nowrap; }
+/* Row 1: icon, label, reward. Row 2: the goal text, wrapping to at most two lines. */
+.objective .obj-text {
+  order: 3; flex-basis: 100%; font-weight: 700; color: #ffe3a8; line-height: 1.25;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.objective .obj-reward { margin-left: auto; font-size: 11px; font-weight: 700; color: #a9f5b8; white-space: nowrap; }
 .objective.new { animation: pop .35s ease-out; }
 .objective.arrive { animation: objArrive 1.2s ease-out; }
 @keyframes objArrive { 0%, 100% { box-shadow: 0 3px 10px #0008, 0 0 10px #ffb02033; } 25% { box-shadow: 0 0 0 3px #ffb020aa, 0 0 26px #ffb020; border-color: #ffe08a; } }
@@ -758,15 +764,17 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .sprite.mob.art.boss { width: 110px; height: 96px; }
   .sprite.mob.art.elite { width: 98px; height: 90px; }
   .sprite.drone { width: 80px; height: 74px; }
-  .hud-center { top: 38px; max-width: 70%; gap: 3px; }
-  .objective { font-size: 10px; padding: 2px 8px; gap: 4px; }
+  .hud-center { top: 38px; max-width: 60%; gap: 3px; left: auto; right: 6px; transform: none; align-items: flex-end; }
+  .matchup { align-items: flex-end; }
+  .objective { font-size: 10px; padding: 2px 8px; gap: 0 4px; top: 6px; left: 6px; max-width: calc(100% - 226px); box-sizing: border-box; }
   .objective .obj-label { display: none; }
+  .objective .obj-text { -webkit-line-clamp: 3; }
   .cargo-alert { top: 40px; right: 6px; gap: 5px; }
   .cargo-alert .ca-title { font-size: 11px; }
   .cargo-alert .mini { font-size: 12px; padding: 2px 7px; }
   .cargo-alert .ca-label { display: none; }
   .chip { font-size: 10px; max-width: 60vw; width: auto; }
-  .scene-title { font-size: 12px; top: 6px; }
+  .scene-title { font-size: 12px; top: 6px; left: auto; right: 6px; transform: none; }  /* corner opposite the objective */
   .boss-timer { width: 96px; padding: 2px 8px 5px; }
   .boss-timer .bt-text { font-size: 13px; }
   .stagebar { flex-wrap: wrap; }

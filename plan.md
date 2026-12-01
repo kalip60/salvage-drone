@@ -356,8 +356,9 @@ A short list of goals with small scrap rewards that introduces the systems one a
 - **Hand-off from the tutorial:** the strip stays hidden until the tutorial's last step (the Warlord).
   That step is now a "Got it" step; on Got it its bubble shrinks into the strip (skipped with reduced
   motion), which then flashes. Skipping the tutorial shows the strip at once.
-- **Where:** in the battle scene, in a centered column under the title: boss timer → objective →
-  matchup chips (Weak to…, wall, farm hint), all centered now. The old sidebar "Objective" box
+- **Where:** pinned to the battle scene's top-left corner (icon, label and reward on one line, the goal
+  below it, up to two lines). Under the title, a centered column holds the boss timer and the matchup
+  chips (Weak to…, wall, farm hint). On phones the title and chips move to the right. The old sidebar "Objective" box
   (push to the Reactor) is gone. Hovering the strip shows a hint for the goal.
 - One goal at a time with its reward shown (`2 × boss kill scrap` at the goal's stage: ~100 🔩 early,
   ~12.7k for the final boss). Paid automatically on completion with a log line and a scrap burst.

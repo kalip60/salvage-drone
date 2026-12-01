@@ -271,7 +271,7 @@ export function renderHUD() {
     setHTML($('matchup'), m);
   }
 
-  // Objectives strip (above the matchup chips); a new goal pops in.
+  // Objectives strip (top-left of the scene); a new goal pops in.
   const goal = objective(), ob = $('objective');
   ob.hidden = !goal;
   if (goal && ui.objId !== goal.id) {

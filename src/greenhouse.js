@@ -9,6 +9,10 @@ import { SEEDS, BASE_SEEDS, plantStage, plantProgress, SEED_GO, TROUGH_NB, MUT_C
 const OL = '#14181d';
 const f = n => +(+n).toFixed(1);
 const W = 1000, H = 560;
+// The camera shows a margin around the 1000×560 set, so Scrappy hovering over the troughs stays in
+// frame on wide screens (the scene is cropped with `slice`). background() paints out into the margin.
+const PX = 200, PY = 100, VB = `${-PX} ${-PY} ${W + 2 * PX} ${H + PY}`;
+const FULL = `x="${-PX}" y="${-PY}" width="${W + 2 * PX}" height="${H + PY}"`;
 
 // ---- Plant art: soil surface at y = 0, grows up ----
 const leaf = (x, y, len, w, ang, fill, sw = 2) =>
@@ -138,7 +142,14 @@ const frame = (d, w = 5, c = '#6b7684') => `<path d="${d}" fill="none" stroke="$
 // Back glass wall from x 70..930, y 70..300; kneewall 300..360; floor below. The roof slopes up to the viewer.
 const BX0 = 70, BX1 = 930, BY0 = 70, BY1 = 300, KY = 360, COLS = 8, pane = (BX1 - BX0) / COLS;
 function background() {
-  let s = `<rect width="${W}" height="${H}" fill="url(#ghSky)"/><circle cx="760" cy="190" r="120" fill="url(#ghSun)"/>`;
+  // The side walls, roof and floor run on out into the camera margin along their own perspective lines.
+  // L(yWall, yEdge): y at the left margin on the line from (BX0, yWall) to (0, yEdge); R mirrors it.
+  const wl = -PX, wr = W + PX, ek = (BX0 + PX) / BX0;
+  const L = (a, b) => f(a + (b - a) * ek), R = (b, a = BY0) => L(a, b);
+  const RT = -PY - 80, rib = (bx, fx) => f(bx + (fx - bx) * (BY0 - RT) / (BY0 + 70));
+  const roof = `M${BX0} ${BY0} L${BX1} ${BY0} L${rib(BX1, W + 140)} ${RT} L${rib(BX0, -140)} ${RT} Z`;
+
+  let s = `<rect ${FULL} fill="url(#ghSky)"/><circle cx="760" cy="190" r="120" fill="url(#ghSun)"/>`;
   s += [[110, 150, 70, 0], [40, 110, 95, -50], [190, 90, 60, -25]].map(([y, r, d, o]) =>
     `<g class="gh-cloud" style="animation-duration:${d}s;animation-delay:${o}s"><ellipse cx="0" cy="${y}" rx="${r * 1.6}" ry="${r * .45}" fill="url(#ghCloud)"/></g>`).join('');
   // the Suburb through the glass: far skyline, roofs, dead trees, a few lit windows
@@ -156,27 +167,27 @@ function background() {
     rx += w + 40 + (i * 23 % 30);
     if (i % 2 === 0) s += `<path d="M${rx - 18} 300 V248 M${rx - 18} 270 l-12 -12 M${rx - 18} 262 l10 -14" stroke="#33232f" stroke-width="4" stroke-linecap="round"/>`;
   }
-  s += `<path d="M${BX0} ${BY0} L${BX1} ${BY0} L${W + 140} -70 L-140 -70 Z" fill="url(#ghRoofSky)"/>`;
+  s += `<path d="${roof}" fill="url(#ghRoofSky)"/>`;
   s += `<rect x="${BX0}" y="${BY0}" width="${BX1 - BX0}" height="${BY1 - BY0}" fill="#a9c8d6" opacity=".1"/>`;
-  s += `<path d="M${BX0} ${BY0} L${BX1} ${BY0} L${W + 140} -70 L-140 -70 Z" fill="#a9c8d6" opacity=".12"/>`;
+  s += `<path d="${roof}" fill="#a9c8d6" opacity=".12"/>`;
   for (let i = 0; i < COLS; i += 2) { const px = BX0 + i * pane; s += `<path d="M${f(px + 12)} ${BY1 - 8} L${f(px + 52)} ${BY0 + 120}" stroke="#fff" stroke-opacity=".09" stroke-width="10"/>`; }
-  s += `<path d="M0 -20 L${BX0} ${BY0} L${BX0} ${KY} L0 450 Z" fill="#6a3b4c" opacity=".55"/><path d="M${W} -20 L${BX1} ${BY0} L${BX1} ${KY} L${W} 450 Z" fill="#6a3b4c" opacity=".55"/>`;
+  s += `<path d="M${wl} ${L(0, -20)} L${BX0} ${BY0} L${BX0} ${KY} L${wl} ${L(0, 450)} Z" fill="#6a3b4c" opacity=".55"/><path d="M${wr} ${R(-20)} L${BX1} ${BY0} L${BX1} ${KY} L${wr} ${R(450, KY)} Z" fill="#6a3b4c" opacity=".55"/>`;
   // kneewall: corrugated steel
   s += `<rect x="${BX0}" y="${BY1}" width="${BX1 - BX0}" height="${KY - BY1}" fill="url(#ghKnee)" stroke="${OL}" stroke-width="4"/>`;
   for (let kx = BX0 + 8; kx < BX1; kx += 12) s += `<line x1="${kx}" y1="${BY1 + 3}" x2="${kx}" y2="${KY - 3}" stroke="${OL}" stroke-opacity=".28" stroke-width="2"/>`;
   s += `<path d="M${BX0 + 6} ${BY1 + 6} H${BX1 - 6}" stroke="#fff" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round"/>`;
-  s += `<path d="M${BX0} ${KY - 14} L0 474 M${BX1} ${KY - 14} L${W} 474" stroke="${OL}" stroke-width="4"/>`;
+  s += `<path d="M${BX0} ${KY - 14} L${wl} ${L(KY - 14, 474)} M${BX1} ${KY - 14} L${wr} ${R(474, KY - 14)}" stroke="${OL}" stroke-width="4"/>`;
   // floor: concrete with perspective joints and a puddle
-  s += `<path d="M${BX0} ${KY} L${BX1} ${KY} L${W} 440 L${W} ${H} L0 ${H} L0 440 Z" fill="url(#ghFloor)"/>`;
+  s += `<path d="M${BX0} ${KY} L${BX1} ${KY} L${wr} ${R(440, KY)} L${wr} ${H} L${wl} ${H} L${wl} ${L(KY, 440)} Z" fill="url(#ghFloor)"/>`;
   for (let i = 0; i <= 8; i++) { const bx = BX0 + i * (BX1 - BX0) / 8, fx = -260 + i * (W + 520) / 8; s += `<path d="M${f(bx)} ${KY} L${f(fx)} ${H}" stroke="${OL}" stroke-opacity=".25" stroke-width="2"/>`; }
-  for (const y of [392, 440, 505]) s += `<path d="M0 ${y} H${W}" stroke="${OL}" stroke-opacity=".2" stroke-width="2"/>`;
+  for (const y of [392, 440, 505]) s += `<path d="M${wl} ${y} H${wr}" stroke="${OL}" stroke-opacity=".2" stroke-width="2"/>`;
   s += `<ellipse cx="520" cy="470" rx="80" ry="12" fill="#f6a95b" opacity=".14"/><ellipse cx="530" cy="468" rx="40" ry="4" fill="#ffd98a" opacity=".22"/>`;
   // glass frame: mullions, transom, roof ribs, side posts
   let m = `M${BX0} ${BY0} H${BX1} V${BY1} H${BX0} Z M${BX0} 185 H${BX1}`;
   for (let i = 1; i < COLS; i++) m += ` M${f(BX0 + i * pane)} ${BY0} V${BY1}`;
-  for (let i = 0; i <= COLS; i++) m += ` M${f(BX0 + i * pane)} ${BY0} L${f(-140 + i * (W + 280) / COLS)} -70`;
+  for (let i = 0; i <= COLS; i++) m += ` M${f(BX0 + i * pane)} ${BY0} L${rib(BX0 + i * pane, -140 + i * (W + 280) / COLS)} ${RT}`;
   s += frame(m + ` M-40 20 H${W + 40}`, 5);
-  s += frame(`M${BX0} ${BY0} L0 -20 M${BX1} ${BY0} L${W} -20 M0 200 L${BX0} 185 M${W} 200 L${BX1} 185`, 6);
+  s += frame(`M${BX0} ${BY0} L${wl} ${L(BY0, -20)} M${BX1} ${BY0} L${wr} ${R(-20)} M${wl} ${L(185, 200)} L${BX0} 185 M${wr} ${R(200, 185)} L${BX1} 185`, 6);
   s += `<path d="M${BX0 + 4} ${BY1 - 4} V${BY0 + 4} H${BX1 - 30}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2.4" stroke-linecap="round"/>`;
   // a patched pane (riveted rust sheet), cracked panes, a missing roof pane letting the dusk in
   const p = i => BX0 + i * pane;
@@ -313,15 +324,15 @@ export function scrappyAt(i) {
 }
 // The whole greenhouse; render.js fills #ghShelf and #ghPlots and moves #ghScrappy.
 export function greenhouseSVG(look, sel) {
-  return `<svg class="gh-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${GH_DEFS}
-    <g>${background()}</g><rect width="${W}" height="${H}" fill="#1e0f19" opacity=".3" pointer-events="none"/>
+  return `<svg class="gh-svg" viewBox="${VB}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${GH_DEFS}
+    <g>${background()}</g><rect ${FULL} fill="#1e0f19" opacity=".3" pointer-events="none"/>
     <g id="ghShelf"></g><g>${ambience()}</g>
     <g id="ghPlots"></g>
     <g class="gh-scrappy" id="ghScrappy" style="transform:${scrappyAt(sel)}" pointer-events="none"><g class="op-hover">
       <svg width="96" height="90" viewBox="0 0 142 132" overflow="visible">${droneSVG(look, 'ghd').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg>
       <g class="gh-mist" id="ghMist">${[0, 1, 2, 3].map(k => `<circle cx="${24 + k * 14}" cy="94" r="2.4" fill="#8fe0ff" style="animation-delay:${k * .27}s"/>`).join('')}</g></g></g>
     <g id="ghFx" pointer-events="none"></g>
-    <rect width="${W}" height="${H}" fill="url(#ghHaze)" pointer-events="none"/></svg>`;
+    <rect ${FULL} fill="url(#ghHaze)" pointer-events="none"/></svg>`;
 }
 // Harvest: a ring bursts from the trough and `n` sap droplets arc up to the species' jar. The SMIL
 // animations start with begin="indefinite"; render.js calls beginElement() once they're in the page.

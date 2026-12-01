@@ -40,7 +40,7 @@ export function newState() {
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     workshop: { retunes: 0, reforges: 0, fused: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
-    outpost: { workshop: 0, recycler: 0 },   // Outpost building levels
+    outpost: { workshop: 0, recycler: 0, depot: 0 },   // Outpost building levels
     build: null,                  // the construction in progress: { b: building key, left: seconds }
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     totalKills: 0,

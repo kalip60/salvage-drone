@@ -180,12 +180,25 @@ SPR.bay = () => {
   return s + padlock(0, -10, .9);
 };
 
-SPR.empty = () => {
-  let s = shadow(-80, 160, 8, 96) + box(-80, 160, 8, 96, C.concT, C.concF);
-  s += `<path d="M-80 -56 H80 M-26 -104 V-8 M26 -104 V-8" stroke="${OL}" stroke-opacity=".2" stroke-width="2"/>`;
-  [[-62, -90], [-62, -24], [62, -90], [62, -24], [0, -56]].forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${C.rustT}" stroke="${OL}" stroke-width="2"/>`; });
-  const cone = (x, y) => at(x, y, `<path d="M-8 0 L0 -18 L8 0 Z" fill="#c8702a" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><path d="M-4 -8 H4" stroke="#f2f5f8" stroke-width="2.5"/>`);
-  return s + cone(-92, 6) + cone(94, 6);
+// Cargo Depot: a corrugated storage shed with a roll-up door. Crates pile up beside it as it levels.
+const CRATES = [[86, -44], [-86, -44], [106, -16], [-106, -16], [80, -12], [-80, -12],
+  [86, -69], [-86, -69], [106, -41], [-80, -37], [80, -37]];
+const crate = (x, y) => at(x, y, box(-11, 22, 9, 16, C.wood, C.woodF) + `<path d="M-8 -22 L8 -12 M8 -22 L-8 -12" stroke="${OL}" stroke-opacity=".45" stroke-width="1.8"/>`);
+SPR.depot = (building, _, lv = 0) => {
+  let s = shadow(-64, 128, 36, 84);
+  s += box(-64, 128, 36, 84, C.rustT, C.rustF);
+  for (let x = -52; x < 60; x += 12) s += `<line x1="${x}" y1="-114" x2="${x}" y2="-42" stroke="${OL}" stroke-opacity=".26" stroke-width="2"/>`;
+  s += `<rect x="-64" y="-82" width="128" height="8" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<rect x="-46" y="-110" width="28" height="18" rx="2" fill="#2a1a10" stroke="${OL}" stroke-width="2.5"/><rect x="-43" y="-107" width="22" height="12" rx="1.5" fill="#ffd98a" opacity=".5" class="op-flicker"/>`;
+  s += `<text x="20" y="-52" text-anchor="middle" font-family="Russo One, sans-serif" font-size="13" letter-spacing="2" fill="#2a1a10" opacity=".45">DEPOT</text>`;
+  s += rivets([[-58, -114], [58, -114], [-58, -46], [58, -46]]);
+  s += `<rect x="-34" y="-32" width="68" height="32" fill="#0a0d10" stroke="${OL}" stroke-width="2.5"/><rect x="-34" y="-32" width="68" height="20" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<path d="M-32 -27 H32 M-32 -22 H32 M-32 -17 H32" stroke="${OL}" stroke-opacity=".35" stroke-width="1.5"/>`;
+  s += `<rect x="-7" y="-38" width="14" height="5" rx="2" fill="${C.darkT}" stroke="${OL}" stroke-width="2"/>` + pool(0, 10, 34, .3);
+  s += at(0, 2, `<rect x="-26" y="-5" width="52" height="7" rx="2" fill="${C.darkF}" stroke="${OL}" stroke-width="2"/>` + box(-12, 24, 6, 12, C.wood, C.woodF));
+  CRATES.slice(0, 1 + lv * 2).forEach(([x, y]) => { s += crate(x, y); });
+  if (building) s += `<path d="M8 -116 H60 V-50 L16 -58 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + scaffold(-76, -128, 76, 4) + welds([[-72, -90], [50, -124], [72, -20]]);
+  return s;
 };
 
 const DEC = {
@@ -213,7 +226,7 @@ export const PLOTS = [
   { id: 'workshop', x: 335, y: 290, badge: [82, -130], hit: [-110, -136, 254, 156], crane: [190, 232, true] },
   { id: 'recycler', x: 850, y: 300, badge: [92, -150], hit: [-152, -158, 290, 172], crane: [985, 236, false] },
   { id: 'dock', x: 600, y: 470, hit: [-100, -180, 225, 185] },
-  { id: 'empty', x: 600, y: 170, badge: [72, -100], hit: [-84, -108, 168, 118] },
+  { id: 'depot', x: 600, y: 170, badge: [74, -124], hit: [-118, -132, 236, 146], crane: [760, 132, false] },
   { id: 'hydro', x: 355, y: 612, hit: [-94, -152, 188, 160] },
   { id: 'bay', x: 850, y: 614, hit: [-102, -144, 205, 152] },
 ];
@@ -310,7 +323,7 @@ export function outpostMapSVG(info, look, calm) {
     const pl = it.pl, p = info[pl.id], h = pl.hit;
     const action = p.locked || p.empty ? 'opPeekMenu' : pl.id === 'dock' ? 'openExplore' : 'opOpen';
     s += `<g class="op-plot${p.locked ? ' locked' : ''}" data-action="${action}" data-b="${pl.id}" tabindex="0" role="button" aria-label="${p.name}"><g transform="translate(${pl.x} ${pl.y})">`;
-    s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
+    s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look, p.lv)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
     if (pl.badge) s += badge(pl.badge[0], pl.badge[1], p);
     // a finished upgrade: a ring bursts out of the building and its new level floats up
     if (p.burst) s += `<g class="op-burst" pointer-events="none"><circle cx="0" cy="-70" r="60" fill="none" stroke="#ffd27a" stroke-width="6"/>
@@ -326,7 +339,7 @@ export function outpostMapSVG(info, look, calm) {
 }
 
 // One building on its own, for the top of its screen.
-const VIEW = { workshop: '-130 -160 290 200', recycler: '-170 -180 320 210' };
-export function buildingSVG(id, building) {
-  return `<svg class="op-svg" viewBox="${VIEW[id]}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${DEFS}${SPR[id](building)}</svg>`;
+const VIEW = { workshop: '-130 -160 290 200', recycler: '-170 -180 320 210', depot: '-135 -150 280 190' };
+export function buildingSVG(id, building, lv) {
+  return `<svg class="op-svg" viewBox="${VIEW[id]}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${DEFS}${SPR[id](building, null, lv)}</svg>`;
 }

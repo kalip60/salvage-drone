@@ -2,7 +2,7 @@
 // Side effects the player should see are announced with emit(); see events.js.
 
 import {
-  DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, OFFLINE_CAP,
+  DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, OFFLINE_CAP,
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
@@ -511,14 +511,14 @@ function addLoot(it, keep = false) {
     state.scrap += salvageValue(it); state.salvaged++;
     return;
   }
-  if (state.inv.length >= INV_MAX) autoFuse();   // fusing frees two slots
-  if (state.inv.length >= INV_MAX && it.sig) {
+  if (state.inv.length >= cargoMax(state)) autoFuse();   // fusing frees two slots
+  if (state.inv.length >= cargoMax(state) && it.sig) {
     // Never lose a signature part to a full cargo hold: salvage the weakest ordinary part instead.
     const keep = loadoutIds();
     const victim = state.inv.filter(x => !x.sig && !keep.has(x.id)).sort((a, b) => a.r - b.r || itemScore(a) - itemScore(b))[0];
     if (victim) { log(`Cargo full — salvaged ${victim.name} to make room`, 'bad'); salvage(victim.id); }
   }
-  if (state.inv.length >= INV_MAX) {
+  if (state.inv.length >= cargoMax(state)) {
     const v = salvageValue(it); state.scrap += v; state.salvaged++;
     log(`Cargo full — auto-salvaged ${it.name} (+${fmt(v)} 🔩)`, 'bad');
     return;
@@ -543,7 +543,7 @@ export function equip(id) {
 }
 export function unequip(slot) {
   const it = state.equipped[slot];
-  if (!it || state.inv.length >= INV_MAX) return;
+  if (!it || state.inv.length >= cargoMax(state)) return;
   state.equipped[slot] = null;
   state.inv.push(it);
   clampHp();
@@ -869,17 +869,17 @@ export function offlineProgress(now = Date.now()) {
   candidates.sort((a, b) => !!b.sig - !!a.sig || b.r - a.r || itemScore(b) - itemScore(a));
   // Signature parts that don't fit replace the weakest ordinary parts in cargo.
   const sigCount = candidates.filter(it => it.sig).length;
-  if (sigCount > INV_MAX - state.inv.length) {
+  if (sigCount > cargoMax(state) - state.inv.length) {
     const keep = loadoutIds();
     const victims = state.inv.filter(x => !x.sig && !keep.has(x.id)).sort((a, b) => a.r - b.r || itemScore(a) - itemScore(b))
-      .slice(0, sigCount - Math.max(0, INV_MAX - state.inv.length));
+      .slice(0, sigCount - Math.max(0, cargoMax(state) - state.inv.length));
     for (const v of victims) { salvagedScrap += salvageValue(v); salvagedN++; state.inv.splice(state.inv.indexOf(v), 1); }
   }
   // Best first; auto-fuse (if on) runs as parts land and frees room for more. The rest is salvaged.
   const kept = [], fusedBefore = state.workshop.fused;
   for (const it of candidates) {
-    if (state.inv.length >= INV_MAX) autoFuse();
-    if (state.inv.length < INV_MAX) { state.inv.push(it); kept.push(it); emit('newItem', it); autoFuse(); }
+    if (state.inv.length >= cargoMax(state)) autoFuse();
+    if (state.inv.length < cargoMax(state)) { state.inv.push(it); kept.push(it); emit('newItem', it); autoFuse(); }
     else { salvagedScrap += salvageValue(it); salvagedN++; }
   }
   state.scrap += salvagedScrap;

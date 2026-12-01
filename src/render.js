@@ -1,12 +1,12 @@
 // DOM rendering: HUD, panels, tooltips, context menu, modals, battle log.
 
 import {
-  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
+  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
-  BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap,
+  BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -90,10 +90,10 @@ function renderCargo() {
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
     html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
   }
-  for (let i = state.inv.length; i < INV_MAX; i++) html += '<div class="tile empty"></div>';
+  for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);
   ui.newIds.clear();
-  $('cargoCount').textContent = `${state.inv.length} / ${INV_MAX}`;
+  $('cargoCount').textContent = `${state.inv.length} / ${cargoMax(state)}`;
 }
 
 function renderDoll() {
@@ -218,7 +218,7 @@ export function renderHUD() {
     : need === 1 ? 'Destroy the enemy to clear the stage'
     : `Enemies destroyed ${state.kills} / ${need}`;
   // Farming with a full hold quietly turns every drop into scrap — make that impossible to miss.
-  const full = state.inv.length >= INV_MAX;
+  const full = state.inv.length >= cargoMax(state);
   $('cargoAlert').hidden = !(full && (farming || cleared));
   $('cargoCount').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
@@ -556,7 +556,7 @@ export function openMenu(el, x, y) {
   if (equipped) {
     const c = upgradeCost(it);
     html += `<button class="primary" data-action="upgrade" data-slot="${it.slot}" ${state.scrap < c ? 'disabled' : ''}>🔧 Upgrade (🔩${fmt(c)})</button>`;
-    html += `<button data-action="unequip" data-slot="${it.slot}" ${state.inv.length >= INV_MAX ? 'disabled' : ''}>⬇ Unequip</button>`;
+    html += `<button data-action="unequip" data-slot="${it.slot}" ${state.inv.length >= cargoMax(state) ? 'disabled' : ''}>⬇ Unequip</button>`;
   } else {
     html += `<button class="primary" data-action="equip" data-id="${it.id}">⬆ Equip</button>`;
     html += `<button class="danger" data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
@@ -702,10 +702,10 @@ export function lootModal(lvl = state.lvl) {
 }
 // ---- Outpost city view: the centre column shows the compound instead of the scene and cargo (the
 // drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and
-// re-forge) and Recycler (plan 4.2, fusing), each under its building card (plan 4.3).
-// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler'.
+// re-forge), Recycler (plan 4.2, fusing) and Cargo Depot (more cargo slots), each under its building
+// card (plan 4.3).
+// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot'.
 const OP_PEEK = {
-  empty: ['🏗️ Empty plot', 'Cleared ground for a future building.'],
   hydro: ['🌱 Hydroponics', 'Coming later: grow the last plants on Earth. One sprout is still alive in there…'],
   bay: ['🚚 Expedition Bay', 'Coming later: send scavenger sub-drones out on timed runs.'],
 };
@@ -751,17 +751,18 @@ function opInfo() {
     return { name: BUILDINGS[b].name, lv: l, building: !!bd && bd.b === b,
       canUp: !bd && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
   };
-  const workshop = bld('workshop'), recycler = bld('recycler'), sets = fuseGroups(state.inv).length;
+  const workshop = bld('workshop'), recycler = bld('recycler'), depot = bld('depot'), sets = fuseGroups(state.inv).length;
   if (state.retune) workshop.alert = '!';
   if (sets) recycler.alert = sets;
+  if (state.inv.length >= cargoMax(state)) depot.alert = '!';
   // A level that went up since the last look celebrates for a moment on the map.
   const now = Date.now(), seen = ui.opSeen || (ui.opSeen = { ...state.outpost });
-  for (const [b, p] of [['workshop', workshop], ['recycler', recycler]]) {
+  for (const [b, p] of [['workshop', workshop], ['recycler', recycler], ['depot', depot]]) {
     if (p.lv > seen[b]) ui.opBurst = { b, until: now + 2000 };
     seen[b] = p.lv;
     if (ui.opBurst && ui.opBurst.b === b && now < ui.opBurst.until) p.burst = true;
   }
-  return { workshop, recycler, dock: { name: 'Drone Dock' }, empty: { name: 'Empty plot', empty: true },
+  return { workshop, recycler, depot, dock: { name: 'Drone Dock' },
     hydro: { name: 'Hydroponics', locked: true }, bay: { name: 'Expedition Bay', locked: true } };
 }
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
@@ -811,11 +812,11 @@ function refreshOutpost() {
 // A building's screen: its picture and card on the left, its tools on the right.
 function opScreenHTML(b, enter) {
   const building = !!state.build && state.build.b === b;
-  const tools = b === 'workshop' ? workshopHTML() : recyclerHTML();
+  const tools = b === 'workshop' ? workshopHTML() : b === 'depot' ? depotHTML() : recyclerHTML();
   return `<div class="op-screen${enter ? ' op-enter' : ''}">
     <div class="op-side">
       <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
-      <div class="op-stage">${buildingSVG(b, building)}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>
+      <div class="op-stage">${buildingSVG(b, building, state.outpost[b])}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>
       ${buildingHTML(b)}
     </div>
     <div class="op-main panel">
@@ -970,6 +971,20 @@ function recyclerHTML() {
     <h3>Auto-fuse</h3>
     <div class="fz-autos">${auto}</div>
     <p class="muted ws-note">When a ticked rarity has a full set in cargo, its 3 weakest parts fuse on their own — offline too, and before a full hold salvages a drop. Parts saved in a loadout are never auto-fused.${state.autoSalvage ? ` Auto-salvage scraps drops below ${RARITIES[state.autoSalvage].name} before they reach cargo.` : ''}</p>`;
+}
+
+// ---- Cargo Depot: each level adds cargo slots, up to CARGO_MAX. ----
+function depotHTML() {
+  const n = state.inv.length, cap = cargoMax(state), pct = Math.min(100, n / cap * 100);
+  const steps = Array.from({ length: BUILD_MAX + 1 }, (_, l) => {
+    const c = cargoMax({ outpost: { depot: l } }), cur = l === state.outpost.depot;
+    return `<div class="dp-step${cur ? ' on' : ''}${l < state.outpost.depot ? ' done' : ''}"><span>LV ${l}</span><b>${c}</b></div>`;
+  }).join('');
+  return `<p class="muted ws-note">The Depot stacks spare parts in crates out in the yard, so the hold fills up slower and fewer drops get auto-salvaged. Each level adds <b>${DEPOT_SLOTS}</b> cargo slots, up to <b>${CARGO_MAX}</b>.</p>
+    <div class="ws-label">Cargo hold</div>
+    <div class="dp-hold"><span>📦 <b>${n}</b> / ${cap} parts</span><div class="bar"><div class="fill${n >= cap ? ' full' : ''}" style="width:${pct}%"></div></div></div>
+    <div class="ws-label">Capacity by level</div>
+    <div class="dp-steps">${steps}</div>`;
 }
 
 export function motionNote() {

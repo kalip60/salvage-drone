@@ -2,7 +2,10 @@
 
 export const TICK = 0.1;                 // seconds per simulation step
 export const KILLS_PER_STAGE = 1;          // one enemy per stage
-export const INV_MAX = 30;
+export const INV_MAX = 30;               // base cargo slots; the Outpost's Cargo Depot adds more
+export const CARGO_MAX = 200;            // cargo slots with the Depot fully built
+export const DEPOT_SLOTS = 34;           // Cargo Depot: +34 slots per level (30 → 200 at level 5)
+export const cargoMax = s => Math.min(CARGO_MAX, INV_MAX + DEPOT_SLOTS * ((s.outpost && s.outpost.depot) || 0));
 export const OFFLINE_CAP = 8 * 3600;
 export const REBOOT_TIME = 3;
 export const TRAVEL_TIME = 0.7;          // pause between enemies (the drone "flies" to the next one)
@@ -208,6 +211,9 @@ export const BUILDINGS = {
   recycler: { name: 'Recycler', icon: '♻️', perks: l => [
     `Fused parts <b>+${fuseIlvlBonus(l)}</b> item level <span class="muted">(never past your best)</span>`,
     `<b>${Math.round(fuseKeepChance(l) * 100)}%</b> chance to keep one input`,
+  ] },
+  depot: { name: 'Cargo Depot', icon: '📦', perks: l => [
+    `Cargo holds <b>${cargoMax({ outpost: { depot: l } })}</b> parts <span class="muted">(+${DEPOT_SLOTS} per level, ${CARGO_MAX} max)</span>`,
   ] },
 };
 

@@ -136,9 +136,9 @@ about parts, never raw stats.
 - **City view:** the Outpost replaces the scene and cargo in the centre column with a top-down map of
   the compound (the drone keeps fighting; a chip shows where, and 🧭 goes back). Fixed plots inside a
   scrap wall: Workshop, Recycler, the Drone Dock with Scrappy in its current parts (tap = back to
-  Explore), an empty plot, and locked Hydroponics / Expedition Bay plots for later phases. Level badges:
+  Explore), the Cargo Depot, and locked Hydroponics / Expedition Bay plots for later phases. Level badges:
   green ring = can upgrade now, amber dashes = under construction (plus scaffolding and a crane); an
-  alert shows a waiting retune offer or full fusion sets. Tapping a building opens its screen (picture,
+  alert shows a waiting retune offer, full fusion sets, or a full cargo hold. Tapping a building opens its screen (picture,
   building card, tools); Esc or the ribbon goes back to the map. Art: `src/outpost.js`, in the Suburb
   dusk palette with the drone's shading.
 
@@ -152,7 +152,10 @@ about parts, never raw stats.
   of the three (arms take one of the inputs' damage types). Not signature or Precursor parts. Auto-fuse
   per rarity fuses the 3 weakest of a full set as parts land, offline too, never loadout parts.
 
-- **Buildings:** the Workshop and Recycler level up (1–5) for scrap and real time, one at a time, up to
+- **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
+  level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
+
+- **Buildings:** the Workshop, Recycler and Cargo Depot level up (1–5) for scrap and real time, one at a time, up to
   the number of bosses beaten. Workshop: −10% tool costs per level, 3 retune offers from level 4.
   Recycler: fused parts +1 item level per level (never past your best), 4% per level to keep an input.
 

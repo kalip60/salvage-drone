@@ -1155,6 +1155,17 @@ button.op-hud.op-away { color: #9fd0ff; }
 .ws-scrap b { color: var(--text); }
 .ws-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 4px 0 6px; }
 .ws-grid + .ws-label { margin-top: 14px; }
+/* Cargo Depot screen */
+.dp-hold { display: grid; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
+.dp-hold b { color: var(--text); }
+.dp-hold .fill { background-color: var(--good); }
+.dp-hold .fill.full { background-color: var(--bad); }
+.dp-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.dp-step { display: grid; gap: 2px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--edge); background: #0b0e11a0; text-align: center; font-size: 11px; color: var(--muted); }
+.dp-step b { font-size: 16px; color: var(--text); }
+.dp-step.done { opacity: .55; }
+.dp-step.on { border-color: var(--amber); box-shadow: 0 0 10px #ffb02044; }
+.dp-step.on b { color: var(--amber); }
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; font-size: 28px; }
 .ws-grid .tile.on { outline: 3px solid var(--amber); outline-offset: 2px; box-shadow: 0 0 16px #ffb02066; }
 .tile.still { cursor: default; width: 48px; font-size: 22px; flex: none; }

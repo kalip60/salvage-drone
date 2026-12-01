@@ -29,8 +29,9 @@ function scenePoint(unitId, fy = 0.55) {
   return { x: r.left - scene.left + r.width * (unitId === 'playerUnit' ? 0.95 : 0.5), y: r.top - scene.top + r.height * fy };
 }
 function fxNumber(text, unitId, cls) {
-  if (!fxOn()) return;
-  const p = scenePoint(unitId, 0.2);
+  if (fxOn()) fxNumberAt(text, scenePoint(unitId, 0.2), cls);
+}
+function fxNumberAt(text, p, cls) {
   const el = document.createElement('div');
   el.className = 'num ' + cls;
   el.textContent = text;
@@ -228,6 +229,18 @@ on('loot', fxLoot);
 on('salvage', n => fxCoins(null, n));
 on('objective', () => { const o = $('objective'); fxCoins(o.hidden ? null : o, 5); });
 on('travel', () => $('enemyUnit').classList.add('dead'));
+// Scrap roller smashed: a burst of junk where it was, the payout, and scrap flying to the counter.
+// The number always shows (it's the player's reward for tapping), even with combat FX off.
+on('rollerSmash', ({ el, x, y, scrap, golden }) => {
+  fxNumberAt('+' + fmt(scrap) + ' 🔩', { x, y: y - 10 }, golden ? 'bonus gold' : 'bonus');
+  fxCoins(el, golden ? 8 : 4);
+  if (!fxOn()) return;
+  fxSparks(x, y, golden ? '#ffd24a' : '#ffb020', golden ? 24 : 14, golden ? 80 : 55);
+  fxSparks(x, y, '#cfd6de', 8, 45);
+  fxDebris(x, y, golden ? 10 : 6);
+  fxSmoke(x, y, 3, 0.8);
+  if (golden) restartClass($('scene'), 'shake');
+});
 on('escape', () => {
   fxNumber('ESCAPED!', 'enemyUnit', 'taken');
   const unit = $('enemyUnit');

@@ -6,7 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
-  TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
+  TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
   storyOf,
 } from './data.js';
 import { state } from './state.js';
@@ -355,6 +355,18 @@ function gainXp(x) {
     log(`⬆️ Level up! Now <b>LV ${state.level}</b>`, 'big');
     emit('levelUp');
   }
+}
+
+// ---- Scrap rollers (active bonus; the DOM side lives in rollers.js) ----
+// The player tapped a roller: pay out at the current stage. A golden one also drops a part.
+export function catchRoller(golden) {
+  const r = ZONES[zoneOf(state.lvl)].roller;
+  const scrap = rollerScrap(state.lvl, golden) * (1 + calcStats().scrap / 100);
+  state.scrap += scrap;
+  state.rollers++;
+  log(`${golden ? '✨ Golden' : '🔩'} <b>${r.name}</b> smashed! +${fmt(scrap)} 🔩`, golden ? 'big' : '');
+  if (golden) addLoot(makeItem(state.lvl, undefined, 0, { minR: ELITE_MIN_RARITY }), true);
+  return scrap;
 }
 
 // ---- Tutorial ----

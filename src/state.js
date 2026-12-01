@@ -42,6 +42,7 @@ export function newState() {
     bossEscapes: 0,
     deaths: 0,
     salvaged: 0,
+    rollers: 0,      // scrap rollers smashed — a plain counter, defaults fill it in for older saves
     playTime: 0,
     fx: true,
     motion: 'system',   // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)

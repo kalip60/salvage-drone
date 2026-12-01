@@ -360,6 +360,30 @@ select {
 .num.resist { color: #9aa6b2; font-size: 16px; }
 .num.taken { color: #ff6b5e; font-size: 18px; }
 .num.lvl { color: #8fd0ff; font-size: 22px; }
+.num.bonus { color: #ffd98a; font-size: 22px; }
+.num.bonus.gold { color: #ffe14d; font-size: 28px; }
+
+/* ---- Scrap rollers (plan 3.5): rollers.js positions them with transform and spins their .r-spin parts. */
+.roller {
+  position: absolute; left: 0; bottom: calc(9% + 4px); z-index: 7; padding: 0; border: 0; background: none;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 3px 2px #000a);
+}
+.roller::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; }   /* bigger tap target */
+.roller::after {
+  content: ''; position: absolute; left: 10%; right: 10%; bottom: -7px; height: 9px; z-index: -1;
+  border-radius: 50%; background: radial-gradient(#000b, transparent 70%);
+}
+.roller .roller-svg { display: block; transition: transform .12s; }
+.roller:hover .roller-svg, .roller:focus-visible .roller-svg { transform: scale(1.12); }
+.roller:focus-visible { outline: 2px solid #ffd98a; outline-offset: 6px; border-radius: 50%; }
+.roller .r-spin { transform-box: fill-box; transform-origin: center; }
+.roller.missed { pointer-events: none; }
+/* Golden: gilded, glowing, with a ring of light that pulses so it stands out from the scene. */
+.roller.golden { filter: drop-shadow(0 0 6px #ffd24acc) drop-shadow(0 3px 2px #000a); }
+.roller.golden .roller-svg { filter: sepia(1) saturate(3.2) hue-rotate(-6deg) brightness(1.3) contrast(1.05); }
+.roller.golden::before { background: radial-gradient(#ffe7704d 30%, transparent 68%); animation: goldPulse 1s ease-in-out infinite; }
+@keyframes goldPulse { 50% { transform: scale(1.2); opacity: .6; } }
 
 .zone-buttons { position: absolute; right: 8px; bottom: 8px; z-index: 5; display: flex; gap: 5px; }
 .zbtn {

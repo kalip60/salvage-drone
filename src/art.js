@@ -260,3 +260,105 @@ const DMG_ICONS = {
 export function dmgSVG(dmg) {
   return `<svg class="dmg-svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true">${DMG_ICONS[dmg](DMG[dmg].color)}</svg>`;
 }
+
+// ===== Scrap rollers (plan 3.5) =====
+// Junk that rolls across the scene toward the drone, one kind per zone. Round rollers spin as a whole
+// (`.r-spin`); the cart stays level and spins its castors. rollers.js rotates every `.r-spin`.
+// Round ones sit in a 64×64 box (centre 32,32), the cart in 76×64; the ground is the bottom edge.
+const ray = (cx, cy, a, r) => `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
+const spokes = (n, r0, r1, w, c, cx = 32, cy = 32) => Array.from({ length: n }, (_, i) => {
+  const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+  return `<path d="M${ray(cx, cy, a, r0)} L${ray(cx, cy, a, r1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+}).join('');
+function trefoil(cx, cy, r) {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffd400" stroke="${OL}" stroke-width="2"/>`;
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / 3, w = .5, R = r * .82, rr = r * .28;
+    s += `<path d="M${ray(cx, cy, a - w, rr)} L${ray(cx, cy, a - w, R)} A${R} ${R} 0 0 1 ${ray(cx, cy, a + w, R)} L${ray(cx, cy, a + w, rr)}Z" fill="${OL}"/>`;
+  }
+  return s + `<circle cx="${cx}" cy="${cy}" r="${r * .16}" fill="${OL}"/>`;
+}
+const ROLLERS = {
+  // Suburb Ruins: a bald tyre with a dented chrome hubcap.
+  tire: u => `<defs><radialGradient id="${u}h" cx=".38" cy=".35" r=".8"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".55" stop-color="#a9b5c1"/><stop offset="1" stop-color="#5d6773"/></radialGradient></defs>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="#2a2f35" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="26.5" fill="none" stroke="#4a525c" stroke-width="4" stroke-dasharray="4 3.2"/>
+      <circle cx="32" cy="32" r="19" fill="#1b1f24" stroke="${OL}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="16.5" fill="url(#${u}h)" stroke="${OL}" stroke-width="2.2"/>
+      ${spokes(5, 6, 14, 4.5, OL)}${spokes(5, 6, 14, 2, '#e3e8ef')}
+      <circle cx="32" cy="32" r="6" fill="#7d8896" stroke="${OL}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="2.2" fill="${OL}"/>
+      <path d="M21 26 A12 12 0 0 1 28 20" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"/>
+      <path d="M44 41 l-4 -1 l1.5 4 Z" fill="#b0532a" opacity=".85"/>
+      <path d="M12 20 A23 23 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="2.5" stroke-linecap="round"/>
+    </g>`,
+  // Flooded Metro: a loose manhole cover rolling on its edge, wet and rusty.
+  manhole: u => `<defs><radialGradient id="${u}m" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#6f8a90"/><stop offset=".6" stop-color="#3d5056"/><stop offset="1" stop-color="#22302f"/></radialGradient></defs>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="url(#${u}m)" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="24" fill="none" stroke="${OL}" stroke-opacity=".55" stroke-width="2"/>
+      <circle cx="31.3" cy="31.3" r="24" fill="none" stroke="#9fc4c8" stroke-opacity=".3" stroke-width="1"/>
+      <circle cx="32" cy="32" r="15" fill="none" stroke="${OL}" stroke-opacity=".55" stroke-width="2"/>
+      <path d="M32 8 V56 M8 32 H56" stroke="${OL}" stroke-opacity=".55" stroke-width="2"/>
+      ${[[24, 20], [40, 20], [20, 40], [44, 40], [32, 47], [32, 17]].map(([x, y]) =>
+        `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" rx="1" fill="#22302f" stroke="#86a6aa" stroke-opacity=".4" stroke-width=".8"/>`).join('')}
+      <rect x="26" y="29" width="12" height="6" rx="1.5" fill="#1c2626" stroke="${OL}" stroke-width="1.5"/>
+      <ellipse cx="18" cy="16" rx="2.6" ry="1.7" fill="${OL}" transform="rotate(-40 18 16)"/>
+      <ellipse cx="46" cy="48" rx="2.6" ry="1.7" fill="${OL}" transform="rotate(-40 46 48)"/>
+      <path d="M44 14 q4 3 3 8 q-3 -2 -5 -1 Z" fill="#b0532a" opacity=".75"/>
+      <path d="M13 44 q2 4 6 5" fill="none" stroke="#b0532a" stroke-opacity=".7" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M11 22 A22 22 0 0 1 22 10" fill="none" stroke="#d6f6ff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <path d="M62 44 q-3 4 0 6 q3 -2 0 -6 Z M68 52 q-2 3 0 4.5 q2 -1.5 0 -4.5 Z" fill="#8fe0ff" fill-opacity=".75" stroke="${OL}" stroke-width=".8"/>`,
+  // Dead Mall: a runaway shopping cart. The basket stays level; its castors spin.
+  cart: u => `<defs><linearGradient id="${u}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e8ef"/><stop offset="1" stop-color="#7d8896"/></linearGradient></defs>
+    <path d="M70 10 L63 10 L56 42" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M70 10 L63 10 L56 42" fill="none" stroke="#a9b5c1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="66" y="6" width="9" height="7" rx="3" fill="#ff5c9a" stroke="${OL}" stroke-width="2"/>
+    <path d="M14 18 l6 -9 l8 3 l-3 6 Z" fill="#ff8fe0" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M31 17 l3 -10 l9 2 l-2 8 Z" fill="#8fd0ff" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M3 14 H61 L55 42 H12 Z" fill="#14181d66" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M12 14 L17 42 M21 14 L24.5 42 M30 14 L32 42 M39 14 L39.5 42 M48 14 L47 42 M57 14 L54 42 M6 21 H59.5 M8.5 28 H58 M10.5 35 H56.5" stroke="#a9b5c1" stroke-opacity=".75" stroke-width="1.3"/>
+    <path d="M3 14 H61 L55 42 H12 Z" fill="none" stroke="url(#${u}c)" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M12 42 L14 49 H54 L55 42" fill="none" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M12 42 L14 49 H54 L55 42" fill="none" stroke="#a9b5c1" stroke-width="2.2" stroke-linejoin="round"/>
+    ${[19, 49].map(x => `<path d="M${x} 49 V52" stroke="${OL}" stroke-width="3"/>
+    <g class="r-spin"><circle cx="${x}" cy="57" r="6.5" fill="#2a2f35" stroke="${OL}" stroke-width="2.2"/><path d="M${x - 4.5} 57 H${x + 4.5}" stroke="#a9b5c1" stroke-width="1.6"/><circle cx="${x}" cy="57" r="2.2" fill="#a9b5c1" stroke="${OL}" stroke-width="1"/></g>`).join('')}`,
+  // Server Farm: a magnetic data-tape reel, unspooling behind it as it goes.
+  reel: u => `<defs><radialGradient id="${u}t"><stop offset=".5" stop-color="#2e1d14"/><stop offset="1" stop-color="#6b4228"/></radialGradient></defs>
+    <path d="M40 61 C50 64 56 59 64 62 S78 63 86 61" fill="none" stroke="#6b4228" stroke-width="2.2" stroke-linecap="round"/>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="#173326" fill-opacity=".92" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="22" fill="url(#${u}t)" stroke="${OL}" stroke-width="1.5"/>
+      ${[0, 1, 2].map(i => { const a0 = i * 2.094 - 1.25, a1 = a0 + 1.05;
+        return `<path d="M${ray(32, 32, a0, 12)} L${ray(32, 32, a0, 25)} A25 25 0 0 1 ${ray(32, 32, a1, 25)} L${ray(32, 32, a1, 12)} A12 12 0 0 0 ${ray(32, 32, a0, 12)} Z" fill="#6bffa8" fill-opacity=".14" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>`; }).join('')}
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#6bffa8" stroke-opacity=".45" stroke-width="1.2"/>
+      <circle cx="32" cy="32" r="9" fill="#a9b5c1" stroke="${OL}" stroke-width="2"/>
+      ${spokes(3, 3.5, 7.5, 2.4, OL)}
+      <circle cx="32" cy="32" r="2.6" fill="${OL}"/>
+      <circle cx="52" cy="19" r="2" fill="#6bffa8" stroke="${OL}" stroke-width="1"/>
+      <path d="M12 20 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+    </g>`,
+  // Reactor Zone: a waste drum on its side — its end cap and trefoil roll past, oozing.
+  drum: u => `<defs><radialGradient id="${u}d" cx=".38" cy=".34" r=".8"><stop offset="0" stop-color="#fff07a"/><stop offset=".6" stop-color="#e2c21c"/><stop offset="1" stop-color="#8a7410"/></radialGradient>
+      <radialGradient id="${u}g"><stop offset=".55" stop-color="#e4ff5c" stop-opacity=".5"/><stop offset="1" stop-color="#e4ff5c" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="32" cy="32" r="38" fill="url(#${u}g)"/>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="url(#${u}d)" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="25" fill="none" stroke="${OL}" stroke-opacity=".6" stroke-width="2.2"/>
+      <circle cx="32" cy="32" r="21.5" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2"/>
+      ${trefoil(32, 32, 14)}
+      <circle cx="48" cy="16" r="3" fill="#7d8896" stroke="${OL}" stroke-width="1.8"/>
+      <path d="M11 41 q-1 6 3 9 q2 -5 -3 -9 Z M19 50 q1 5 5 6 q0 -4 -5 -6 Z" fill="#9dff3c" stroke="${OL}" stroke-width="1.2"/>
+      <path d="M40 8.5 l4 1 l-1 3 Z M13 22 l-2 3 l3 1 Z" fill="#8a4a1a" opacity=".8"/>
+      <path d="M12 21 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/>
+    </g>`,
+};
+const ROLLER_BOX = { cart: [76, 64] };
+let rollerUid = 0;
+export const rollerBox = kind => ROLLER_BOX[kind] || [64, 64];
+export function rollerSVG(kind) {
+  const [w, h] = rollerBox(kind), u = 'rl' + (++rollerUid);
+  return `<svg class="roller-svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" overflow="visible" aria-hidden="true">${ROLLERS[kind](u)}</svg>`;
+}

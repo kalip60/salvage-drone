@@ -542,6 +542,7 @@ export function statsModal() {
     ['Bosses escaped', fmt(state.bossEscapes)],
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
+    ['Rollers smashed', fmt(state.rollers)],
     ['Time played', fmtTime(state.playTime)],
   ];
   const mastery = ZONES.map((z, i) => state.mastery[i]

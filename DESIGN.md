@@ -110,6 +110,16 @@ Three named sets of equipped parts (stored as item ids). Click to equip a set; e
 auto-switch on *normal* or *boss* stages, so a "Boss" set with the right arm swaps in by itself.
 Parts used by a set are protected from bulk salvage.
 
+## Scrap rollers (active bonus)
+
+After the tutorial, every 60–120 s of play (first one 35–50 s in) a piece of the zone's junk rolls in
+from the right toward the drone over 7 s: Runaway Tire (Suburb), Loose Manhole Cover (Metro), Runaway
+Cart (Mall), Data Tape Reel (Server Farm), Waste Drum (Reactor). Tap it to smash it for 5 kills' worth
+of scrap at the current stage (Scrap Gain applies). 8% are **golden**: 25 kills' worth plus a part
+(Refurbished or better). A missed roller bounces off the drone, no loss. Online only — offline progress
+and the balance simulator ignore them. With reduced motion it fades in partway across and stays still.
+Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Statistics counts them.
+
 ## Offline & saves
 
 Offline time (8 h cap) farms at 50% efficiency: a beaten boss in farm mode (if the drone beats it

@@ -369,17 +369,25 @@ A short list of goals with small scrap rewards that introduces the systems one a
   unlock everything at once and skip goals already done, without rewards.
 - Later goals can point to new systems as they ship (first Outpost building, first plant…).
 
-### 3.5 Scrap rollers (active bonus) ← next
+### 3.5 Scrap rollers (active bonus) ✅
 
 Instead of an Overclock button (dropped, see *Wilder ideas*): every so often something **rolls across
 the scene towards the drone**. Click or tap it before it reaches the drone and it bursts into scrap.
 
-- Themed per zone: hubcap (Suburb), oil drum (Metro), shopping cart (Mall), hard drive (Server Farm),
-  glowing barrel (Reactor).
-- Rewards attention without punishing idling: a missed roller just bounces off the drone, no loss.
-  Not counted offline.
-- Payout scales with the current stage (a few kills' worth of scrap); a rare golden one pays more.
-- Open: how often (every 1–2 min?), whether it can also drop a part, and a sound/FX for the burst.
+- **Custom SVG per zone** (the plan's emoji list was replaced): Runaway Tire with a chrome hubcap
+  (Suburb), Loose Manhole Cover rolling on its edge, dripping (Metro), Runaway Cart with spinning
+  castors (Mall), Data Tape Reel unspooling behind it (Server Farm), Waste Drum end-on with a glowing
+  trefoil and ooze (Reactor). Round ones turn with the distance rolled and hop a little; the cart rattles.
+- **Timing:** only after the tutorial, with the drone up and no modal open; first one 35–50 s into a
+  session, then every 60–120 s. Takes 7 s to reach the drone. Page clock only, so never offline.
+- **Payout:** 5 kills' worth of scrap at the current stage (Scrap Gain applies). **Golden** (8%):
+  gilded and glowing, 25 kills' worth **plus a part** (Refurbished or better, at the current stage).
+- **Missed:** bounces back off the drone and fades, no loss.
+- **FX / sound:** sparks, debris, the payout number, scrap flying to the counter (golden adds a shake);
+  a rattling rumble on arrival, a crunch + coin chime on smash, a clonk on a miss. The first roller of a
+  new player gets a log hint. Reduced motion: it fades in partway across, stays still, fades out.
+- Statistics show "Rollers smashed" (`state.rollers`, a new counter; no save version bump needed).
+- `spawnRoller()` / `spawnRoller(true)` in the console spawns one for testing.
 
 ### 3.6 Story logs ✅ (save v8)
 
@@ -482,7 +490,7 @@ become normal unlocks instead.
 
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
-3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, story logs~~ ✅, scrap rollers)
+3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
 5. Phase 5: Hydroponics
 6. Re-balance with the sim after each phase, then Phase 6/7 content

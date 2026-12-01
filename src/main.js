@@ -10,6 +10,7 @@ import {
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
+import './rollers.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {

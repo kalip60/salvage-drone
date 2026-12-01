@@ -83,6 +83,7 @@ export const ZONES = [
     boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic' },
     loot: { slots: { arm: 30, chassis: 25, sensor: 15, utility: 15, core: 15 }, arms: { kinetic: 50, thermal: 25, electric: 25 } },
     bossLoot: { slots: { arm: 40, chassis: 20, core: 20, sensor: 10, utility: 10 }, arms: { electric: 60, kinetic: 20, thermal: 20 } },
+    roller: { kind: 'tire', name: 'Runaway Tire' },
     art: { kind: 'suburb', sky: ['#f6a95b', '#6a3b4c'], sun: '#ffd98a', far: '#5a3d4b', mid: '#33232f', ground: ['#5c4631', '#241a12'] } },
   { name: 'Flooded Metro', icon: '🚇',
     enemies: [
@@ -94,6 +95,7 @@ export const ZONES = [
     boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal' },
     loot: { slots: { core: 25, arm: 25, chassis: 20, utility: 15, sensor: 15 }, arms: { electric: 45, corrosive: 35, kinetic: 20 } },
     bossLoot: { slots: { arm: 40, core: 25, chassis: 15, sensor: 10, utility: 10 }, arms: { thermal: 60, electric: 25, corrosive: 15 } },
+    roller: { kind: 'manhole', name: 'Loose Manhole Cover' },
     art: { kind: 'metro', sky: ['#24576b', '#0b1c25'], sun: '#8fe0ff', far: '#1b4050', mid: '#0e2530', ground: ['#1f4b5b', '#081820'] } },
   { name: 'Dead Mall', icon: '🏬',
     enemies: [
@@ -105,6 +107,7 @@ export const ZONES = [
     boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal' },
     loot: { slots: { utility: 25, sensor: 25, arm: 20, chassis: 15, core: 15 }, arms: { thermal: 35, kinetic: 35, signal: 30 } },
     bossLoot: { slots: { arm: 40, utility: 20, sensor: 20, chassis: 10, core: 10 }, arms: { signal: 60, thermal: 25, kinetic: 15 } },
+    roller: { kind: 'cart', name: 'Runaway Cart' },
     art: { kind: 'mall', sky: ['#6b3479', '#1a0f25'], sun: '#ff8fe0', far: '#43244f', mid: '#26142f', ground: ['#3e2b45', '#160e1a'] } },
   { name: 'Server Farm', icon: '🖥️',
     enemies: [
@@ -116,6 +119,7 @@ export const ZONES = [
     boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric' },
     loot: { slots: { sensor: 25, core: 25, arm: 20, utility: 15, chassis: 15 }, arms: { signal: 40, electric: 40, thermal: 20 } },
     bossLoot: { slots: { arm: 40, sensor: 20, core: 20, chassis: 10, utility: 10 }, arms: { signal: 50, corrosive: 25, electric: 25 } },
+    roller: { kind: 'reel', name: 'Data Tape Reel' },
     art: { kind: 'server', sky: ['#12432f', '#05120c'], sun: '#6bffa8', far: '#133626', mid: '#0a1f16', ground: ['#1b3628', '#07120c'] } },
   { name: 'Reactor Zone', icon: '☢️',
     enemies: [
@@ -127,6 +131,7 @@ export const ZONES = [
     boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal' },
     loot: { slots: { chassis: 30, core: 25, arm: 20, sensor: 15, utility: 10 }, arms: { corrosive: 40, thermal: 30, kinetic: 30 } },
     bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
+    roller: { kind: 'drum', name: 'Waste Drum' },
     art: { kind: 'reactor', sky: ['#77731f', '#1c1b08'], sun: '#e4ff5c', far: '#45441a', mid: '#29280d', ground: ['#4c4721', '#191709'] } },
 ];
 export const MAX_LVL = ZONES.length * 10;
@@ -164,6 +169,17 @@ export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * rewardMult
 export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
+
+// ---- Scrap rollers (active bonus) ----
+// Every so often the zone's junk (ZONES[z].roller) rolls toward the drone; tap it before it arrives
+// for scrap. A missed one just bounces off. Online only — offline progress and tools/sim ignore them.
+export const ROLLER_FIRST = [35, 50];      // seconds of play before the first one each session
+export const ROLLER_EVERY = [60, 120];     // then one every 60–120 s
+export const ROLLER_TIME = 7;              // seconds to roll from the right edge to the drone
+export const ROLLER_GOLD = 0.08;           // chance a roller is golden
+export const ROLLER_KILLS = 5;             // payout: normal kills' worth of scrap at the current stage
+export const ROLLER_GOLD_KILLS = 25;       // golden: more scrap, plus a part (Refurbished or better)
+export const rollerScrap = (lvl, golden) => 2 * Math.pow(1.13, lvl - 1) * (golden ? ROLLER_GOLD_KILLS : ROLLER_KILLS);
 
 // ---- Boss signature parts & mastery ----
 // Perks are percentages (or seconds) on top of the part's normal stats, so a signature part stays

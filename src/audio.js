@@ -202,8 +202,27 @@ const sfxLoadout = () => sfx('loadout', 0.1, t => {
   tone({ t, type: 'square', f0: 440, dur: 0.04, peak: 0.06, filter: 3000 });
   tone({ t: t + 0.05, type: 'square', f0: 660, dur: 0.06, peak: 0.06, filter: 3000 });
 });
+// Scrap rollers: a rattling rumble when one rolls in, a crunch + coin chime when smashed, a clonk on a miss.
+const sfxRollerSpawn = golden => sfx('rollerSpawn', 1, t => {
+  noise({ t, dur: 0.7, peak: 0.1, type: 'lowpass', f0: 400, f1: 900, a: 0.25 });
+  for (let i = 0; i < 4; i++) tone({ t: t + 0.1 + i * 0.11, type: 'square', f0: jitter(220, 120), dur: 0.03, peak: 0.04, filter: 1800 });
+  if (golden) [12, 16, 19, 24].forEach((n, i) => tone({ t: t + 0.2 + i * 0.07, type: 'sine', f0: mtof(84 + n - 12), dur: 0.3, peak: 0.07, send: 0.5 }));
+});
+const sfxRollerSmash = ({ golden }) => sfx('rollerSmash', 0.1, t => {
+  noise({ t, dur: 0.25, peak: 0.3, type: 'lowpass', f0: 5000, f1: 300 });
+  tone({ t, type: 'square', f0: 260, f1: 70, sweep: 0.15, dur: 0.16, peak: 0.1, filter: 1500 });
+  const notes = golden ? [0, 4, 7, 12, 16, 19] : [0, 7, 12];
+  notes.forEach((n, i) => tone({ t: t + 0.05 + i * 0.05, type: 'square', f0: mtof(79 + n), dur: 0.08, peak: 0.05, filter: 5000, send: golden ? 0.4 : 0.15 }));
+});
+const sfxRollerMiss = () => sfx('rollerMiss', 0.5, t => {
+  tone({ t, type: 'triangle', f0: 520, f1: 380, sweep: 0.2, dur: 0.25, peak: 0.08 });
+  tone({ t, type: 'square', f0: 1230, dur: 0.12, peak: 0.03, filter: 3000 });
+});
 
 on('hit', sfxHit);
+on('rollerSpawn', sfxRollerSpawn);
+on('rollerSmash', sfxRollerSmash);
+on('rollerMiss', sfxRollerMiss);
 on('hurt', sfxHurt);
 on('kill', sfxKill);
 on('spawn', sfxSpawn);

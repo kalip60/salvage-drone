@@ -1502,3 +1502,58 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 .gh-found h2 { margin: 4px 0; }
 .gh-hy { color: #c8a2ff; }
 .modalbox.book-box { width: min(760px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
+
+/* ===== Mobile shell (≤860px): compact sticky top bar + thumb-reach tab bar =====
+   The sidebar splits in two: logo + scrap stay pinned at the top, the nav becomes a fixed bottom tab bar. */
+@media (max-width: 860px) {
+  .app { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .sidebar {
+    position: sticky; top: 0; z-index: 30; flex-wrap: nowrap; gap: 10px; padding: 8px 12px 6px;
+    margin: -10px -10px 0; border-width: 0 0 2px; border-radius: 0 0 10px 10px;
+  }
+  .logo-drone { width: 40px; height: 36px; }
+  .logo-text { display: block; font-size: 13px; }
+  .logo-text span { font-size: 15px; }
+  .wallet { margin-left: auto; padding: 4px 12px; gap: 8px; }
+  .wallet-label { display: none; }
+  .coin { font-size: 20px; }
+  .wallet-value { font-size: 18px; }
+
+  .side-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #1b2127f2, #12161af7); border-top: 2px solid var(--edge);
+    box-shadow: 0 -6px 18px #0009; backdrop-filter: blur(6px);
+  }
+  .side-item {
+    flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px;
+    padding: 6px 2px 5px; border: 1px solid transparent; border-radius: 9px; text-align: center;
+  }
+  .side-item.active { background: linear-gradient(180deg, #ffb02033, #ffb0200a); border: 1px solid #ffb02055; border-top: 3px solid var(--amber); padding-top: 4px; }
+  .si-icon { font-size: 20px; line-height: 1; }
+  .si-label { display: block; font-size: 10.5px; line-height: 1.1; letter-spacing: .2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .si-badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+
+  .ribbon { font-size: 16px; padding: 4px 32px 5px 12px; gap: 8px; }
+  .hazard { height: 6px; }
+
+  /* Fixed things that sit at the bottom edge clear the tab bar. */
+  .update-bar { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* Long dialogs and item menus scroll instead of running off short screens. */
+  .modalbox { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .ctx { max-height: calc(100dvh - 16px); overflow-y: auto; }
+  /* Cargo scrolls with the page: no small scroll box inside a scrolling page. */
+  .cargo-grid { max-height: none; }
+}
+@media (max-width: 480px) {
+  .app { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .sidebar { margin: -6px -6px 0; }
+  .logo-text { display: block; }
+  .scene { height: 250px; }
+  .unit { bottom: 12%; }
+  /* Zone row: smaller, and only the next locked zone shows, so it stops covering the enemy. */
+  .zone-buttons { right: 6px; bottom: 6px; gap: 4px; }
+  .zbtn { width: 26px; height: 26px; font-size: 13px; border-radius: 6px; }
+  .zbtn:disabled + .zbtn:disabled { display: none; }
+  .si-label { font-size: 10px; }
+}

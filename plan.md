@@ -713,10 +713,10 @@ clear where the sap went or what to do with it.
 - ✔️ **The greenhouse is an interior screen** (troughs under glass), not a flat grid on the map.
 - ✔️ Plants never die (they go to seed). No water/power resource or building.
 
-## Phase 6 — Balance checks, then a ~3 h run (next)
+## Phase 6 — Balance checks, then a 3–4 h run (next)
 
 The 5.5 playtest showed the sim bot plays a different game from a real player (see 5.5). Build better
-checks into `tools/sim.mjs` first, so "~3 h" becomes targets the sim checks, then slow the whole curve.
+checks into `tools/sim.mjs` first, so "3–4 h" becomes targets the sim checks, then slow the whole curve.
 
 ### 6.1 Playstyle bots ✅
 `--bot optimiser|sig|casual|all` (default optimiser; works with `--seeds`). A curve change has to move them all.
@@ -816,7 +816,7 @@ off for nobody). Add it later if we want to watch it after 6.6.
 Each zone's share of the run, so a slower curve spreads out instead of piling onto the last boss. The
 sim already prints time per zone; 6.6 turns it into a share and checks it while tuning.
 
-### 6.6 Retune to ~3 h (proposal)
+### 6.6 Retune to 3–4 h (proposal)
 **Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
 it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
 re-forge playstyle is fastest, upgrades are only an "unstuck" button, and buildings, fusing, retune and
@@ -840,16 +840,17 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
      always drops the Lotus), so sap isn't 9-in-10 Sewer Lotus.
    - **Sap UX:** a tip after the first harvest pointing to Workshop → 🌿 Graft, and a pointer from the
      tray's Sap list.
-3. **One global knob for ~3 h:** probably the XP curve (`xpNeeded`, 1.2 per level; level is ~⅓ of
+3. **One global knob for 3–4 h:** probably the XP curve (`xpNeeded`, 1.2 per level; level is ~⅓ of
    power and slows every playstyle evenly) or enemy HP growth (1.19 per stage). Sweep it until the
-   optimiser and the sig bot both land near 3 h, with zone shares (6.5) roughly even.
+   optimiser and the sig bot both land between 3 and 4 h, with zone shares (6.5) roughly even.
 4. **Maybe:** cheaper upgrade scaling (cost ×1.45 → ~×1.3 per level), so upgrades are a real choice and
    not only the way out when stuck. Decide after 1–3.
 - Leave retune as a safety valve for damage-type bad luck.
 - Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts).
 
-**Targets:** every bot finishes the active run in ~3 h, no system is worth ~0 in the knockouts (6.3),
-grafts are in use well before the end, and still 0 gates broken by Hydroponics alone.
+**Targets:** every bot finishes the active run in **3–4 h** (median; 3 h is the proposal, 4 h the
+ceiling), no system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still
+0 gates broken by Hydroponics alone.
 
 ### Open
 - Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
@@ -959,7 +960,7 @@ become normal unlocks instead.
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
-6. **Phase 6: balance checks ✅ (6.1–6.3), then the 6.6 retune to ~3 h** ← next
+6. **Phase 6: balance checks ✅ (6.1–6.3), then the 6.6 retune to 3–4 h** ← next
 7. Re-balance with the sim after each phase, then Phase 7/8 content
 
 ## Open questions for us

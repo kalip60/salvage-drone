@@ -385,7 +385,8 @@ the scene towards the drone**. Click or tap it before it reaches the drone and i
 - **Missed:** bounces back off the drone and fades, no loss.
 - **FX / sound:** sparks, debris, the payout number, scrap flying to the counter (golden adds a shake);
   a rattling rumble on arrival, a crunch + coin chime on smash, a clonk on a miss. The first roller of a
-  new player gets a log hint. Reduced motion: it fades in partway across, stays still, fades out.
+  new player pauses on screen under a coach tip that explains it. Reduced motion: it still slides in
+  from the right (its position is the timer), just without the spin and hop; a miss fades out.
 - Statistics show "Rollers smashed" (`state.rollers`, a new counter; no save version bump needed).
 - `spawnRoller()` / `spawnRoller(true)` in the console spawns one for testing.
 

@@ -345,6 +345,7 @@ function coachTarget(step) {
     case 'bossPip': return { el: q('#pips .pip.boss') };
     case 'loadouts': return { el: $('loadouts') };
     case 'outpost': return { el: $('outpostBtn') };
+    case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
     case 'elite':   // the elite itself while it's on screen, else its pip
       return rt.enemy && rt.enemy.elite ? { el: $('enemyUnit'), clip: $('scene') } : { el: q('#pips .pip.elite') };
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible

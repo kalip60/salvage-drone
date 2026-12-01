@@ -123,7 +123,9 @@ from the right toward the drone over 7 s: Runaway Tire (Suburb), Loose Manhole C
 Cart (Mall), Data Tape Reel (Server Farm), Waste Drum (Reactor). Tap it to smash it for 5 kills' worth
 of scrap at the current stage (Scrap Gain applies). 8% are **golden**: 25 kills' worth plus a part
 (Refurbished or better). A missed roller bounces off the drone, no loss. Online only — offline progress
-and the balance simulator ignore them. With reduced motion it fades in partway across and stays still.
+and the balance simulator ignore them. With reduced motion it still slides in from the right, without
+spinning or hopping. The first roller a player meets stops once it's fully on screen while a coach tip
+("rollers" in TIPS) explains it, then rolls on after "Got it".
 Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Statistics counts them.
 
 ## Outpost: Workshop & Recycler

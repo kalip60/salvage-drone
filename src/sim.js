@@ -21,7 +21,8 @@ const rand = (a, b) => a + rng() * (b - a);
 const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 // ---- Runtime (not saved) ----
-export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 };
+// `roller`: a scrap roller is fully on screen and untouched (rollers.js sets it; the roller tip waits for it).
+export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false };
 export function resetRuntime() {
   Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 });
 }
@@ -398,7 +399,7 @@ export function skipTutorial() { state.tut.skipped = true; }
 export function coachStep() {
   const st = tutorialStep();
   if (st || !objectivesOn()) return st;
-  return TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state)) || null;
+  return TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state, rt)) || null;
 }
 export const isTip = st => TIPS.includes(st);
 // "Got it" on an explanation-only step or a tip.

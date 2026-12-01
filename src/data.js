@@ -428,7 +428,11 @@ export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlo
 // ---- Feature tips ----
 // One-off coach bubbles for UI that appears after the tutorial: shown once `ready(state)` is true and
 // the tutorial is over (or skipped), dismissed with "Got it". Seen ids live in state.tut.tips.
+// `ready` also gets the battle runtime (sim.js rt).
 export const TIPS = [
+  // The first scrap roller (plan 3.5): it holds still on screen while this is open (rollers.js).
+  { id: 'rollers', target: 'roller', ready: (s, r) => !!(r && r.roller) && !s.rollers, ack: true, dim: true, icon: '🔩',
+    text: 'Junk is <b>rolling toward Scrappy</b>! <b>Tap it</b> before it reaches the drone to smash it for bonus scrap — a <b>golden</b> one also drops a part. Miss it and it just bounces off.' },
   { id: 'recycler', target: 'outpost', ready: s => outpostOpen(s) && s.tut.tips.includes('outpost') && fuseGroups(s.inv).length > 0,
     ack: true, dim: true, icon: '♻️',
     text: 'You have <b>3 matching parts</b> in cargo. The Outpost\'s <b>Recycler</b> fuses 3 parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the three — or turn on auto-fuse there.' },

@@ -10,7 +10,16 @@ import { $, fmt } from './util.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 
 const fxOn = () => state.fx && !document.hidden;
-function restartClass(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+// Re-trigger a one-shot animation class, then drop it again so it can't linger: a stuck
+// `attack`/`hurt`/`enter` would keep overriding the units' looping idle animations.
+const classTimers = new WeakMap();
+function restartClass(el, cls, ms = 500) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  let timers = classTimers.get(el);
+  if (!timers) classTimers.set(el, timers = {});
+  clearTimeout(timers[cls]);
+  timers[cls] = setTimeout(() => el.classList.remove(cls), ms);
+}
 
 function scenePoint(unitId, fy = 0.55) {
   const scene = $('scene').getBoundingClientRect();

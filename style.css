@@ -545,8 +545,10 @@ button.roller.golden:hover:not(:disabled), button.roller.golden:active:not(:disa
 .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #8b97a4; transition: all .2s; }
 .switch input:checked + .knob { background: #5fe07a44; border-color: #5fe07a; }
 .switch input:checked + .knob::after { left: 18px; background: #5fe07a; }
-.killbar { margin-top: 8px; height: 14px; }
-.killbar .bar-text { line-height: 13px; }
+.killbar { margin-top: 8px; height: 20px; border-radius: 6px; }
+.killbar .bar-text { font-size: 12.5px; font-weight: 800; line-height: 19px; letter-spacing: .2px;
+  padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 1px #000; }
 
 /* ===== Guided tutorial ===== */
 .coach { position: fixed; inset: 0; z-index: 49; pointer-events: none; }

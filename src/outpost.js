@@ -128,9 +128,10 @@ SPR.recycler = building => {
 };
 
 // A tower crane next to whatever is being built; `flip` swings the jib the other way.
+// Returned in two parts: the mast sits on the ground beside the site, the jib swings above the roof.
 function crane(flip) {
-  let s = `<rect x="-16" y="-34" width="40" height="40" rx="4" fill="#1e0f19" opacity=".5"/>` + box(-20, 40, 10, 30, C.darkT, C.darkF);
-  s += `<g transform="translate(0 -25) scale(${flip ? -1 : 1} 1)"><g class="op-turn">`;
+  const mast = `<rect x="-16" y="-34" width="40" height="40" rx="4" fill="#1e0f19" opacity=".5"/>` + box(-20, 40, 10, 30, C.darkT, C.darkF);
+  let s = `<g transform="translate(0 -25) scale(${flip ? -1 : 1} 1)"><g class="op-turn">`;
   s += `<rect x="-210" y="-7" width="250" height="14" rx="2" fill="${C.amber}" stroke="${OL}" stroke-width="3"/>`;
   let z = 'M-206 -5'; for (let x = -206; x < 34; x += 14) z += ` L${x + 7} 5 L${x + 14} -5`;
   s += `<path d="${z}" fill="none" stroke="${OL}" stroke-opacity=".5" stroke-width="1.6"/>`;
@@ -139,7 +140,7 @@ function crane(flip) {
   s += `<rect x="-178" y="-9" width="14" height="18" fill="${C.darkF}" stroke="${OL}" stroke-width="2"/>`;
   s += `<rect x="-196" y="18" width="50" height="9" fill="#1e0f19" opacity=".4"/><rect x="-196" y="10" width="50" height="9" rx="1.5" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
   s += `<circle cx="0" cy="0" r="3" fill="#ff4d4d" class="op-blink"/></g></g>`;
-  return s;
+  return { mast, jib: s };
 }
 
 // Landing pad with Scrappy hovering over it, wearing its current parts.
@@ -311,8 +312,11 @@ export function outpostMapSVG(info, look, calm) {
   const deco = [[DEC.mast(), 462, 150], [DEC.flood(), 482, 500], [DEC.flood(), 718, 500], [DEC.generator(), 200, 300],
     [DEC.tires(), 182, 420], [DEC.drums(), 712, 316], [DEC.scrap(), 1030, 450], [DEC.scrap(), 205, 500]];
   const site = PLOTS.find(pl => info[pl.id] && info[pl.id].building && pl.crane);
-  if (site) deco.push([crane(site.crane[2]), site.crane[0], site.crane[1]]);
   deco.forEach(([str, x, y]) => items.push({ y, str: at(x, y, str) }));
+  if (site) {   // the jib is up in the air: draw it just after its building, not behind it
+    const [x, y, flip] = site.crane, { mast, jib } = crane(flip);
+    items.push({ y, str: at(x, y, mast) }, { y: Math.max(y, site.y) + .5, str: at(x, y, jib) });
+  }
   [Math.PI * 1.25, Math.PI * 1.75, Math.PI * .22, Math.PI * .78].forEach((a, i) => {
     const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY, aim = f(Math.atan2(CY - y, CX - x) * 180 / Math.PI);
     items.push({ y, str: at(f(x), f(y + 8), DEC.tower(aim, -i * 2.3)) });

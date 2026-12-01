@@ -533,6 +533,22 @@ export function logsModal(id) {
     ${term}<div class="log-list">${list}</div>`, 'wide-box');
   renderLogsBadge();
 }
+// ---- Wiki: which damage type is good against which enemy. Zones not reached yet stay hidden. ----
+export function wikiModal() {
+  const types = Object.keys(DMG), mine = calcStats().dmgType, reached = zoneOf(state.maxLvl);
+  const cls = (...c) => c.filter(Boolean).join(' ');
+  const head = `<tr><th></th>${types.map(t => `<th class="${cls(t === mine && 'mine')}" title="${DMG[t].name}" style="--dc:${DMG[t].color}">${dmgSVG(t)}<span>${DMG[t].name}</span></th>`).join('')}</tr>`;
+  const row = (e, tag = '') => `<tr class="${tag}"><td class="wk-foe"><span>${e.icon}</span><span class="wk-name">${tag === 'elite' ? '★ ' : ''}${e.name}</span></td>${types.map(t =>
+    `<td class="${cls(t === mine && 'mine', e.weak === t && 'wk-weak', e.resist === t && 'wk-res')}">${e.weak === t ? '×1.5' : e.resist === t ? '×0.6' : ''}</td>`).join('')}</tr>`;
+  const span = types.length + 1;
+  const body = ZONES.map((z, i) => i > reached
+    ? `<tr class="wk-zone locked"><td colspan="${span}">🔒 Unscanned zone</td></tr>`
+    : `<tr class="wk-zone"><td colspan="${span}">${z.icon} ${z.name}</td></tr>`
+      + z.enemies.map(e => row(e)).join('') + row(eliteOf(i), 'elite') + row(z.boss, 'boss')).join('');
+  showModal(`<h2>📖 Wiki <span class="muted" style="font-size:13px">damage matchups</span></h2>
+    <p class="muted wk-note">Hit a <b class="wk-weak-t">weakness</b> for ×1.5 damage; a <b class="wk-res-t">resisted</b> type only does ×0.6. Blank is ×1. Your equipped arm's column is highlighted.</p>
+    <div class="wk-wrap"><table class="wk">${head}${body}</table></div>`, 'wide-box');
+}
 export function statsModal() {
   const rows = [
     ['Drone level', state.level],

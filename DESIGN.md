@@ -104,6 +104,12 @@ one recovered on the first kill of each zone boss. Unread entries get a badge; l
 encrypted with the boss that unlocks them. They tell what happened to the city and end on the seed
 vault under the reactor.
 
+## Wiki
+
+📖 Wiki in the sidebar opens a damage-matchup table: every enemy, elite and boss of each zone
+you've reached, one column per damage type, with ×1.5 on its weakness and ×0.6 on its resistance.
+The equipped arm's column is highlighted. Zones not reached yet show as unscanned.
+
 ## Loadouts
 
 Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can

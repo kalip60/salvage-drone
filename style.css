@@ -70,6 +70,7 @@ input.vol { width: 140px; accent-color: #5fe07a; cursor: pointer; }
   border-radius: 8px 8px 0 0;
 }
 .ph-icon { font-size: 16px; filter: drop-shadow(0 1px 0 #000); }
+.panel-head .count.full { color: #ff6b5e; font-weight: 700; animation: blink 1s steps(1) infinite; }
 .panel-head .count { color: var(--muted); font-family: var(--body); font-size: 12px; letter-spacing: 0; }
 .ph-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; text-transform: none; font-family: var(--body); letter-spacing: 0; }
 .mini-select { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -270,6 +271,17 @@ select {
 .switch input:checked + .knob::after { left: 18px; background: #5fe07a; }
 .killbar { margin-top: 8px; height: 14px; }
 .killbar .bar-text { line-height: 13px; }
+
+/* ===== Cargo-full alert ===== */
+.cargo-alert {
+  position: absolute; top: 46px; right: 10px; z-index: 6; display: flex; align-items: center; gap: 8px;
+  padding: 4px 4px 4px 10px; border-radius: 8px; background: #1a0806dd; border: 1px solid #ff6b5e;
+  box-shadow: 0 0 14px #ff5a4e66, 0 3px 10px #0008; animation: cargoPulse 1.4s ease-in-out infinite;
+}
+.cargo-alert[hidden] { display: none; }
+.cargo-alert .ca-title { font-family: var(--head); font-size: 14px; letter-spacing: 1px; color: #ff8b80; text-shadow: 0 0 8px #ff000088; }
+.cargo-alert .mini { white-space: nowrap; }
+@keyframes cargoPulse { 50% { box-shadow: 0 0 24px #ff5a4eaa, 0 3px 10px #0008; border-color: #ffa39a; } }
 
 /* ===== Boss timer, retry, walls ===== */
 .boss-timer {
@@ -528,6 +540,10 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .sprite.mob.boss { font-size: 72px; height: 90px; }
   .sprite.drone { width: 80px; height: 74px; }
   .matchup { top: 40px; left: 6px; }
+  .cargo-alert { top: 40px; right: 6px; gap: 5px; }
+  .cargo-alert .ca-title { font-size: 11px; }
+  .cargo-alert .mini { font-size: 12px; padding: 2px 7px; }
+  .cargo-alert .ca-label { display: none; }
   .chip { font-size: 10px; max-width: 60vw; width: auto; }
   .scene-title { font-size: 12px; top: 6px; }
   .boss-timer { top: 38px; width: 96px; padding: 2px 8px 5px; }

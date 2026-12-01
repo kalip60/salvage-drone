@@ -203,6 +203,10 @@ export function renderHUD() {
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
     : need === 1 ? 'Destroy the enemy to clear the stage'
     : `Enemies destroyed ${state.kills} / ${need}`;
+  // Farming with a full hold quietly turns every drop into scrap — make that impossible to miss.
+  const full = state.inv.length >= INV_MAX;
+  $('cargoAlert').hidden = !(full && (farming || cleared));
+  $('cargoCount').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   const fb = $('farmBtn'), canFarm = isCleared(state.lvl);
   fb.disabled = !canFarm && !farming;

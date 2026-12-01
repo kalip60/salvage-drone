@@ -1,9 +1,10 @@
 // Combat visuals. Subscribes to simulation events; never changes game state.
 
-import { DMG, RARITIES, SLOTS } from './data.js';
+import { DMG, RARITIES } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { mobArt } from './mobs.js';
+import { itemSVG } from './art.js';
 import { $, fmt } from './util.js';
 import { reducedMotion } from './motion.js';
 
@@ -211,7 +212,7 @@ function fxLoot(it) {
   const el = document.createElement('div');
   el.className = `flyer tile ${rar.id}`;
   el.style.setProperty('--rc', rar.color);
-  el.innerHTML = `<span class="ticon">${SLOTS[it.slot].icon}</span>`;
+  el.innerHTML = `<span class="ticon">${itemSVG(it)}</span>`;
   const from = $('enemyUnit').querySelector('.sprite').getBoundingClientRect();
   flyTo(el, from, $('cargoCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
 }

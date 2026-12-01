@@ -11,7 +11,7 @@ import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, tutorialStep,
 } from './sim.js';
-import { droneSVG, droneLook, zoneArt } from './art.js';
+import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -66,10 +66,10 @@ const masteryLabel = z => {
 function tileHTML(it, attrs = '', extra = '', badge = '') {
   const rar = RARITIES[it.r];
   return `<div class="tile ${rar.id}${it.sig ? ' sig' : ''}${extra}" style="--rc:${rar.color}" ${attrs}>
-    <span class="ticon">${SLOTS[it.slot].icon}</span>
+    <span class="ticon">${itemSVG(it)}</span>
     <span class="tlv">L${it.lvl}</span>
     ${it.up ? `<span class="tup">+${it.up}</span>` : ''}
-    ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${DMG[it.dmg].icon}</span>` : ''}
+    ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${dmgSVG(it.dmg)}</span>` : ''}
     ${it.sig ? '<span class="tsig" title="Boss signature part">✦</span>' : ''}
     ${badge}
   </div>`;
@@ -97,7 +97,7 @@ function renderDoll() {
     const it = state.equipped[slot];
     const tile = it
       ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`)
-      : `<div class="tile ghost"><span class="ticon">${SLOTS[slot].icon}</span></div>`;
+      : `<div class="tile ghost"><span class="ticon">${partSVG(slot)}</span></div>`;
     const cost = it ? upgradeCost(it) : 0;
     const costHTML = it
       ? `<span class="slot-cost ${state.scrap >= cost ? 'can' : ''}" title="Next upgrade">🔧${fmt(cost)}</span>`
@@ -384,7 +384,7 @@ function tooltipHTML(it, equipped) {
   const foot = equipped
     ? `Upgrade cost 🔩${fmt(upgradeCost(it))} · click for actions`
     : `Salvage 🔩${fmt(salvageValue(it))} · click for actions · double-click to equip`;
-  return `<div class="tt-head"><span class="tt-icon">${SLOTS[it.slot].icon}</span>
+  return `<div class="tt-head"><span class="tt-icon">${itemSVG(it)}</span>
       <div><div class="tt-name">${it.name}${it.up ? ` +${it.up}` : ''}</div>
       <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div>
       ${it.sig ? `<div class="tt-sub sigsrc">✦ Signature part of ${ZONES[SIGNATURES[it.sig].zone].boss.icon} ${ZONES[SIGNATURES[it.sig].zone].boss.name}</div>` : ''}</div></div>
@@ -424,7 +424,7 @@ export function openMenu(el, x, y) {
   const { it, equipped } = findItem(el);
   if (!it) return closeMenu();
   const rar = RARITIES[it.r];
-  let html = `<div class="ctx-title" style="color:${rar.color}">${SLOTS[it.slot].icon} ${it.name}${it.up ? ' +' + it.up : ''}</div>`;
+  let html = `<div class="ctx-title" style="color:${rar.color}">${itemSVG(it)} ${it.name}${it.up ? ' +' + it.up : ''}</div>`;
   if (noHover) html += `<div class="ctx-stats tt-stats">${statLines(it, equipped ? undefined : state.equipped[it.slot])}</div>`;
   if (equipped) {
     const c = upgradeCost(it);

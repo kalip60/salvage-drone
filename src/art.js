@@ -194,3 +194,69 @@ export function zoneArt(z) {
     fog: a.sky[1],
   });
 }
+
+// ===== Part icons (cargo tiles, paper doll, tooltips) =====
+// Same chunky look as the drone: dark outline, flat metal fills, one accent colour.
+const OL = '#14181d';
+const PART_ICONS = {
+  sensor: a => `
+    <path d="M12 21 L10 27" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M12 21 L10 27" stroke="#7d8896" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="5" y="26" width="13" height="4" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <path d="M4 8 A12 12 0 0 0 22 23 Z" fill="#a9b5c1" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M7 12 A9 9 0 0 0 15 20.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M13 15.5 L20 9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="21" cy="8" r="2.6" fill="${a}" stroke="${OL}" stroke-width="1.8"/>
+    <path d="M24.5 3.5 A6 6 0 0 1 28.5 7.5 M24 0.5 A9.5 9.5 0 0 1 31.5 8" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>`,
+  arm: a => `
+    <rect x="3" y="25" width="10" height="5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <path d="M8 25 L12 14 L22 10" fill="none" stroke="${OL}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 25 L12 14 L22 10" fill="none" stroke="#a9b5c1" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="14" r="3.4" fill="#5d6773" stroke="${OL}" stroke-width="2"/>
+    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${a}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="22" cy="10" r="3" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`,
+  utility: a => `
+    <path d="M11 11 V6.5 H21 V11" fill="none" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M11 11 V6.5 H21 V11" fill="none" stroke="#a9b5c1" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="3" y="11" width="26" height="17" rx="2.5" fill="${a}" stroke="${OL}" stroke-width="2"/>
+    <path d="M3 17 H29" stroke="${OL}" stroke-width="2"/>
+    <path d="M6 14 H26" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="13.5" y="14.5" width="5" height="6" rx="1" fill="#d9dee5" stroke="${OL}" stroke-width="1.8"/>
+    <path d="M6 24 H10 M22 24 H26" stroke="${OL}" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>`,
+  core: a => `
+    <rect x="12.5" y="2.5" width="7" height="4.5" rx="1" fill="#7d8896" stroke="${OL}" stroke-width="2"/>
+    <rect x="8" y="6" width="16" height="24" rx="3.5" fill="#5d6773" stroke="${OL}" stroke-width="2"/>
+    <path d="M11 9 V26" stroke="#fff" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="12" y="10" width="9" height="16" rx="2" fill="#0a1013" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M17.5 11 L13.5 18.5 H16.5 L15.5 25 L20 16.5 H17 Z" fill="${a}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`,
+  chassis: a => `
+    <path d="M16 2.5 L28 7 V15 C28 22 23 27 16 30 C9 27 4 22 4 15 V7 Z" fill="#a9b5c1" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 6.5 L24.5 9.6 V15 C24.5 20 21 23.7 16 26 C11 23.7 7.5 20 7.5 15 V9.6 Z" fill="#6f7a86"/>
+    <path d="M7.5 14 H24.5 V17.5 H7.8 Z" fill="${a}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M9 9.5 L16 7" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="10.5" cy="11.5" r="1.1" fill="${OL}"/><circle cx="21.5" cy="11.5" r="1.1" fill="${OL}"/>
+    <circle cx="11.5" cy="21" r="1.1" fill="${OL}"/><circle cx="20.5" cy="21" r="1.1" fill="${OL}"/>`,
+};
+const PART_ACCENT = { sensor: '#5ee7ff', arm: '#ffb020', utility: '#ffb020', core: '#7dffb0', chassis: '#ffb020' };
+
+// `accent` lets an arm tip pick up its damage-type colour. Sized in em so it follows font-size.
+export function partSVG(slot, accent) {
+  return `<svg class="part-svg" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">${PART_ICONS[slot](accent || PART_ACCENT[slot])}</svg>`;
+}
+export const itemSVG = it => partSVG(it.slot, it.dmg ? DMG[it.dmg].color : undefined);
+
+const DMG_ICONS = {
+  kinetic: c => `<circle cx="8" cy="8" r="5.3" fill="none" stroke="${c}" stroke-width="2.8" stroke-dasharray="2.08 2.08"/>
+    <circle cx="8" cy="8" r="4.3" fill="${c}"/><circle cx="8" cy="8" r="1.7" fill="#111"/>`,
+  thermal: c => `<path d="M8 1 C10.5 4 13 6 13 10 A5 5 0 0 1 3 10 C3 7.5 4.5 6 5.8 4 C6.5 6 7 7 8 8 C9 6 9.2 4 8 1 Z" fill="${c}"/>
+    <path d="M8 9 C9.5 10.5 10.3 11.5 10.3 12.5 A2.3 2.3 0 0 1 5.7 12.5 C5.7 11.3 6.8 10.4 8 9 Z" fill="#ffe08a"/>`,
+  electric: c => `<path d="M9.5 1 L3.5 9 H7.3 L6.3 15 L12.5 6.5 H8.8 Z" fill="${c}" stroke-linejoin="round"/>`,
+  corrosive: c => `<path d="M8 1.5 C10 5 13 7.3 13 10.3 A5 5 0 0 1 3 10.3 C3 7.3 6 5 8 1.5 Z" fill="${c}"/>
+    <circle cx="6.3" cy="10.5" r="1.3" fill="#fff" fill-opacity=".6"/>`,
+  signal: c => `<circle cx="4" cy="12" r="1.9" fill="${c}"/>
+    <path d="M4 7.5 A4.5 4.5 0 0 1 8.5 12 M4 3.5 A8.5 8.5 0 0 1 12.5 12" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`,
+};
+export function dmgSVG(dmg) {
+  return `<svg class="dmg-svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true">${DMG_ICONS[dmg](DMG[dmg].color)}</svg>`;
+}

@@ -136,5 +136,70 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
   }
 }
 
+// ---- Phase 3 effects ----
+{
+  const e = setup([{ id: 'thirdCrit', v: 1 }]);
+  run(1.4 * 3 + 0.05);
+  check('thirdCrit: the 3rd attack crits', events.filter(x => x.ev === 'hit')[2]?.tag === 'crit');
+
+  const w = setup([{ id: 'allWeak', v: 1 }]);
+  w.weak = 'thermal'; w.resist = 'kinetic';           // the test arm is kinetic
+  check('allWeak: a resisted type still hits as a weakness', sim.hitDamage(sim.calcStats(), w).tag === 'weak');
+
+  const b = setup([{ id: 'firstBlock', v: 1 }]);
+  let blocks = 0; on('block', () => blocks++);
+  run(6);
+  check('firstBlock: exactly one hit blocked per fight', blocks === 1 && events.some(x => x.ev === 'hurt'), `${blocks} blocked`);
+
+  const l = setup([{ id: 'lastStand', v: 1 }]);
+  l.atk = 1e15;
+  sim.rt.hp = 10;
+  let stood = 0; on('lastStand', () => stood++);
+  run(2.1);
+  check('lastStand: survives one killing blow at 1 HP', stood === 1);
+  run(2.1);
+  check('lastStand: only once per fight', state.deaths === 1);
+
+  const t = setup([{ id: 'thorns', v: 50 }]);
+  run(2.1);
+  const hurt = events.find(x => x.ev === 'hurt'), th = events.find(x => x.ev === 'hit' && x.tag === 'thorns');
+  check('thorns: returns 50% of the hit', !!hurt && !!th && near(th.dmg, hurt.v * 0.5, 1e-9));
+
+  const d = setup([{ id: 'statusDur', v: 100 }, { id: 'shockOnHit', v: 100 }]);
+  run(1.45);
+  check('statusDur: +100% doubles status length', near(d.st.shock.max, STATUSES.shock.dur * 2, 1e-9));
+
+  const r = setup([{ id: 'repairPulse', v: 10 }]);
+  const s = sim.calcStats();
+  sim.rt.hp = s.hp * 0.5;
+  r.atk = 0;
+  run(5.05);
+  check('repairPulse: repairs 10% Max HP every 5s', near(sim.rt.hp, Math.min(s.hp, s.hp * 0.6 + 4.9 * s.regen), 0.02));
+
+  const ramp = setup([{ id: 'rampAtk', v: 2 }]);
+  const s0 = sim.calcStats(), h0 = sim.hitDamage(s0, ramp).dmg;
+  ramp.age = 5;
+  check('rampAtk: +2%/s → +10% after 5s', near(sim.hitDamage(s0, ramp).dmg, h0 * 1.1, 1e-9));
+}
+
+// ---- Catalog ----
+{
+  const { PARTS, TIERS, AFFIXES, ELITE_AFFIXES, affixPool } = await import('../src/parts.js');
+  const { ZONES, EFFECTS } = await import('../src/data.js');
+  const parts = Object.values(PARTS);
+  const byTier = TIERS.map((_, i) => parts.filter(p => p.tier === i).length);
+  check('Catalog: ~40 parts', parts.length >= 38 && parts.length <= 48, `${parts.length} parts, by tier ${byTier.join('/')}`);
+  check('Catalog: one Precursor per boss', ZONES.every((_, z) => parts.filter(p => p.zone === z && p.tier === 3 && p.from === 'boss').length === 1) && byTier[3] === ZONES.length);
+  check('Catalog: Prototype and Precursor only from bosses', parts.every(p => p.tier < 2 || p.from === 'boss'));
+  check('Catalog: every enemy drops 1–2 parts', ZONES.every((z, i) => z.enemies.every(en => { const n = parts.filter(p => p.zone === i && p.from === en.name).length; return n >= 1 && n <= 2; })));
+  check('Catalog: every arm has a damage type', parts.every(p => p.slot !== 'arm' || p.dmg));
+  // Gates: each boss's weakness must be on a non-Precursor arm that drops before you reach it.
+  const gateOk = ZONES.map((z, i) => parts.some(p => p.slot === 'arm' && p.dmg === z.boss.weak && p.tier < 3 &&
+    (p.zone < i || (p.zone === i && p.from !== 'boss'))));
+  check('Catalog: every boss weakness has an earlier, non-Precursor arm', gateOk.every(Boolean), gateOk.map((ok, i) => `${ZONES[i].boss.name} ${ok ? '✔' : '✖'}`).join(', '));
+  check('Affixes: every pool entry exists', ZONES.every((_, z) => Object.keys(affixPool(z)).every(k => AFFIXES[k])));
+  check('Affixes: all effects exist', [...Object.values(AFFIXES), ...Object.values(ELITE_AFFIXES)].every(a => EFFECTS[a.effect]));
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

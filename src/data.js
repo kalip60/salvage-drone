@@ -169,13 +169,27 @@ export const STATUSES = {
 //   onHit(v, c)            after each attack lands (c: see sim.js `fxCtx`)
 //   onCrit(v, c)           after a critical attack lands (in addition to onHit)
 //   onHurt(v, c)           after the drone takes a hit
+//   incoming(v, c)         multiplier on one incoming hit, live only (0 = blocked); c.dmg is the hit
+//   lethal(v, c)           a hit would destroy the drone: return true to survive it at 1 HP
 //   fightStart(v, c)       when an enemy appears
 //   pulse: { every: v => seconds, fire(v, c) }   repeats during a fight
 //   est(v, s, e)           expected effect for fightEstimate (offline, farm checks, simulator):
 //                          { dps: multiplier on drone damage, taken: multiplier on damage taken }
-// Status chances are percentages; effects that don't touch the fight need no `est`.
+// Status chances are percentages; effects that don't touch the fight need no `est`. Effects without
+// an `est` that do help in a fight (blocks, heals, thorns, stuns) are simply left out of estimates,
+// which keeps them on the cautious side.
+// Fight state lives on the enemy: `e.age` (seconds), `e.fight.attacks / blocked / stood`.
 const chance = (c, v) => c.rng() * 100 < v;
+const addStat = (k, text, icon) => ({ icon, text, stats: (s, v) => { s[k] += v; } });
 export const EFFECTS = {
+  // Plain stat bonuses (mostly affixes). Percent stats add percentage points.
+  critAdd:   addStat('crit',  v => `+${v}% Crit`, '🎯'),
+  spdAdd:    addStat('spd',   v => `+${v}% Atk Speed`, '⏱️'),
+  scrapAdd:  addStat('scrap', v => `+${v}% Scrap Gain`, '🔩'),
+  findAdd:   addStat('find',  v => `+${v}% Loot Find`, '🔍'),
+  xpAdd:     addStat('xp',    v => `+${v}% XP Gain`, '✨'),
+  regenPct:  { icon: '➕', text: v => `+${v}% Regen`, stats: (s, v) => { s.regen *= 1 + v / 100; } },
+
   bossDmg:  { icon: '👑', text: v => `+${v}% damage vs bosses`,
               dealMult: (v, e) => e.boss ? 1 + v / 100 : 1 },
   hpPct:    { icon: '❤️', text: v => `+${v}% Max HP`,
@@ -210,6 +224,46 @@ export const EFFECTS = {
                   pulse: { every: () => 5, fire: (v, c) => c.strike(v / 100, 'pulse') },
                   est: (v, s) => ({ dps: 1 + (v / 100) * s.interval / 5 }) },
 };
+Object.assign(EFFECTS, {
+  // Conditional damage.
+  freshDmg:   { icon: '🆕', text: v => `+${v}% damage vs enemies above 80% HP`,
+                dealMult: (v, e) => e.hp > e.maxHp * 0.8 ? 1 + v / 100 : 1,
+                est: v => ({ dps: 1 + v / 100 * 0.2 }) },
+  executeDmg: { icon: '🪓', text: v => `+${v}% damage vs enemies below 30% HP`,
+                dealMult: (v, e) => e.hp < e.maxHp * 0.3 ? 1 + v / 100 : 1,
+                est: v => ({ dps: 1 + v / 100 * 0.3 }) },
+  rampAtk:    { icon: '📈', text: v => `+${v}% damage per second in a fight (max +${v * 10}%)`,
+                dealMult: (v, e) => 1 + Math.min(e.age, 10) * v / 100,
+                est: v => ({ dps: 1 + 5 * v / 100 }) },
+  // More statuses.
+  stunOnHit:     { icon: '💫', text: v => `${v}% chance on hit to Stun (0.5s)`,
+                   onHit: (v, c) => { if (chance(c, v)) c.apply('stun'); } },
+  corrodeOnHit:  { icon: '🧪', text: v => `${v}% chance on hit to Corrode (−6% attack per stack, max 5)`,
+                   onHit: (v, c) => { if (chance(c, v)) c.apply('corrode'); } },
+  burnOnCrit:    { icon: '🔥', text: v => `Crits Burn for ${v}% of the hit each second (3s)`,
+                   onCrit: (v, c) => c.apply('burn', { dps: c.dmg * v / 100 }),
+                   est: (v, s) => ({ dps: 1 + (v / 100) * s.critMult * s.interval * upChance(s.crit, STATUSES.burn.dur / s.interval) }) },
+  statusDur:     { icon: '⏳', text: v => `Statuses you apply last ${v}% longer`,
+                   stats: (s, v) => { s.statusDur += v; } },
+  shockPulse:    { icon: '🌩️', text: v => `Every 5s, discharge for ${v}% Attack and Shock`,
+                   pulse: { every: () => 5, fire: (v, c) => { c.strike(v / 100, 'pulse'); c.apply('shock'); } },
+                   est: (v, s) => ({ dps: (1 + (v / 100) * s.interval / 5) * (1 + 0.2 * 0.6) }) },
+  // Survival.
+  thorns:        { icon: '🌵', text: v => `Return ${v}% of damage taken to the attacker`,
+                   onHurt: (v, c) => c.deal(c.dmg * v / 100, 'thorns') },
+  repairPulse:   { icon: '🔧', text: v => `Every 5s, repair ${v}% of Max HP`,
+                   pulse: { every: () => 5, fire: (v, c) => c.heal(c.s.hp * v / 100) } },
+  firstBlock:    { icon: '🚫', text: () => 'Block the first hit of every fight',
+                   incoming: (v, c) => { if (c.e.fight.blocked) return 1; c.e.fight.blocked = true; return 0; } },
+  lastStand:     { icon: '🫀', text: () => 'Once per fight, survive a killing blow at 1 HP',
+                   lethal: (v, c) => { if (c.e.fight.stood) return false; c.e.fight.stood = true; return true; } },
+  // Rule-breakers (Precursor parts).
+  allWeak:       { icon: '🎯', text: () => 'Every hit counts as hitting a weakness (×1.5, ignores resistances)',
+                   stats: s => { s.allWeak = true; } },
+  thirdCrit:     { icon: '3️⃣', text: () => 'Every 3rd attack is a critical hit',
+                   stats: s => { s.thirdCrit = true; } },
+});
+
 // Chance a status with proc chance v% is up, given `hits` attacks per status duration.
 const upChance = (v, hits) => 1 - Math.pow(1 - v / 100, hits);
 

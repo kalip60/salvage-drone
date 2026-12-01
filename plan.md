@@ -376,7 +376,19 @@ Precursor parts.
    - Enemy plate shows status chips with a timer underline; Burn ticks and discharges float numbers.
    - `npm test` (tools/test-effects.mjs): 20 checks on statuses, hooks, stacking and estimates.
    - Simulator results for all three policies are identical to before (no balance change).
-2. Part catalog in `data.js`: ~40 parts with tiers, base stats, effects, affix pools (drafted by Claude, edited by you).
+2. ✅ *(draft, for editing)* Part catalog in `src/parts.js`: tiers, parts, affixes and affix pools.
+   - **45 parts**, by tier 17 Salvaged / 17 Mil-Spec / 6 Prototype / 5 Precursor. Each enemy drops 2;
+     each boss 3 (one Precursor). Prototype and Precursor only drop from bosses.
+   - The 10 old signature parts are kept as boss parts (Mower Deck → Rotary Deck, Root Shell → sudo Shell);
+     Abyssal Lens, Naughty List, Kernel Spike and Meltdown Core keep their effects.
+   - Every boss's weakness is on an earlier non-Precursor arm (checked by `npm test`).
+   - Item level by source: enemy parts = the zone's stage 8, boss parts = boss stage + 6.
+   - Tier stat multipliers 1.2 / 1.8 / 2.5 / 3.4 (vs. 1.0–4.5 for the old rarities) — tune in step 7.
+   - 24 affixes + 4 elite (Precursor-only) affixes; per-zone theme weights on top of a shared pool.
+   - New effects: `critAdd spdAdd scrapAdd findAdd xpAdd regenPct freshDmg executeDmg rampAtk stunOnHit
+     corrodeOnHit burnOnCrit statusDur shockPulse thorns repairPulse firstBlock lastStand allWeak thirdCrit`.
+     New hooks: `incoming` (block) and `lethal` (last stand); fight state on the enemy (`age`, `fight`).
+   - Not used by the game yet — step 3 swaps drops over.
 3. Drops: one table per enemy/boss, first-drop reveal, stars, bad-luck protection; remove cargo and salvage.
 4. Affixes with roll quality, crates shelf and swap card, offline crate handling.
 5. Collection screen with silhouettes and bonuses; tier presentation (beams, stings, frames, drone art).

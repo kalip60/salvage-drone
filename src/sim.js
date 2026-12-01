@@ -100,6 +100,9 @@ export function calcStats(equipped = state.equipped, level = state.level) {
   }
   s.critMult = 2;
   s.bossTime = BOSS_TIME;
+  s.statusDur = 0;          // % longer statuses
+  s.allWeak = false;        // every hit counts as a weakness hit
+  s.thirdCrit = false;      // every 3rd attack is a crit
   s.fx = Object.keys(values).map(id => ({ id, def: EFFECTS[id], v: values[id] }));
   for (const f of s.fx) if (f.def.stats) f.def.stats(s, f.v);
   s.crit = Math.min(s.crit, 75);
@@ -126,7 +129,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const t = foe || (boss ? z.boss : pick(z.enemies));
   const hp = enemyHp(lvl) * (boss ? BOSS_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
   return {
-    ...t, boss, lvl, hp, maxHp: hp, st: {},
+    ...t, boss, lvl, hp, maxHp: hp, st: {}, age: 0, fight: { attacks: 0, blocked: false, stood: false },
     atk: enemyAtk(lvl) * (boss ? 1.5 : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
@@ -143,7 +146,7 @@ const statusMult = (e, key) => {
 
 export function hitDamage(s, e) {
   let mult = 1, tag = '';
-  if (s.dmgType === e.weak) { mult = 1.5; tag = 'weak'; }
+  if (s.dmgType === e.weak || s.allWeak) { mult = 1.5; tag = 'weak'; }
   else if (s.dmgType === e.resist) { mult = 0.6; tag = 'resist'; }
   for (const f of s.fx) if (f.def.dealMult) mult *= f.def.dealMult(f.v, e, tag);
   mult *= statusMult(e, 'takenMult');
@@ -169,7 +172,7 @@ export function fightEstimate(lvl, s = calcStats()) {
   for (const foe of foes) {
     const e = makeEnemy(lvl, true, foe);
     const hit = hitDamage(s, e).dmg;
-    const crit = Math.min(s.crit, 100) / 100;
+    const crit = s.thirdCrit ? s.crit / 100 + (1 - s.crit / 100) / 3 : s.crit / 100;
     let dpsMult = 1, takenMult = 1;
     for (const f of s.fx) if (f.def.est) { const x = f.def.est(f.v, s, e); dpsMult *= x.dps || 1; takenMult *= x.taken || 1; }
     const dps = hit * (1 + crit * (s.critMult - 1)) * dpsMult / s.interval;
@@ -201,6 +204,7 @@ export function tick(dt) {
     return;
   }
   const e = rt.enemy;
+  e.age += dt;
   rt.pTimer += dt;
   while (rt.pTimer >= s.interval && rt.enemy) {
     rt.pTimer -= s.interval;
@@ -217,11 +221,16 @@ export function tick(dt) {
   e.timer += dt;
   if (e.timer >= e.interval) {
     e.timer -= e.interval;
-    const dmg = takenDamage(s, e) * rand(0.9, 1.1);
+    let dmg = takenDamage(s, e) * rand(0.9, 1.1);
+    const c = fxCtx(s, e, { dmg });
+    for (const f of s.fx) if (f.def.incoming) dmg *= f.def.incoming(f.v, c);
+    if (dmg <= 0) { emit('block'); return; }
     rt.hp -= dmg;
     emit('hurt', dmg);
+    if (rt.hp <= 0 && s.fx.some(f => f.def.lethal && f.def.lethal(f.v, c))) { rt.hp = 1; emit('lastStand'); }
     if (rt.hp <= 0) return onDeath();
-    runHook(s, 'onHurt', fxCtx(s, e, { dmg }));
+    c.dmg = dmg;
+    runHook(s, 'onHurt', c);
   }
 }
 
@@ -245,16 +254,22 @@ export function spawn() {
 //   dmg, tag, crit     the attack that triggered it (onHit/onCrit), or the hit taken (onHurt: dmg)
 //   alive()            the enemy is still up
 //   strike(mult, tag)  an extra hit for mult × a normal hit (no crit, triggers no further effects)
-//   apply(id, opts)    put a status on the enemy (opts: dur, dps)
+//   deal(dmg, tag)     flat damage to the enemy (no multipliers), e.g. thorns
+//   heal(hp)           repair the drone
+//   apply(id, opts)    put a status on the enemy (opts: dur, dps); durations grow with s.statusDur
 function fxCtx(s, e, extra = {}) {
+  const up = () => rt.enemy === e && e.hp > 0;
   return {
     s, e, rng, dmg: 0, tag: '', crit: false, ...extra,
-    alive: () => rt.enemy === e && e.hp > 0,
-    strike: (mult, tag) => {
-      if (rt.enemy !== e || e.hp <= 0) return;
-      dealDamage(s, e, hitDamage(s, e).dmg * mult * rand(0.9, 1.1), { type: s.dmgType, tag });
+    alive: up,
+    strike: (mult, tag) => { if (up()) dealDamage(s, e, hitDamage(s, e).dmg * mult * rand(0.9, 1.1), { type: s.dmgType, tag }); },
+    deal: (dmg, tag) => { if (up()) dealDamage(s, e, dmg, { type: s.dmgType, tag }); },
+    heal: hp => { rt.hp = Math.min(s.hp, rt.hp + hp); emit('heal', hp); },
+    apply: (id, opts = {}) => {
+      if (!up()) return;
+      const dur = (opts.dur ?? STATUSES[id].dur) * (1 + s.statusDur / 100);
+      applyStatus(e, id, { ...opts, dur });
     },
-    apply: (id, opts) => { if (rt.enemy === e && e.hp > 0) applyStatus(e, id, opts); },
   };
 }
 function runHook(s, hook, c) {
@@ -315,7 +330,8 @@ function tickPulses(s, e, dt) {
 
 function playerAttack(s, e) {
   let { dmg, tag } = hitDamage(s, e);
-  const crit = rng() * 100 < s.crit;
+  e.fight.attacks++;
+  const crit = (s.thirdCrit && e.fight.attacks % 3 === 0) || rng() * 100 < s.crit;
   if (crit) { dmg *= s.critMult; tag = 'crit'; }
   dmg *= rand(0.9, 1.1);
   dealDamage(s, e, dmg, { type: s.dmgType, tag });

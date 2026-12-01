@@ -854,11 +854,11 @@ export function opPeek(b, x, y) {
 }
 // What the map shows for each plot.
 function opInfo() {
-  const cap = buildCap(state), bd = state.build;
+  const cap = buildCap(state), bds = state.builds;
   const bld = b => {
     const l = state.outpost[b];
-    return { name: BUILDINGS[b].name, lv: l, building: !!bd && bd.b === b,
-      canUp: !bd && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
+    return { name: BUILDINGS[b].name, lv: l, building: b in bds,
+      canUp: !(b in bds) && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
   };
   const workshop = bld('workshop'), recycler = bld('recycler'), depot = bld('depot'), sets = fuseGroups(state.inv).length;
   if (state.retune) workshop.alert = '!';
@@ -881,7 +881,7 @@ export function setFuseSelection(ids) { ui.fuseSel = ids; if (ids.length) ui.fus
 // changes; scrap, timers and progress bars are set separately so the buttons under the cursor stay put.
 function refreshOutpost() {
   if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
-  const view = $('outpostView'), b = ui.opBld, bd = state.build;
+  const view = $('outpostView'), b = ui.opBld, bds = state.builds;
   if (!b) {
     const info = opInfo(), look = droneLook(), calm = reducedMotion(), key = JSON.stringify([info, look, calm]);
     if (ui.opKey !== key) {
@@ -893,13 +893,14 @@ function refreshOutpost() {
       setHTML(view, `<div class="op-map${enter}">${outpostMapSVG(info, look, calm)}
         <div class="op-hud op-title">🏚️ Scrapyard Outpost</div>
         <button class="op-hud op-away" data-action="openExplore" id="opAway" title="Back to Explore"></button>
-        <div id="opCrew"></div></div>`);
+        <div id="opCrew" class="op-crews"></div></div>`);
     }
     const z = ZONES[zoneOf(state.lvl)];
     setHTML($('opAway'), `<span class="op-dot"></span>Scrappy · ${z.icon} ${z.name} ${stageOf(state.lvl)}/10 <span class="op-go">🧭 Explore</span>`);
-    setHTML($('opCrew'), bd
-      ? `<button class="op-hud op-crew" data-action="opOpen" data-b="${bd.b}" title="Open the ${BUILDINGS[bd.b].name}">🏗️ ${BUILDINGS[bd.b].name} → level ${state.outpost[bd.b] + 1}
-          <span class="op-crew-bar"><span class="fill" id="opBuildFill"></span></span><b id="opBuildLeft"></b></button>`
+    const busy = Object.keys(bds);
+    setHTML($('opCrew'), busy.length
+      ? busy.map(k => `<button class="op-hud op-crew" data-action="opOpen" data-b="${k}" title="Open the ${BUILDINGS[k].name}">🏗️ ${BUILDINGS[k].name} → level ${state.outpost[k] + 1}
+          <span class="op-crew-bar"><span class="fill" data-build-fill="${k}"></span></span><b data-build-left="${k}"></b></button>`).join('')
       : `<div class="op-hud op-crew idle">🏗️ Crew idle</div>`);
   } else if (b === 'hydro') {
     ui.opKey = null;
@@ -919,9 +920,14 @@ function refreshOutpost() {
   const sc = $('wsScrap');
   if (sc) sc.textContent = fmt(state.scrap);
   // Construction progress ticks every refresh without rebuilding anything.
-  const left = $('opBuildLeft'), fill = $('opBuildFill');
-  if (bd && left) left.textContent = fmtTime(Math.max(0, Math.ceil(bd.left)));
-  if (bd && fill) fill.style.width = (100 - Math.max(0, bd.left) / BUILD_TIME[state.outpost[bd.b] + 1] * 100) + '%';
+  for (const el of view.querySelectorAll('[data-build-left]')) {
+    const t = bds[el.dataset.buildLeft];
+    if (t !== undefined) el.textContent = fmtTime(Math.max(0, Math.ceil(t)));
+  }
+  for (const el of view.querySelectorAll('[data-build-fill]')) {
+    const k = el.dataset.buildFill, t = bds[k];
+    if (t !== undefined) el.style.width = (100 - Math.max(0, t) / BUILD_TIME[state.outpost[k] + 1] * 100) + '%';
+  }
 }
 // ---- Hydroponics greenhouse (plan 5.1): the scene is built once per visit; the plots, the shelf and
 // Scrappy's spot are swapped only when they change, and bars and countdowns are set in place, so the
@@ -1014,7 +1020,7 @@ function ghStoreHTML() {
 }
 // A building's screen: its picture and card on the left, its tools on the right.
 function opScreenHTML(b, enter) {
-  const building = !!state.build && state.build.b === b;
+  const building = b in state.builds;
   const tools = b === 'workshop' ? workshopHTML() : b === 'depot' ? depotHTML() : recyclerHTML();
   return `<div class="op-screen${enter ? ' op-enter' : ''}">
     <div class="op-side">
@@ -1030,21 +1036,20 @@ function opScreenHTML(b, enter) {
 }
 // A building's card at the top of its tab: level, perks, and the next upgrade or its progress.
 function buildingHTML(b) {
-  const B = BUILDINGS[b], l = state.outpost[b], cap = buildCap(state), bd = state.build;
+  const B = BUILDINGS[b], l = state.outpost[b], cap = buildCap(state);
   const perks = list => list.map(p => `<li>${p}</li>`).join('');
   let action;
-  if (bd && bd.b === b) {
-    action = `<div class="op-progress"><span>🏗️ Building level ${l + 1} — <b id="opBuildLeft"></b> left</span>
-      <div class="bar"><div class="fill" id="opBuildFill"></div></div></div>`;
+  if (b in state.builds) {
+    action = `<div class="op-progress"><span>🏗️ Building level ${l + 1} — <b data-build-left="${b}"></b> left</span>
+      <div class="bar"><div class="fill" data-build-fill="${b}"></div></div></div>`;
   } else if (l >= BUILD_MAX) action = '<div class="muted ws-note">Fully upgraded.</div>';
   else if (l >= cap) {
     const z = ZONES.findIndex((_, i) => !(state.mastery[i] > 0));
     action = `<div class="muted ws-note">🔒 Level ${l + 1} needs one more boss beaten${z >= 0 ? ` — ${ZONES[z].boss.icon} ${ZONES[z].boss.name}` : ''}.</div>`;
   } else {
-    const c = buildCost(l + 1), busy = bd && bd.b !== b;
+    const c = buildCost(l + 1);
     action = `<div class="op-next"><span class="muted">Level ${l + 1}:</span><ul>${perks(B.perks(l + 1))}</ul></div>
-      <button class="primary wide" data-action="opBuild" data-b="${b}" ${busy || state.scrap < c ? 'disabled' : ''}>🏗️ Upgrade (🔩${fmt(c)} · ${fmtTime(BUILD_TIME[l + 1])})</button>
-      ${busy ? `<div class="muted ws-note">The crew is busy building the ${BUILDINGS[bd.b].name}.</div>` : ''}`;
+      <button class="primary wide" data-action="opBuild" data-b="${b}" ${state.scrap < c ? 'disabled' : ''}>🏗️ Upgrade (🔩${fmt(c)} · ${fmtTime(BUILD_TIME[l + 1])})</button>`;
   }
   return `<div class="op-bld"><div class="op-bld-head"><b>${B.icon} ${B.name} · level ${l}</b><span class="muted">max ${cap} (bosses beaten)</span></div>
     ${l ? `<ul>${perks(B.perks(l))}</ul>` : ''}${action}</div>`;

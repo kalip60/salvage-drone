@@ -120,9 +120,8 @@ function outpostStep(bossLvl) {
     const s0 = state.scrap;
     if (sim.reforge(arm.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
   }
-  // Buildings: lowest level first (Workshop on ties), one at a time.
-  if (!state.build) {
-    const b = ['workshop', 'recycler'].sort((a, c) => state.outpost[a] - state.outpost[c])[0];
+  // Buildings: lowest level first (Workshop on ties); any not already under construction.
+  for (const b of ['workshop', 'recycler'].sort((a, c) => state.outpost[a] - state.outpost[c])) {
     const s0 = state.scrap;
     if (sim.startBuild(b)) { run.builds++; run.scrapSpent.build += s0 - state.scrap; }
   }

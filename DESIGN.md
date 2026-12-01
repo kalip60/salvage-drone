@@ -170,7 +170,7 @@ about parts, never raw stats.
 - **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
   level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
 
-- **Buildings:** the Workshop, Recycler and Cargo Depot level up (1–5) for scrap and real time, one at a time, up to
+- **Buildings:** the Workshop, Recycler and Cargo Depot level up (1–5) for scrap and real time, several at once, up to
   the number of bosses beaten. Workshop: −10% tool costs per level, 3 retune offers from level 4.
   Recycler: fused parts +1 item level per level (never past your best), 4% per level to keep an input.
 

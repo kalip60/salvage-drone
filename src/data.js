@@ -191,7 +191,7 @@ export function reforgeCap(s) {
 export const reforgeCost = (it, cap, wl = 0) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl)) * toolDiscount(wl);
 
 // ---- Outpost buildings (plan 4.3): the scrap sink ----
-// Levels make the tools better, never the drone. One construction at a time; it takes real time and
+// Levels make the tools better, never the drone. Any number can be under construction at once; each takes real time and
 // keeps building offline. The level cap is the number of bosses beaten, so saved-up scrap can't run
 // ahead of progress. BUILD_TIME[n] is the time to reach level n; buildCost(n) its scrap.
 export const BUILD_MAX = 5;

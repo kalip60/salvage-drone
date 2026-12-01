@@ -468,7 +468,7 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
 - Each Outpost tab opens with its building's card: level, current perks, the next level's perks and an
   **🏗️ Upgrade** button (scrap + real time). Levels 1–5 cost `30 × killScrap(n×10, boss)` (~30 kills of
   the n-th boss: 1.4K, 4.9K … 191K) and take 10 min, 30 min, 1 h, 2 h, 4 h.
-- **One construction crew:** only one building upgrades at a time, so which goes first is a choice.
+- **Parallel construction:** every building can upgrade at the same time; scrap is the only limit.
   Time counts in `tick()` and in `offlineProgress` on real elapsed time (not the 8 h loot cap).
 - **Max level = bosses beaten** (`buildCap`), so saved-up scrap can't run ahead of progress.
 - **Workshop:** retune and re-forge cost −10% per level; from level 4, retune offers **3** types.

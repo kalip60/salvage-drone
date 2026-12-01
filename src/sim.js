@@ -737,30 +737,33 @@ export function fuse(ids, auto = false) {
 // ============================================================
 //  Outpost buildings (plan 4.3)
 // ============================================================
-// One construction at a time: state.build = { b, left } (seconds left). Time counts in tick() and
-// in offlineProgress, so it keeps building while the game is closed.
+// Every building can be under construction at once: state.builds = { [b]: seconds left }. Time counts
+// in tick() and in offlineProgress, so it keeps building while the game is closed.
 export function canBuild(b) {
   const l = state.outpost[b];
-  return !!BUILDINGS[b] && !state.build && l < buildCap(state) && state.scrap >= buildCost(l + 1);
+  return !!BUILDINGS[b] && !(b in state.builds) && l < buildCap(state) && state.scrap >= buildCost(l + 1);
 }
 export function startBuild(b) {
   if (!canBuild(b)) return false;
   const next = state.outpost[b] + 1;
   state.scrap -= buildCost(next);
-  state.build = { b, left: BUILD_TIME[next] };
+  state.builds[b] = BUILD_TIME[next];
   log(`🏗️ Building ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name} level ${next}</b>`);
   return true;
 }
-// Advance construction by `dt` seconds; finishes it (and says so) when time is up.
+// Advance every construction by `dt` seconds; finishes each (and says so) when its time is up.
+// Returns the ones that finished: [{ b, l }].
 export function buildTick(dt) {
-  const bd = state.build;
-  if (!bd) return;
-  bd.left -= dt;
-  if (bd.left > 0) return;
-  state.build = null;
-  const l = ++state.outpost[bd.b];
-  log(`🏗️ ${BUILDINGS[bd.b].icon} <b>${BUILDINGS[bd.b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
-  emit('built', bd.b, l);
+  const done = [];
+  for (const b of Object.keys(state.builds)) {
+    if ((state.builds[b] -= dt) > 0) continue;
+    delete state.builds[b];
+    const l = ++state.outpost[b];
+    log(`🏗️ ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
+    emit('built', b, l);
+    done.push({ b, l });
+  }
+  return done;
 }
 // ============================================================
 //  Hydroponics (plan 5)
@@ -935,9 +938,8 @@ const OFFLINE_MAX_DROPS = 1000;
 
 export function offlineProgress(now = Date.now()) {
   // Construction runs on real time, uncapped (the 8 h cap is for loot).
-  const building = state.build && state.build.b;
-  buildTick(Math.max(0, (now - state.lastSave) / 1000));
-  const built = building && !state.build ? { b: building, l: state.outpost[building] } : null;
+  const done = buildTick(Math.max(0, (now - state.lastSave) / 1000));
+  const built = done.length ? done : null;
   // Plants grow on real time too.
   const seeded = hydroTick(Math.max(0, (now - state.lastSave) / 1000), true);
   const hydro = seeded || ripePlants() ? { ripe: ripePlants(), seeded } : null;

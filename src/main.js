@@ -276,7 +276,7 @@ function showOfflineSummary(r) {
     ${r.hydro && r.hydro.ripe ? `<div class="kv"><span>🌱 Greenhouse</span><b>${r.hydro.ripe} plant${r.hydro.ripe > 1 ? 's' : ''} ready to harvest</b></div>` : ''}
     ${r.seeds ? `<div class="kv"><span>🌱 Seeds found</span><b>${SEEDS[r.seeds.sp].icon} ${SEEDS[r.seeds.sp].name} ×${r.seeds.n}</b></div>` : ''}
     ${r.hydro && r.hydro.seeded ? `<div class="kv"><span>🌾 Went to seed</span><b>+${r.hydro.seeded} seed${r.hydro.seeded > 1 ? 's' : ''}</b></div>` : ''}
-    ${r.built ? `<div class="kv"><span>🏗️ Construction done</span><b>${BUILDINGS[r.built.b].icon} ${BUILDINGS[r.built.b].name} level ${r.built.l}</b></div>` : ''}
+    ${r.built ? `<div class="kv"><span>🏗️ Construction done</span><b>${r.built.map(d => `${BUILDINGS[d.b].icon} ${BUILDINGS[d.b].name} level ${d.l}`).join(', ')}</b></div>` : ''}
     ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
     ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}
     ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}

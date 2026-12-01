@@ -44,7 +44,7 @@ export function newState() {
     workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
     outpost: { workshop: 0, recycler: 0, depot: 0 },   // Outpost building levels
-    build: null,                  // the construction in progress: { b: building key, left: seconds }
+    builds: {},                   // constructions in progress: building key → seconds left
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     hydro: newHydro(),            // Hydroponics (plan 5): troughs [{ sp, age } | null], seeds and sap by species
     totalKills: 0,
@@ -185,8 +185,11 @@ export function migrate(data) {
   s.workshop = Object.assign(newState().workshop, data.workshop);
   s.outpost = Object.assign(newState().outpost, data.outpost);
   for (const k in s.outpost) s.outpost[k] = Math.max(0, Math.min(5, Math.floor(+s.outpost[k] || 0)));
-  const bd = data.build;
-  s.build = bd && bd.b in s.outpost && Number.isFinite(+bd.left) ? { b: bd.b, left: +bd.left } : null;
+  // Constructions in progress; saves from before parallel building hold one as build: { b, left }.
+  const bds = Object.assign({}, data.builds);
+  if (data.build && data.build.b) bds[data.build.b] = data.build.left;
+  s.builds = Object.fromEntries(Object.entries(bds).filter(([b, t]) => b in s.outpost && Number.isFinite(+t)).map(([b, t]) => [b, +t]));
+  delete s.build;
   // Hydroponics: known species only, whole counts, troughs with a valid plant or empty.
   const hd = data.hydro || {}, counts = o => Object.fromEntries(Object.entries(o || {})
     .filter(([k, n]) => SEEDS[k] && Number.isFinite(+n) && +n > 0).map(([k, n]) => [k, Math.floor(+n)]));

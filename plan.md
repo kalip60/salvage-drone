@@ -262,7 +262,7 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
   completes its step. "Tutorial complete" is logged at the end.
 - **Skip tutorial** (on every bubble) hides the steps; the fixed drops still happen.
 - Save v3 → v4 adds `tut: { drops, step, skipped }`. Existing saves are marked done (no drops, no prompts).
-- Saving a Boss loadout is left for the objectives strip (3.3).
+- Saving a Boss loadout is left for the objectives strip (3.4).
 
 **Measured (active, seeds 1–8):** the drop rarities were picked with the sim.
 
@@ -278,7 +278,26 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
   not from this change.
 - Returning policy (seed 1): Zone 1 in 6 min instead of 4 h, full run 12 h instead of 16 h.
 
-### 3.2 Mid-zone elites (stage 5)
+### 3.2 Motion setting ← next
+
+**Why:** the game turns off *all* animation when the OS asks for reduced motion
+(`@media (prefers-reduced-motion: reduce)` at the end of style.css). On Windows, Chrome asks for it
+whenever **Settings → Accessibility → Visual effects → Animation effects** is off, which is common and
+often not a deliberate choice. Those players get a static scene: no enemy or drone animation, no hit
+flashes, no recoil. Only static state changes show (e.g. the drone's eye locking onto the enemy).
+
+- **Settings → Motion**, three options: **Full** / **Reduced** / **Follow system** (default).
+  Saved in state (`state.motion`), so it needs a save version bump with a default of `'system'`.
+- Put the current blanket rule behind a class instead of the media query: `html.reduce-motion`.
+  main.js sets the class from the setting, and for `'system'` from
+  `matchMedia('(prefers-reduced-motion: reduce)')`, listening for changes.
+- **Reduced** should be gentler than today's "everything off": keep short, small feedback (hit flash,
+  recoil, red alarm on the drone's eye, death fade), and stop the looping and large motion (idle bobbing,
+  walking legs, spinning parts, screen shake, parallax scroll, flying loot).
+- When the system asks for reduced motion and the player hasn't picked a mode yet, mention it once in
+  the log: "Animations are reduced to match your system setting — change it in ⚙️ Settings."
+
+### 3.3 Mid-zone elites (stage 5)
 
 Moved here from Phase 2 step 6. Stages 1–9 currently have no friction at all.
 
@@ -288,7 +307,7 @@ Moved here from Phase 2 step 6. Stages 1–9 currently have no friction at all.
   boss needs.
 - Elite modifiers (Shielded, Regenerating…) can come later with boss traits.
 
-### 3.3 Objectives strip
+### 3.4 Objectives strip
 
 A short list of goals with small scrap rewards that introduces the systems one at a time:
 
@@ -299,7 +318,7 @@ A short list of goals with small scrap rewards that introduces the systems one a
   the first screen is less crowded. Old saves unlock everything at once (migration).
 - Later goals can point to new systems as they ship (first Outpost building, first plant…).
 
-### 3.4 Scrap rollers (active bonus)
+### 3.5 Scrap rollers (active bonus)
 
 Instead of an Overclock button (dropped, see *Wilder ideas*): every so often something **rolls across
 the scene towards the drone**. Click or tap it before it reaches the drone and it bursts into scrap.
@@ -311,7 +330,7 @@ the scene towards the drone**. Click or tap it before it reaches the drone and i
 - Payout scales with the current stage (a few kills' worth of scrap); a rare golden one pays more.
 - Open: how often (every 1–2 min?), whether it can also drop a part, and a sound/FX for the burst.
 
-### 3.5 Story logs
+### 3.6 Story logs
 
 Moved here from Phase 6. Short terminal entries about what happened to the city.
 
@@ -383,7 +402,7 @@ become normal unlocks instead.
 - **Daily "salvage contract"**: a seeded challenge run with fixed loadout and leaderboard via a shared seed.
 - **Radio:** occasional transmissions from other surviving drones; choose to reply → small events.
 - ~~**Overclock:** active ability — 10 s of double speed, then a cooldown/overheat.~~ Dropped in favour
-  of scrap rollers (Phase 3.4).
+  of scrap rollers (Phase 3.5).
 - **Part affixes:** "of the Leviathan" (+% vs bosses), "Leaky" (corrosive DoT) — Diablo-lite.
 - **Sound:** subtle synth bleeps for hits/crits/loot, off by default.
 
@@ -399,7 +418,7 @@ become normal unlocks instead.
 
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
-3. Phase 3: Early game & onboarding (tutorial drops, elites, objectives, scrap rollers, story logs)
+3. Phase 3: Early game & onboarding (tutorial drops, motion setting, elites, objectives, scrap rollers, story logs)
 4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
 5. Phase 5: Hydroponics
 6. Re-balance with the sim after each phase, then Phase 6/7 content

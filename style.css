@@ -271,11 +271,19 @@ select {
 .killbar .bar-text { line-height: 13px; }
 
 /* ===== Boss timer, retry, walls ===== */
-.plate .btimer { height: 8px; margin-top: 3px; }
-.btimer[hidden] { display: none; }
-.btimer .fill { background-color: #ffd35e; transition: width .1s linear; }
-.btimer .fill.low { background-color: var(--ehp); animation: blink .5s steps(1) infinite; }
-.btimer .bar-text { font-size: 8px; line-height: 7px; }
+.boss-timer {
+  position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; width: 120px;
+  padding: 3px 10px 6px; border-radius: 8px; background: #0b0e11cc; border: 1px solid #ffd35e66;
+  box-shadow: 0 3px 10px #0008;
+}
+.boss-timer[hidden] { display: none; }
+.boss-timer .bt-text { font-family: var(--head); font-size: 16px; font-weight: 700; color: #ffe39a; text-shadow: 0 0 3px #000; }
+.boss-timer.low { border-color: #ff5a4e99; }
+.boss-timer.low .bt-text { color: #ffb0a8; animation: blink .5s steps(1) infinite; }
+.boss-timer .bar { width: 100%; height: 6px; }
+.boss-timer .fill { background-color: #ffd35e; transition: width .1s linear; }
+.boss-timer .fill.low { background-color: var(--ehp); }
 .retry { white-space: nowrap; border-color: var(--amber); color: #ffd27a; }
 .retry[hidden] { display: none; }
 .chip.wallchip { border-color: #ffb02088; color: #ffd27a; }
@@ -426,6 +434,11 @@ select {
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .kv { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #ffffff0f; }
 .muted { color: var(--muted); }
+.lnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lrow { display: grid; grid-template-columns: minmax(0, 9.5em) 1fr 3.6em; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; }
+.lrow b { text-align: right; font-variant-numeric: tabular-nums; }
+.lbar { height: 6px; border-radius: 3px; background: #ffffff12; overflow: hidden; }
+.lbar > span { display: block; height: 100%; border-radius: 3px; }
 
 /* ===== Flying loot / coins ===== */
 .flyer { position: fixed; z-index: 40; pointer-events: none; font-size: 18px; transform: translate(-50%, -50%); }
@@ -498,10 +511,13 @@ select {
   .matchup { top: 40px; left: 6px; }
   .chip { font-size: 10px; max-width: 60vw; width: auto; }
   .scene-title { font-size: 12px; top: 6px; }
+  .boss-timer { top: 38px; width: 96px; padding: 2px 8px 5px; }
+  .boss-timer .bt-text { font-size: 13px; }
+  .boss-timer:not([hidden]) ~ .matchup { top: 82px; }
   .stagebar { flex-wrap: wrap; }
   .pips { order: 3; flex-basis: 100%; }
   .stagebar .nav { order: 1; }
-  .stagebar .switch, .stagebar .retry, .stagebar .mute { order: 2; }
+  .stagebar .switch, .stagebar .retry, .stagebar .mute, .stagebar .loot { order: 2; }
   .stagebar .nav + .nav { margin-right: auto; }
   .pip { height: 28px; }
   .cargo-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 8px; }

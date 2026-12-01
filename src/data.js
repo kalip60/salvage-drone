@@ -67,6 +67,10 @@ export const ARM_NAMES = {
   signal: ['Jammer Dish', 'Virus Uplink'],
 };
 
+// Each zone has two loot tables: one for stages 1–9 and one for its boss (stage 10). `slots` and
+// `arms` are relative weights (any scale); lootTable() turns them into percentages.
+// Normal stages drop arms themed on the zone; every boss favours arms of the type the *next* boss
+// is weak to, so farming the previous boss is the way through a gate.
 export const ZONES = [
   { name: 'Suburb Ruins', icon: '🏚️',
     enemies: [
@@ -75,6 +79,8 @@ export const ZONES = [
       { name: 'Lawn Drone', icon: '🚁', weak: 'kinetic' },
     ],
     boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic' },
+    loot: { slots: { arm: 30, chassis: 25, sensor: 15, utility: 15, core: 15 }, arms: { kinetic: 50, thermal: 25, electric: 25 } },
+    bossLoot: { slots: { arm: 40, chassis: 20, core: 20, sensor: 10, utility: 10 }, arms: { electric: 60, kinetic: 20, thermal: 20 } },
     art: { kind: 'suburb', sky: ['#f6a95b', '#6a3b4c'], sun: '#ffd98a', far: '#5a3d4b', mid: '#33232f', ground: ['#5c4631', '#241a12'] } },
   { name: 'Flooded Metro', icon: '🚇',
     enemies: [
@@ -83,6 +89,8 @@ export const ZONES = [
       { name: 'Turnstile Mimic', icon: '🚧', weak: 'thermal' },
     ],
     boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal' },
+    loot: { slots: { core: 25, arm: 25, chassis: 20, utility: 15, sensor: 15 }, arms: { electric: 45, corrosive: 35, kinetic: 20 } },
+    bossLoot: { slots: { arm: 40, core: 25, chassis: 15, sensor: 10, utility: 10 }, arms: { thermal: 60, electric: 25, corrosive: 15 } },
     art: { kind: 'metro', sky: ['#24576b', '#0b1c25'], sun: '#8fe0ff', far: '#1b4050', mid: '#0e2530', ground: ['#1f4b5b', '#081820'] } },
   { name: 'Dead Mall', icon: '🏬',
     enemies: [
@@ -91,6 +99,8 @@ export const ZONES = [
       { name: 'Mall-Cop Bot', icon: '👮', weak: 'signal', resist: 'electric' },
     ],
     boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal' },
+    loot: { slots: { utility: 25, sensor: 25, arm: 20, chassis: 15, core: 15 }, arms: { thermal: 35, kinetic: 35, signal: 30 } },
+    bossLoot: { slots: { arm: 40, utility: 20, sensor: 20, chassis: 10, core: 10 }, arms: { signal: 60, thermal: 25, kinetic: 15 } },
     art: { kind: 'mall', sky: ['#6b3479', '#1a0f25'], sun: '#ff8fe0', far: '#43244f', mid: '#26142f', ground: ['#3e2b45', '#160e1a'] } },
   { name: 'Server Farm', icon: '🖥️',
     enemies: [
@@ -99,6 +109,8 @@ export const ZONES = [
       { name: 'Fan Swarm', icon: '🌀', weak: 'corrosive' },
     ],
     boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric' },
+    loot: { slots: { sensor: 25, core: 25, arm: 20, utility: 15, chassis: 15 }, arms: { signal: 40, electric: 40, thermal: 20 } },
+    bossLoot: { slots: { arm: 40, sensor: 20, core: 20, chassis: 10, utility: 10 }, arms: { signal: 50, corrosive: 25, electric: 25 } },
     art: { kind: 'server', sky: ['#12432f', '#05120c'], sun: '#6bffa8', far: '#133626', mid: '#0a1f16', ground: ['#1b3628', '#07120c'] } },
   { name: 'Reactor Zone', icon: '☢️',
     enemies: [
@@ -107,6 +119,8 @@ export const ZONES = [
       { name: 'Geiger Hound', icon: '🐕', weak: 'kinetic' },
     ],
     boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal' },
+    loot: { slots: { chassis: 30, core: 25, arm: 20, sensor: 15, utility: 10 }, arms: { corrosive: 40, thermal: 30, kinetic: 30 } },
+    bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
     art: { kind: 'reactor', sky: ['#77731f', '#1c1b08'], sun: '#e4ff5c', far: '#45441a', mid: '#29280d', ground: ['#4c4721', '#191709'] } },
 ];
 export const MAX_LVL = ZONES.length * 10;
@@ -122,6 +136,42 @@ export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * (boss ? 8 
 export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
+
+// ---- Loot tables ----
+export const DROP_CHANCE = 0.22;         // chance a normal enemy drops a part (bosses always drop)
+
+// Rarity weights for a drop at this stage. Better tiers get likelier through the zone and from bosses;
+// bosses never drop Junk.
+export function rarityWeights(lvl, boss) {
+  const z = zoneOf(lvl) + (stageOf(lvl) - 1) / 10;   // zones count whole, stages a tenth each
+  const w = RARITIES.map((r, i) => r.weight * (i >= 2 ? Math.pow(1 + z * 0.35 + (boss ? 1.5 : 0), i - 1) : 1));
+  if (boss) w[0] = 0;
+  return w;
+}
+
+const norm = w => { const t = Object.values(w).reduce((a, b) => a + b, 0); return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v / t])); };
+
+// Everything a stage can drop, with probabilities (0–1).
+//   dropChance  chance per kill that a part drops (before Loot Find, which multiplies it)
+//   parts       [{ slot, dmg?, chance }] — chance of each kind, given that a part drops (sums to 1);
+//               arms are split by damage type
+//   rarities    [chance per RARITIES index] given that a part drops (sums to 1)
+export function lootTable(lvl) {
+  const zone = ZONES[zoneOf(lvl)];
+  const boss = stageOf(lvl) === 10;
+  const src = boss ? zone.bossLoot : zone.loot;
+  const slots = norm(src.slots), arms = norm(src.arms);
+  const parts = [];
+  for (const slot in slots) {
+    if (slot === 'arm') for (const dmg in arms) parts.push({ slot, dmg, chance: slots.arm * arms[dmg] });
+    else parts.push({ slot, chance: slots[slot] });
+  }
+  parts.sort((a, b) => b.chance - a.chance);
+  const w = rarityWeights(lvl, boss), wt = w.reduce((a, b) => a + b, 0);
+  return { lvl, boss, dropChance: boss ? 1 : DROP_CHANCE, parts, rarities: w.map(x => x / wt) };
+}
+// Chance a kill drops a part, with Loot Find (%) applied.
+export const dropChanceWith = (table, find) => Math.min(1, table.dropChance * (1 + find / 100));
 
 export const itemStats = it => {
   const m = 1 + it.up * 0.1;

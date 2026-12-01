@@ -57,6 +57,10 @@
         <div class="scene-title">
           <span id="zoneIcon"></span><span id="zoneName"></span><span class="stage-tag" id="stageTag"></span>
         </div>
+        <div class="boss-timer" id="bossTimerBar" hidden>
+          <span class="bt-text" id="bossTimerText"></span>
+          <div class="bar"><div class="fill" id="bossTimer"></div></div>
+        </div>
         <div class="matchup" id="matchup"></div>
 
         <div class="unit player" id="playerUnit">
@@ -72,7 +76,6 @@
           <div class="plate">
             <div class="plate-top"><span class="pname" id="enemyName"></span><span class="plv" id="enemyLv"></span></div>
             <div class="bar"><div class="fill ehp" id="enemyHp"></div><span class="bar-text" id="enemyHpText"></span></div>
-            <div class="bar btimer" id="bossTimerBar" hidden><div class="fill" id="bossTimer"></div><span class="bar-text" id="bossTimerText"></span></div>
           </div>
           <div class="sprite mob" id="enemySprite"></div>
           <div class="shadow"></div>
@@ -91,6 +94,7 @@
         <div class="pips" id="pips"></div>
         <button class="nav" data-action="next" title="Next stage">▶</button>
         <button class="mini retry" data-action="retryBoss" id="retryBoss" hidden>👑 Retry boss</button>
+        <button class="mini loot" data-action="openLoot" title="What this stage can drop">🎁 Loot</button>
         <button class="mini mute" data-action="toggleMute" id="muteBtn" title="Mute (M)">🔊</button>
         <label class="switch" title="Advance automatically after clearing a stage">
           <input type="checkbox" id="autoAdv"><span class="knob"></span><span class="switch-label">Auto</span>

@@ -2,7 +2,7 @@
 
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
-  zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore,
+  zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
 } from './data.js';
 import { state } from './state.js';
 import { rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty } from './sim.js';
@@ -208,6 +208,7 @@ export function renderHUD() {
       const left = Math.max(0, e.timeLeft);
       $('bossTimer').style.width = (left / BOSS_TIME * 100) + '%';
       $('bossTimer').classList.toggle('low', left < 10);
+      $('bossTimerBar').classList.toggle('low', left < 10);
       $('bossTimerText').textContent = `⏱ ${Math.ceil(left)}s`;
     }
     let m = `<div class="chip">Weak to <span style="color:${DMG[e.weak].color}">${DMG[e.weak].icon} ${DMG[e.weak].name}</span>${e.resist ? ` · Resists <span style="color:${DMG[e.resist].color}">${DMG[e.resist].icon}</span>` : ''}</div>`;
@@ -348,6 +349,34 @@ export function statsModal() {
     ['Time played', fmtTime(state.playTime)],
   ];
   showModal(`<h2>📊 Statistics</h2>${rows.map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}`);
+}
+// Loot table for one stage: drop chance, what kinds of part, and rarity odds.
+const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
+export function lootModal(lvl = state.lvl) {
+  lvl = Math.max(1, Math.min(MAX_LVL, lvl));
+  const t = lootTable(lvl);
+  const z = ZONES[zoneOf(lvl)];
+  const find = calcStats().find;
+  const foe = t.boss ? `${z.boss.icon} ${z.boss.name}` : z.enemies.map(e => e.icon).join(' ');
+  const bar = (p, color) => `<span class="lbar"><span style="width:${(p * 100).toFixed(1)}%;background:${color}"></span></span>`;
+  const parts = t.parts.map(p => {
+    const name = p.dmg ? `${DMG[p.dmg].icon} ${DMG[p.dmg].name} Arm` : `${SLOTS[p.slot].icon} ${SLOTS[p.slot].name}`;
+    return `<div class="lrow"><span>${name}</span>${bar(p.chance, p.dmg ? DMG[p.dmg].color : '#8fa3b8')}<b>${pct(p.chance)}</b></div>`;
+  }).join('');
+  const rars = t.rarities.map((p, i) => p > 0
+    ? `<div class="lrow"><span style="color:${RARITIES[i].color}">${RARITIES[i].name}</span>${bar(p, RARITIES[i].color)}<b>${pct(p)}</b></div>` : '').join('');
+  const locked = lvl > state.maxLvl;
+  showModal(`<h2>🎁 Loot table</h2>
+    <div class="lnav">
+      <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''}>◀</button>
+      <b>${z.icon} ${z.name} ${stageOf(lvl)}/10${t.boss ? ' 👑' : ''}</b>
+      <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''}>▶</button>
+    </div>
+    <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${lvl}${locked ? ' · 🔒 not reached yet' : ''}</p>
+    <div class="kv"><span>Drop chance per kill</span><b>${t.boss ? '100% (boss)' : `${pct(dropChanceWith(t, find))}${find ? ` <span class="muted">(${pct(t.dropChance)} base + ${fmt(find)}% find)</span>` : ''}`}</b></div>
+    <h3>Part type</h3>${parts}
+    <h3>Rarity</h3>${rars}
+    <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>`);
 }
 export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>

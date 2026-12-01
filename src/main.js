@@ -12,7 +12,7 @@ import './fx.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, openLoadoutMenu, escapeHTML,
+  showModal, statsModal, settingsModal, lootModal, openLoadoutMenu, escapeHTML,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -90,6 +90,8 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'toggleMute': toggleMute(); return;
+    case 'openLoot': lootModal(); return;
+    case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openStats': statsModal(); return;
     case 'openSettings': settingsModal(); return;
     case 'resetSave': if (confirm('Wipe your save and start over? This cannot be undone.')) resetGame(); return;

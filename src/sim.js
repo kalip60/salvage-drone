@@ -4,7 +4,7 @@
 import {
   DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, OFFLINE_CAP,
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
-  killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore,
+  killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -27,28 +27,30 @@ const log = (html, cls = '') => emit('log', html, cls);
 // ============================================================
 //  Items
 // ============================================================
-function rollRarity(lvl, boss) {
-  const z = zoneOf(lvl);
-  const w = RARITIES.map((r, i) => r.weight * (i >= 2 ? Math.pow(1 + z * 0.35 + (boss ? 1.5 : 0), i - 1) : 1));
-  if (boss) w[0] = 0;
-  let roll = rng() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < w.length; i++) { roll -= w[i]; if (roll <= 0) return i; }
-  return 0;
+// Weighted pick: returns an index into `chances` (which should sum to ~1).
+function rollIndex(chances) {
+  let roll = rng();
+  for (let i = 0; i < chances.length; i++) { roll -= chances[i]; if (roll < 0) return i; }
+  return chances.length - 1;
 }
 
-export function makeItem(lvl, boss, slot) {
-  slot = slot || pick(Object.keys(SLOTS));
-  const r = rollRarity(lvl, boss);
+// Roll one part from the stage's loot table. `slot` forces the slot (arm type still follows the table).
+export function makeItem(lvl, slot) {
+  const table = lootTable(lvl);
+  const pool = slot ? table.parts.filter(p => p.slot === slot) : table.parts;
+  const tot = pool.reduce((a, p) => a + p.chance, 0);
+  const kind = pool[rollIndex(pool.map(p => p.chance / tot))];
+  const r = rollIndex(table.rarities);
   const rar = RARITIES[r];
-  const base = SLOTS[slot].stats(lvl);
+  const base = SLOTS[kind.slot].stats(lvl);
   const stats = {};
   for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
-  const item = { id: state.nextId++, slot, r, lvl, up: 0, stats };
+  const item = { id: state.nextId++, slot: kind.slot, r, lvl, up: 0, stats };
   let noun;
-  if (slot === 'arm') {
-    item.dmg = pick(Object.keys(DMG));
+  if (kind.dmg) {
+    item.dmg = kind.dmg;
     noun = pick(ARM_NAMES[item.dmg]);
-  } else noun = pick(SLOTS[slot].nouns);
+  } else noun = pick(SLOTS[kind.slot].nouns);
   item.name = `${pick(rar.prefix)} ${noun}`;
   return item;
 }
@@ -165,7 +167,7 @@ function onKill(s, e) {
   emit('kill', e);
   gainXp(xp);
 
-  if (e.boss || rng() < 0.22 * (1 + s.find / 100)) addLoot(makeItem(e.lvl, e.boss));
+  if (rng() < dropChanceWith(lootTable(e.lvl), s.find)) addLoot(makeItem(e.lvl));
 
   state.kills++;
   if (state.kills >= (e.boss ? 1 : KILLS_PER_STAGE)) stageCleared(e);
@@ -393,12 +395,12 @@ export function offlineProgress(now = Date.now()) {
   gainXp(xp);
 
   // Parts: roll the expected number of drops, keep the best that fit in cargo, salvage the rest.
-  const expected = kills * 0.22 * (1 + s.find / 100);
+  const expected = kills * dropChanceWith(lootTable(lvl), s.find);
   const drops = Math.min(OFFLINE_MAX_DROPS, Math.floor(expected) + (rng() < expected % 1 ? 1 : 0));
   const candidates = [];
   let salvagedScrap = 0, salvagedN = 0;
   for (let i = 0; i < drops; i++) {
-    const it = makeItem(lvl, false);
+    const it = makeItem(lvl);
     if (it.r < state.autoSalvage) { salvagedScrap += salvageValue(it); salvagedN++; } else candidates.push(it);
   }
   candidates.sort((a, b) => b.r - a.r || itemScore(b) - itemScore(a));

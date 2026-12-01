@@ -1,7 +1,7 @@
 // Procedural audio: generative background music + synthesized sound effects (Web Audio, no assets).
 // Subscribes to simulation events like fx.js; never changes game state except its own settings.
 
-import { ZONES, zoneOf } from './data.js';
+import { ZONES, zoneOf, stageOf } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { rt } from './sim.js';
@@ -238,19 +238,22 @@ document.addEventListener('click', ev => { if (ev.target.closest('button, [data-
 
 // ---- Generative music -----------------------------------------------------
 // Every zone has its own song: key, tempo, groove, instruments and melody all differ, so each map
-// sounds like a different place. Boss fights layer a driving beat and arpeggio on top of the song.
+// sounds like a different place. Every boss has its own theme too (BOSS_SONGS), played on its stage.
 //
 // Pattern strings are one bar of 16 sixteenth-notes ('.' = rest).
 //   bass:  x root · o octave up · f fifth (pitched two octaves down unless `oct` says otherwise)
 //   lead:  digit = scale degree above the current chord (array = one string per bar)
-//   kick:  x hard · o soft     snare: x snare · c clap · r rim     hat: x closed · o open · s shaker
-//   stab:  x = short chord hit
+//   kick:  x hard · o soft     snare: x snare · c clap · r rim · t tom
+//   hat:   x closed · o open · s shaker · b sleigh bells
+//   stab:  x = short chord hit (`degs` = chord degrees, default a triad)
 const MODES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   aeolian: [0, 2, 3, 5, 7, 8, 10],
   lydian: [0, 2, 4, 6, 7, 9, 11],
   phrygian: [0, 1, 3, 5, 7, 8, 10],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  harmonic: [0, 2, 3, 5, 7, 8, 11],
+  phrygdom: [0, 1, 4, 5, 7, 8, 10],
 };
 const SONGS = {
   // Suburb Ruins — warm, swung lo-fi with a nostalgic music-box melody.
@@ -301,9 +304,69 @@ const SONGS = {
   },
 };
 
-let nextStep = 0, step = 0, schedTimer = null;
-function song() { return SONGS[ZONES[zoneOf(state.lvl)].art.kind] || SONGS.suburb; }
-const boss = () => !!(rt.enemy && rt.enemy.boss);
+// One theme per boss, keyed by its zone's art kind. Plays for the whole boss stage (including the
+// approach and farming respawns), so it doesn't flicker back to the zone song between kills.
+const BOSS_SONGS = {
+  // Lawnmower Warlord: chugging engine rock with palm-muted 8ths, power chords and a revving two-stroke.
+  suburb: {
+    root: 52, mode: 'aeolian', bpm: 140, swing: 0, prog: [0, 0, 5, 6],
+    pad: { wave: 'sawtooth', level: 0.025, cut: [500, 1200] },
+    bass: { wave: 'sawtooth', pat: 'x.x.x.x.x.x.o.f.', level: 0.14, dur: 0.7, cut: 900, q: 3 },
+    stab: { wave: 'sawtooth', pat: 'x.....x.....x...', degs: [0, 4, 7], level: 0.03, cut: 1600, dur: 1.5 },
+    lead: { wave: 'square', level: 0.04, cut: 3000, send: 0.25,
+      bars: ['0.0.2.3.4...3.2.', '4.4.5.4.2...0...', '0.0.2.3.4...7...', '6.5.4.2.4.......'] },
+    drums: { kick: 'x.x...x.x.x...x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: engine,
+  },
+  // Tunnel Leviathan: slow, crushing half-time with sub bass, deep toms, whale song and sonar pings.
+  metro: {
+    root: 50, mode: 'aeolian', bpm: 92, swing: 0, prog: [0, 5, 3, 4],
+    pad: { wave: 'sawtooth', level: 0.04, cut: [250, 700] },
+    bass: { wave: 'triangle', pat: 'x.....x.x.......', level: 0.34, dur: 6, cut: 300, oct: -1 },
+    drums: { kick: 'x.........x.x...', snare: '........x.....tt', hat: '..o.......o.....' },
+    extra: leviathan,
+  },
+  // Santa-Tron 9000: a festive jingle gone wrong, with sleigh bells, oom-pah and a minor-key music box.
+  mall: {
+    root: 53, mode: 'harmonic', bpm: 150, swing: 0, prog: [0, 5, 3, 4],
+    pad: { wave: 'square', level: 0.018, cut: [800, 1600] },
+    bass: { wave: 'square', pat: 'x...f...x...f...', level: 0.12, dur: 1.2, cut: 900 },
+    stab: { wave: 'triangle', pat: '..x...x...x...x.', level: 0.03, cut: 0, dur: 0.5 },
+    lead: { wave: 'sine', level: 0.065, cut: 0, send: 0.35, layer: true, dur: 2,
+      bars: ['7.6.4.3.4...2...', '4.3.2.1.0.......', '7.6.4.3.4...7...', '8.7.6.4.7.......'] },
+    drums: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'b.b.b.b.b.b.b.b.' },
+    extra: hoho,
+  },
+  // Root Process: fast glitch techno with squelching acid 16ths, racing arpeggios and stutters.
+  server: {
+    root: 52, mode: 'aeolian', bpm: 138, swing: 0, prog: [0, 0, 5, 3],
+    pad: { wave: 'square', level: 0.02, cut: [400, 1000] },
+    bass: { wave: 'sawtooth', pat: 'x.xox.xoxx.ox.xo', level: 0.11, dur: 0.5, cut: 950, q: 9 },
+    lead: { wave: 'square', level: 0.02, cut: 3500, send: 0.3, dur: 0.5,
+      bars: ['0247024702470247', '0257025702570257', '7420742074207420', '4207420742074209'] },
+    drums: { kick: 'x...x...x...x..x', snare: '....c.......c.c.', hat: 'xxoxxxoxxxoxxxox' },
+    extra: glitch,
+  },
+  // The Meltdown: a frantic final alarm with double-time drums, a two-tone klaxon and Geiger crackle.
+  reactor: {
+    root: 49, mode: 'phrygdom', bpm: 168, swing: 0, prog: [0, 1, 0, 6],
+    pad: { wave: 'sawtooth', level: 0.045, cut: [400, 1200] },
+    bass: { wave: 'sawtooth', pat: 'x.xxx.xxx.xxx.xo', level: 0.13, dur: 0.5, cut: 600, q: 6, oct: -1 },
+    stab: { wave: 'sawtooth', pat: 'x..x..x.........', degs: [0, 4], level: 0.03, cut: 1800, dur: 1 },
+    lead: { wave: 'square', level: 0.035, cut: 2800, send: 0.3,
+      bars: ['0.1.0.4.3.1.0...', '0.1.2.3.4.3.2.1.', '0.1.0.4.5.4.3...', '7.6.5.4.3.2.1...'] },
+    drums: { kick: 'x.x...x.x.x...x.', snare: '....x..x....x...', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: meltdown,
+  },
+};
+
+let nextStep = 0, step = 0, schedTimer = null, songKey = null;
+const zoneKind = () => ZONES[zoneOf(state.lvl)].art.kind;
+const bossStage = () => stageOf(state.lvl) === 10;
+function song() {
+  const k = zoneKind();
+  return (bossStage() && BOSS_SONGS[k]) || SONGS[k] || SONGS.suburb;
+}
 
 function degree(sng, deg, octave = 0) {
   const sc = MODES[sng.mode];
@@ -345,6 +408,10 @@ function snare(t) {
 }
 function clap(t) { for (let k = 0; k < 3; k++) noise({ t: t + k * 0.012, dur: 0.09, peak: 0.07, f0: 1400, q: 1.2, out: musicBus }); }
 function rim(t) { tone({ t, type: 'square', f0: 1700, dur: 0.025, peak: 0.05, filter: 3500, out: musicBus }); }
+function tom(t, f = 110) { tone({ t, type: 'sine', f0: f, f1: f * 0.55, sweep: 0.2, dur: 0.3, peak: 0.3, out: musicBus }); }
+function bells(t) {   // sleigh bells: a few jingles a hair apart
+  for (let k = 0; k < 3; k++) noise({ t: t + k * 0.018, dur: 0.07, peak: 0.022, type: 'bandpass', f0: 7500 + k * 900, q: 6, out: musicBus });
+}
 
 // Zone-specific ear candy.
 function drips(t, i, s, sng, chord, spb) {
@@ -367,9 +434,47 @@ function clanks(t, i, s, sng, chord, spb) {
   }
 }
 
+// Boss-theme ear candy.
+function engine(t, i, s, sng, chord, spb) {   // the Warlord's engine revs up into every 4th bar
+  if (Math.floor(s / 16) % 4 === 3 && i === 8) {
+    for (const f of [70, 72]) tone({ t, type: 'sawtooth', f0: f, f1: f * 3.7, sweep: spb * 8, a: spb * 2, dur: spb * 7, peak: 0.05, filter: 1300, q: 4, out: musicBus });
+  }
+}
+function leviathan(t, i, s, sng, chord, spb) {   // a groaning whale call every other bar, sonar between
+  const bar = Math.floor(s / 16);
+  if (i === 0 && bar % 2 === 0) {
+    const f = mtof(degree(sng, chord + 4, 0));
+    tone({ t, type: 'sine', f0: f, f1: f * 1.5, sweep: spb * 6, a: spb * 3, dur: spb * 10, peak: 0.06, out: musicBus, send: 0.6 });
+    tone({ t: t + spb * 8, type: 'sine', f0: f * 1.5, f1: f * 0.9, sweep: spb * 6, a: spb, dur: spb * 6, peak: 0.04, out: musicBus, send: 0.6 });
+  }
+  if (i === 8 && bar % 2 === 1) tone({ t, type: 'sine', f0: 1568, dur: 0.5, peak: 0.05, out: musicBus, send: 0.8 });
+}
+function hoho(t, i, s, sng, chord, spb) {   // Santa-Tron's malfunctioning laugh closes every 4th bar
+  if (Math.floor(s / 16) % 4 === 3 && (i === 10 || i === 12 || i === 14)) {
+    const f = mtof(degree(sng, chord, 0)) * (i === 14 ? 0.75 : 1);
+    tone({ t, type: 'square', f0: f, f1: f * 0.8, sweep: spb * 1.5, dur: spb * 1.5, peak: 0.03, filter: 1400, q: 6, out: musicBus, detune: 25 });
+  }
+}
+function glitch(t, i, s, sng, chord, spb) {   // stutters, and a bit-crushed dive at the end of the phrase
+  if (hash(s * 5 + 1) < 0.07) {
+    const f = mtof(degree(sng, chord + Math.floor(hash(s) * 7), 2));
+    for (let k = 0; k < 4; k++) tone({ t: t + k * spb / 4, type: 'square', f0: f, dur: spb / 6, peak: 0.02, filter: 6000, out: musicBus });
+  }
+  if (Math.floor(s / 16) % 4 === 3 && i === 12) {
+    tone({ t, type: 'square', f0: 2400, f1: 60, sweep: spb * 4, dur: spb * 4, peak: 0.03, filter: 5000, q: 8, out: musicBus, send: 0.3 });
+  }
+}
+function meltdown(t, i, s, sng, chord, spb) {   // two-tone klaxon + Geiger counter crackle
+  if (i === 0 || i === 8) {
+    const f = (i === 0 ? 880 : 659) * (Math.floor(s / 16) % 2 ? 1.06 : 1);
+    tone({ t, type: 'square', f0: f, dur: spb * 7, a: 0.02, peak: 0.016, filter: 2200, q: 3, out: musicBus, send: 0.2 });
+  }
+  if (hash(s * 11 + 3) < 0.3) noise({ t: t + hash(s) * spb, dur: 0.008, peak: 0.06, type: 'highpass', f0: 4000, out: musicBus });
+}
+
 // One 16th-note step. Bars are 16 steps; each chord lasts one bar.
 function playStep(s, t, spb) {
-  const sng = song(), b = boss();
+  const sng = song();
   const barN = Math.floor(s / 16), bar = barN % sng.prog.length, i = s % 16;
   const chord = sng.prog[bar];
   const rebooting = rt.rebootT > 0;
@@ -377,38 +482,32 @@ function playStep(s, t, spb) {
 
   if (i === 0) pad(t, [degree(sng, chord), degree(sng, chord + 2), degree(sng, chord + 4)], spb * 16, sng.pad);
 
-  // Bass (boss fights add driving 8ths on top of the song's own line).
   const bc = at(sng.bass.pat, i);
   if (bc !== '.') voice(t, degree(sng, chord + (bc === 'f' ? 4 : 0), sng.bass.oct ?? -2) + (bc === 'o' ? 12 : 0), sng.bass, spb);
-  else if (b && i % 2 === 0) voice(t, degree(sng, chord, sng.bass.oct ?? -2), { ...sng.bass, dur: 0.9 }, spb, 0.7);
 
   if (rebooting) return;
 
   if (sng.stab && at(sng.stab.pat, i) === 'x') {
-    for (const d of [0, 2, 4]) voice(t, degree(sng, chord + d), { ...sng.stab, dur: sng.stab.dur || 0.6 }, spb);
+    for (const d of sng.stab.degs || [0, 2, 4]) voice(t, degree(sng, chord + d), { ...sng.stab, dur: sng.stab.dur || 0.6 }, spb);
   }
   if (sng.lead) {
     const line = sng.lead.bars[barN % sng.lead.bars.length], c = at(line, i);
-    if (c !== '.') voice(t, degree(sng, chord + +c, 1), sng.lead, spb, b ? 1.3 : 1);
-  }
-  if (b) {   // boss arpeggio: urgent 16ths over the zone's chords
-    const a = [0, 2, 4, 7, 4, 2, 4, 9][i % 8];
-    tone({ t, type: sng.lead ? sng.lead.wave : 'square', f0: mtof(degree(sng, chord + a, 1)), dur: spb * 1.2, peak: 0.022,
-      filter: 3200, out: musicBus, send: 0.3 });
+    if (c !== '.') voice(t, degree(sng, chord + +c, 1), sng.lead, spb);
   }
   if (sng.extra) sng.extra(t, i, s, sng, chord, spb);
 
-  // Drums: the song's own groove, reinforced with four-on-the-floor + backbeat in boss fights.
-  const d = sng.drums;
+  // Drums (boss themes hit the kick a little harder).
+  const d = sng.drums, hard = bossStage();
   const k = at(d.kick, i), sn = at(d.snare, i), h = at(d.hat, i);
-  if (k !== '.' || (b && i % 4 === 0)) kick(t, k === 'o' ? 0.22 : b ? 0.45 : 0.32);
-  if (sn === 'x' || (b && (i === 4 || i === 12))) snare(t);
+  if (k !== '.') kick(t, k === 'o' ? 0.22 : hard ? 0.45 : 0.32);
+  if (sn === 'x') snare(t);
   else if (sn === 'c') clap(t);
   else if (sn === 'r') rim(t);
+  else if (sn === 't') tom(t, i === 15 ? 82 : 110);
   if (h === 'x') hat(t);
   else if (h === 'o') hat(t, 0.035, true);
   else if (h === 's') shaker(t);
-  else if (b && i % 2 === 0) hat(t, 0.025);
+  else if (h === 'b') bells(t);
 }
 
 function scheduler() {
@@ -417,7 +516,10 @@ function scheduler() {
   const ahead = document.hidden ? 1.6 : 0.2;
   if (nextStep < ctx.currentTime) nextStep = ctx.currentTime + 0.05;
   while (nextStep < ctx.currentTime + ahead) {
-    const sng = song(), spb = 60 / (sng.bpm * (boss() ? 1.15 : 1)) / 4;
+    // Restart from bar one whenever the song changes (new zone, boss stage reached or left).
+    const key = (bossStage() ? 'boss:' : '') + zoneKind();
+    if (key !== songKey) { songKey = key; step = 0; }
+    const sng = song(), spb = 60 / sng.bpm / 4;
     playStep(step++, nextStep, spb);
     nextStep += spb;
   }
@@ -431,10 +533,3 @@ function startMusic() {
 // Muffle the music while the drone reboots.
 on('death', () => { if (ctx) musicFilter.frequency.setTargetAtTime(500, ctx.currentTime, 0.3); });
 on('revive', () => { if (ctx) musicFilter.frequency.setTargetAtTime(18000, ctx.currentTime, 0.5); });
-// Restart the bar on zone change so the new song starts cleanly.
-let lastKind = null;
-on('spawn', () => {
-  const k = ZONES[zoneOf(state.lvl)].art.kind;
-  if (lastKind && k !== lastKind) step = 0;
-  lastKind = k;
-});

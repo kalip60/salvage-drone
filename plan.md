@@ -173,7 +173,8 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 - Signature parts never get auto-salvaged: with full cargo they replace the weakest ordinary part
   (online and offline).
 - Save v2 → v3: adds `farm` and `mastery`; bosses the save has already beaten start at 1 kill.
-- **Loot table redesign** *(2026-12-01)*: wide modal with a 10-stage strip for the zone, chips (drop
+- **Loot table redesign** *(2026-12-01)*: wide modal with zone tabs and a Regular stages / Boss switch
+  (regular odds shown for your current stage in that zone, else the furthest reached), chips (drop
   chance, part level, elite bonus), one card per slot (the arm card splits by damage type and each
   card shows your equipped rarity), rarity as one stacked bar, and the zone boss's signature parts on
   every stage of the zone, each with its slot, damage type, perk and per-item chance. A signature part

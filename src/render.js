@@ -715,24 +715,36 @@ function sigCard(key, chance) {
     </div>
   </div>`;
 }
+// The regular stage a zone's loot table shows: where you are if you're in that zone, else the furthest
+// stage reached there (rarity odds creep up a little each stage), else its first stage.
+const lootStageOf = zi => {
+  if (zoneOf(state.lvl) === zi && stageOf(state.lvl) < 10) return state.lvl;
+  return Math.max(zi * 10 + 1, Math.min(zi * 10 + 9, state.maxLvl));
+};
+// `lvl` picks the zone and the view: the boss (stage 10) or the regular stages (any other).
 export function lootModal(lvl = state.lvl) {
   lvl = Math.max(1, Math.min(MAX_LVL, lvl));
+  if (stageOf(lvl) !== 10) lvl = lootStageOf(zoneOf(lvl));
   const zi = zoneOf(lvl), z = ZONES[zi], bossLvl = zi * 10 + 10;
   const tier = masteryTier(state.mastery[zi] || 0);
   const t = lootTable(lvl, stageOf(lvl) === 10 ? tier : 0);
   const bt = t.boss ? t : lootTable(bossLvl, tier);
   const find = calcStats().find;
-  const elite = isElite(lvl) ? eliteOf(zi) : null;
-  const foe = t.boss ? `${z.boss.icon} ${z.boss.name}`
-    : elite ? `★ ${elite.icon} ${elite.name} <span class="muted">(elite, weak to ${DMG[elite.weak].icon})</span>` : z.enemies.map(e => e.icon).join(' ');
-  const locked = lvl > state.maxLvl;
+  const elite = t.boss ? null : eliteOf(zi);
+  const foe = t.boss ? `${z.boss.icon} ${z.boss.name} · stage 10`
+    : `Stages 1–9 · ${z.enemies.map(e => e.icon).join(' ')}${elite ? ` · <span class="muted">★ ${elite.icon} ${elite.name} at stage ${ELITE_STAGE}</span>` : ''}`;
+  const locked = (t.boss ? bossLvl : zi * 10 + 1) > state.maxLvl;
 
-  // Stage strip: the zone's ten stages, the boss last.
-  const strip = Array.from({ length: 10 }, (_, i) => {
-    const l = zi * 10 + i + 1;
-    const cls = (l === lvl ? ' on' : '') + (l > state.maxLvl ? ' locked' : '') + (i === 9 ? ' boss' : isElite(l) ? ' elite' : '');
-    return `<button class="lt-pip${cls}" data-action="lootStage" data-lvl="${l}" title="${stageLabel(l)}">${i === 9 ? z.boss.icon : isElite(l) ? '★' : i + 1}</button>`;
+  // Zone tabs (they keep the Regular / Boss view), then the switch between the two.
+  const tabs = ZONES.map((zz, i) => {
+    const cls = (i === zi ? ' on' : '') + (i * 10 + 1 > state.maxLvl ? ' locked' : '');
+    return `<button class="lt-ztab${cls}" data-action="lootStage" data-lvl="${t.boss ? i * 10 + 10 : lootStageOf(i)}" title="${zz.name}">
+      <span class="lt-zicon">${zz.icon}</span><span class="lt-zname">${zz.name}</span></button>`;
   }).join('');
+  const seg = `<div class="lt-seg">
+    <button class="${t.boss ? '' : 'on'}" data-action="lootStage" data-lvl="${lootStageOf(zi)}">Regular stages</button>
+    <button class="${t.boss ? 'on' : ''}" data-action="lootStage" data-lvl="${bossLvl}">${z.boss.icon} Boss</button>
+  </div>`;
 
   // Part types: one card per slot; the arm card lists its damage types.
   const bySlot = {};
@@ -765,7 +777,6 @@ export function lootModal(lvl = state.lvl) {
     ${bt.sigs.map(k => sigCard(k, each)).join('')}
     <div class="lt-mastery"><span>🏅 ${masteryLabel(zi)}</span>
       <span class="muted">Each tier (${MASTERY.join(' / ')} kills) raises boss rarity odds and the signature chance.</span></div>
-    ${t.boss ? '' : `<button class="mini" data-action="lootStage" data-lvl="${bossLvl}">View the boss's loot ▶</button>`}
   </section>`;
 
   const dropTxt = t.boss ? '100%' : pct(dropChanceWith(t, find));
@@ -774,14 +785,11 @@ export function lootModal(lvl = state.lvl) {
     <div class="lt-chip"><span class="muted">Part level</span><b>L${partLevel(lvl)}</b>${t.boss ? `<small class="muted">+${BOSS_ILVL} for bosses</small>` : ''}</div>
     ${elite ? `<div class="lt-chip elite"><span class="muted">★ First defeat</span><b>${eliteBeaten(zi) ? `done · ${fmt(state.elites[zi])}×` : `${RARITIES[ELITE_MIN_RARITY].name}+`}</b><small class="muted">${eliteBeaten(zi) ? 'bonus collected' : `guaranteed, +${ELITE_ILVL} levels`}</small></div>` : ''}
   </div>`;
-  const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : 'this stage'}</button>` : '';
+  const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : `stage ${stageOf(lvl)}`}</button>` : '';
   showModal(`<h2>🎁 Loot table</h2>
-    <div class="lt-nav">
-      <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''} title="Previous stage">◀</button>
-      <div class="lt-zone"><b>${z.icon} ${z.name}</b><div class="lt-strip">${strip}</div></div>
-      <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''} title="Next stage">▶</button>
-    </div>
-    <p class="lt-foe">Stage ${stageOf(lvl)}/10 · ${foe}${locked ? ' · <span class="muted">🔒 not reached yet</span>' : ''}</p>
+    <div class="lt-ztabs">${tabs}</div>
+    ${seg}
+    <p class="lt-foe">${foe}${locked ? ' · <span class="muted">🔒 not reached yet</span>' : ''}</p>
     ${chips}
     <div class="lt-grid">
       <section class="lt-col">
@@ -790,7 +798,7 @@ export function lootModal(lvl = state.lvl) {
         <h3>Rarity</h3>
         <div class="lt-stack">${stack}</div>
         <div class="lt-legend">${legend}</div>
-        <p class="muted lt-note">Odds are per part dropped. Arms are split by damage type.</p>
+        <p class="muted lt-note">Odds are per part dropped. Arms are split by damage type.${t.boss ? '' : ` Rarity odds improve a little each stage; shown for stage ${stageOf(lvl)}.`}</p>
       </section>
       ${sigs}
     </div>

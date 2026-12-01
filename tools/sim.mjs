@@ -4,7 +4,11 @@
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
 //                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
-//                      [--bot optimiser|sig|casual|all]
+//                      [--bot optimiser|sig|casual|all] [--no-power]
+//
+// Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
+// parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
+// toughness. The per-gate report prints the factors; --seeds prints each layer's median share per zone.
 //
 // Bots (plan 6.1) — how the player plays:
 //   optimiser  does everything: upgrades cheapest-first with all its scrap, boss loadout, retune/re-forge
@@ -72,6 +76,10 @@ let run = null;
 on('kill', e => { if (run && e.boss && e.lvl === MAX_LVL) run.finished = true; });
 on('escape', () => { if (run) run.escapes++; });
 on('loot', it => { if (run && it.sig) run.sigs++; });
+// How each part came in (item level, damage type), so the power breakdown can undo re-forge and retune.
+const noteOrigin = it => { if (run && it && !run.origin[it.id]) run.origin[it.id] = { lvl: it.lvl, dmg: it.dmg }; };
+on('loot', noteOrigin);
+on('newItem', noteOrigin);
 
 // ---------------- The bot ----------------
 const owned = () => [...state.inv, ...Object.values(state.equipped).filter(Boolean)];
@@ -102,6 +110,58 @@ const ready = (lvl, gear) => {
   return f.ttk < 0.85 * Math.min(f.limit, f.survive);
 };
 const snapshot = gear => structuredClone(gear);
+
+// ---------------- Power breakdown (plan 6.2) ----------------
+// The gear that broke a gate, rebuilt layer by layer: the drone's level with no parts, + the parts as they
+// dropped (drop item level and damage type, no upgrades, no perks), + Workshop (re-forge and retune),
+// + upgrades, + signature perks, + grafts. Each layer's factor is how much it multiplies damage (DPS
+// against the gate) and toughness (seconds to lose all HP, regen ignored).
+const LAYERS = ['parts', 'workshop', 'upgrades', 'sigPerks', 'grafts'];
+const LAYER_NAME = { level: 'level', parts: 'parts', workshop: 're-forge', upgrades: 'upgrades', sigPerks: 'sig perks', grafts: 'grafts' };
+function asLayer(it, upto) {
+  const n = LAYERS.indexOf(upto), o = run.origin[it.id], x = { ...it, stats: { ...it.stats } };
+  if (n < LAYERS.indexOf('workshop') && o) {
+    if (o.lvl < it.lvl) {
+      const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(o.lvl);
+      for (const k in x.stats) if (from[k]) x.stats[k] *= to[k] / from[k];
+      x.lvl = o.lvl;
+    }
+    if (o.dmg) x.dmg = o.dmg;
+  }
+  if (n < LAYERS.indexOf('upgrades')) x.up = 0;
+  if (n < LAYERS.indexOf('sigPerks')) delete x.sig;
+  if (n < LAYERS.indexOf('grafts')) delete x.graft;
+  return x;
+}
+function power(stage, gear, level) {
+  const z = ZONES[zoneOf(stage)];
+  const e = sim.makeEnemy(stage, true, stageOf(stage) === 10 ? z.boss : z.enemies[0]);
+  const measure = (g, L = level) => {
+    const s = sim.calcStats(g, L), f = sim.fightEstimate(stage, s);
+    return { dmg: e.maxHp / f.ttk, tough: s.hp / (sim.takenDamage(s, e) / e.interval) };
+  };
+  // From a level-1 drone with no parts, so the drone's own levels count as a layer too.
+  const steps = [['start', measure({}, 1)], ['level', measure({})]];
+  for (const l of LAYERS) {
+    const g = {};
+    for (const slot in gear) if (gear[slot]) g[slot] = asLayer(gear[slot], l);
+    steps.push([l, measure(g)]);
+  }
+  const out = {};
+  for (let i = 1; i < steps.length; i++) out[steps[i][0]] = { dmg: steps[i][1].dmg / steps[i - 1][1].dmg, tough: steps[i][1].tough / steps[i - 1][1].tough };
+  return out;
+}
+const STEPS = ['level', ...LAYERS];
+// Each layer's share of the total gain, in log terms (a ×4 and a ×2 layer split 2:1).
+function shares(p, k) {
+  const total = STEPS.reduce((n, l) => n + Math.log(Math.max(p[l][k], 1e-9)), 0) || 1;
+  return Object.fromEntries(STEPS.map(l => [l, Math.log(Math.max(p[l][k], 1e-9)) / total]));
+}
+// The gear the bot fights a gate with (the casual bot has no boss loadout: its farm set).
+const gateGear = stage => (BOT.loadouts ? bestGear(stage) : bestGear(null));
+const fx = v => (Math.abs(v - 1) < 0.005 ? '—' : `×${v < 10 ? v.toFixed(2) : v.toFixed(0)}`);
+const pct = v => (Math.abs(v) < 0.005 ? '—' : `${Math.round(v * 100)}%`);
+const powerLine = (p, k) => STEPS.map(l => `${LAYER_NAME[l]} ${fx(p[l][k])}`).join(' · ');
 
 // Gates: note when we get stuck, farm the suggested target, retry when ready.
 function gateStep(t) {
@@ -263,7 +323,7 @@ function simulate(policyName, seed = SEED) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -296,7 +356,7 @@ function simulate(policyName, seed = SEED) {
       const grafted = g.pool.map(old => { const now = sim.ownedPart(old.id); return now ? { ...old, graft: now.graft } : old; });
       const hydroAlone = !g.okAtStart && !levelsAlone && wins(grafted);
       const grafts = Object.values(state.equipped).filter(it => it && it.graft).length;
-      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, outpostAlone, hydroAlone, grafts, okAtStart: g.okAtStart, farmed: g.farmed });
+      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, outpostAlone, hydroAlone, grafts, okAtStart: g.okAtStart, farmed: g.farmed, power: power(g.stage, gateGear(g.stage), state.level) });
       run.gate = null;
     }
     if (t - lastProgressT > wallAfter) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT });
@@ -326,7 +386,7 @@ function simulate(policyName, seed = SEED) {
   }
   if (run.finished) { run.milestones[ZONES.length] = t; progress(); }
   if (t - lastProgressT > wallAfter && !run.finished) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT, open: true });
-  if (run.gate) run.gates.push({ stage: run.gate.stage, dur: t - run.gate.from, open: true, farmed: run.gate.farmed });
+  if (run.gate) run.gates.push({ stage: run.gate.stage, dur: t - run.gate.from, open: true, farmed: run.gate.farmed, power: power(run.gate.stage, gateGear(run.gate.stage), state.level) });
   record();
   const eq = Object.values(state.equipped).filter(Boolean);
   const drone = { level: state.level, up: Math.round(eq.reduce((n, it) => n + it.up, 0) / (eq.length || 1)), sigs: eq.filter(it => it.sig).length };
@@ -355,6 +415,17 @@ if (args.seeds) {
     if (BOT.stuckUpgrade) console.log(`  had to upgrade when stuck: ${rs.filter(r => r.stuckGates).length}/${rs.length} runs, ${rs.reduce((n, r) => n + r.stuckGates, 0)} gates, ${rs.reduce((n, r) => n + r.stuckUps, 0)} upgrades`);
     console.log(`  zones: ${ZONES.map((zz, i) => `${zz.name} ${zone(i + 1)}`).join(' · ')}`);
     console.log(`  gates ${gates.length} · levels alone ${gates.filter(g => g.levelsAlone).length} · Outpost alone ${gates.filter(g => g.outpostAlone).length} · Hydroponics alone ${gates.filter(g => g.hydroAlone).length} · longest gate ≤ ${Math.round(Math.max(...longest) * 100)}% (median ${Math.round(med(longest) * 100)}%)`);
+    // Power breakdown (plan 6.2): median share of the gain per layer, for the boss gates of each zone.
+    if (!args['no-power']) for (const k of ['dmg', 'tough']) {
+      console.log(`  ${k === 'dmg' ? 'damage' : 'toughness'} share at boss gates  ${STEPS.map(l => LAYER_NAME[l].padStart(10)).join('')}   total`);
+      for (let z = 0; z < ZONES.length; z++) {
+        const ps = gates.filter(g => g.power && zoneOf(g.stage) === z && stageOf(g.stage) === 10).map(g => g.power);
+        if (!ps.length) continue;
+        const sh = ps.map(p => shares(p, k));
+        const total = med(ps.map(p => STEPS.reduce((n, l) => n * p[l][k], 1)));
+        console.log(`    ${ZONES[z].name.padEnd(30)}${STEPS.map(l => pct(med(sh.map(s => s[l]))).padStart(10)).join('')}   ×${fmt(total)} (${ps.length})`);
+      }
+    }
     const flagged = rs.flatMap((r, i) => r.gates.filter(g => g.hydroAlone).map(g => `seed ${seeds[i]} ${stageName(g.stage)} (${fmtTime(g.dur)})`));
     if (flagged.length) console.log(`  Hydroponics alone: ${flagged.join(', ')}`);
     const tot = k => rs.reduce((n, r) => n + r[k], 0);
@@ -400,6 +471,7 @@ for (const r of results) {
   if (args.quiet) continue;
   for (const g of r.gates) {
     console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.outpostAlone || g.hydroAlone ? ` — ${[g.outpostAlone && 'OUTPOST', g.hydroAlone && 'HYDROPONICS'].filter(Boolean).join(' or ')} ALONE would do` : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
+    if (g.power) console.log(`      damage    ${powerLine(g.power, 'dmg')}\n      toughness ${powerLine(g.power, 'tough')}`);
   }
 }
 

@@ -752,9 +752,34 @@ checks into `tools/sim.mjs` first, so "~3 h" becomes targets the sim checks, the
 - Idea for 6.6: if the retune slows the curve, it has to slow re-forge too (cap, cost), or the sig
   player stays at ~1h30m while the optimiser goes to 3 h.
 
-### 6.2 Power breakdown per gate
-The drone's damage and HP when stuck, split into level, base part stats, upgrades, re-forge, signature
-perks and grafts, so it's clear which number to turn.
+### 6.2 Power breakdown per gate ✅
+Each gate stores the gear that broke it, rebuilt layer by layer from a level-1 drone with no parts:
+**level** (the drone's own) → **parts** as they dropped (drop item level and damage type) → **re-forge**
+(and retune) → **upgrades** → **signature perks** → **grafts**. Each layer is a factor on **damage** (DPS
+against the gate) and **toughness** (seconds to lose all HP, regen ignored). The gate report prints the
+factors per gate; `--seeds` prints each layer's median share of the gain (log terms) at each zone's boss.
+`--no-power` hides it.
+
+**Found (seeds 1–16, active, boss gates; damage / toughness share):**
+
+| | level | parts | re-forge | upgrades | sig perks | grafts |
+|---|---|---|---|---|---|---|
+| optimiser, Dead Mall → Reactor | 35% / 33% | 50% / 60% | 5–9% / — | 5% / 5–9% | ≤ 2% | — |
+| sig, Dead Mall → Reactor | 32–36% / 25% | 30–55% / 8–19% | 7–27% / **41–54%** | 1–3% / 7–10% | 3–6% / 2–3% | — |
+| casual, Dead Mall → Reactor | 45–55% / 45–49% | 34–40% / 35–52% | — | 13% / 0–23% | — | — |
+
+- **Parts and level do most of the work** (~85% for the optimiser). Both follow item level / drone
+  level, so the curve lives in three numbers: part stats per item level (`SLOTS[].stats`), drone stats
+  per level, and enemy HP/ATK per stage. Slowing those is "slowing the whole curve".
+- ⚠️ **Upgrades are ~5% of power for 92% of the optimiser's scrap.** +10 per part is only ×2 stats, against
+  ×1,000–40,000 total gains. Upgrades are a weak sink, which is why the sig bot (no upgrades) is faster.
+- **Re-forge is the sig bot's toughness** (41–54% from the Dead Mall on): it lifts old signature chassis,
+  core and sensor parts to the boss-drop level. The optimiser only re-forges its arm, so re-forge barely
+  shows for it.
+- Signature perks add 2–6%, grafts ~0 (no sockets on signature parts, few grafts at all).
+- How to read it: shares are order-dependent (each layer is added on top of the earlier ones) and enemy
+  DEF makes low-stat layers look small, so "parts" also absorbs the jump past enemy DEF. The medians
+  don't sum to 100%.
 
 ### 6.3 System knockouts
 One run per system removed (upgrades, fusing, buildings, re-forge, greenhouse), reporting how much

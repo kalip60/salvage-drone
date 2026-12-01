@@ -339,20 +339,25 @@ const pool = (x, y, r, o = .3) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${
 const SPR = {};
 
 SPR.workshop = () => {
-  let s = shadow(-100, 200, 30, 96);
-  // lean-to annex
-  s += box(-100, 54, 22, 62, C.steelT, C.steelF) + `<path d="M-96 -64 H-50 M-96 -46 H-50" stroke="${OL}" stroke-opacity=".25" stroke-width="2"/>`;
-  s += `<rect x="-90" y="-18" width="16" height="10" fill="#e8b860" stroke="${OL}" stroke-width="2"/>`;
-  // shipping container
-  s += box(-48, 146, 30, 96, C.rustT, C.rustF);
-  for (let x = -40; x < 94; x += 8) s += `<line x1="${x}" y1="-122" x2="${x}" y2="-34" stroke="#000" stroke-opacity=".15" stroke-width="2"/>`;
-  s += `<text x="25" y="-60" text-anchor="middle" font-family="Russo One" font-size="15" letter-spacing="2" fill="#f2d2a8" opacity=".38">WORKSHOP</text>`;
-  s += `<rect x="-34" y="-112" width="34" height="22" rx="2" fill="#2a1a10" stroke="${OL}" stroke-width="2.5"/><rect x="-31" y="-109" width="28" height="16" fill="#ffb020" opacity=".3" class="flicker"/>`;
-  s += `<circle cx="72" cy="-104" r="10" fill="${C.darkT}" stroke="${OL}" stroke-width="3"/><circle cx="72" cy="-104" r="4.5" fill="${OL}"/>`;
-  s += `<g transform="translate(72 -108)"><circle r="8" fill="#8a9098" class="smoke"/><circle r="7" fill="#8a9098" class="smoke s2"/></g>`;
-  // open door with forge light spilling out
-  s += `<rect x="-8" y="-26" width="66" height="26" fill="#1a0e07" stroke="${OL}" stroke-width="2.5"/><ellipse cx="25" cy="-10" rx="26" ry="12" fill="url(#gFire)" opacity=".8" class="flicker"/>`;
-  s += pool(25, 12, 46, .35);
+  // Quonset hut: a half-cylinder steel roof seen from above, same steel family as the Recycler and the Bay.
+  let s = shadow(-84, 168, 34, 96);
+  s += `<defs><linearGradient id="tQuon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3e4650"/><stop offset=".3" stop-color="#d6dde4"/><stop offset=".55" stop-color="#9aa5b1"/><stop offset="1" stop-color="#353d47"/></linearGradient></defs>`;
+  s += `<rect x="-82" y="-130" width="164" height="98" rx="14" fill="url(#tQuon)" stroke="${OL}" stroke-width="4"/>`;
+  for (let y = -118; y < -40; y += 13) s += `<line x1="-80" y1="${y}" x2="80" y2="${y}" stroke="${OL}" stroke-opacity=".3" stroke-width="2"/>`;
+  s += `<path d="M-38 -126 V-40" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/>`;
+  // one patched rust plate, a warm skylight, a vent
+  s += `<rect x="28" y="-110" width="30" height="24" rx="2" fill="${C.rustT}" stroke="${OL}" stroke-width="2.5"/>` + rivets([[32, -106], [54, -106], [32, -90], [54, -90]]);
+  s += `<rect x="-64" y="-116" width="24" height="18" rx="3" fill="#2a1a10" stroke="${OL}" stroke-width="2.5"/><rect x="-61" y="-113" width="18" height="12" rx="1.5" fill="#ffd98a" opacity=".45" class="flicker"/>`;
+  s += `<circle cx="-10" cy="-66" r="8" fill="${C.darkT}" stroke="${OL}" stroke-width="3"/><circle cx="-10" cy="-66" r="3.5" fill="${OL}"/><g transform="translate(-10 -70)"><circle r="6" fill="#8a9098" class="smoke"/></g>`;
+  // arched gable front with a roll-up door and the forge glow inside
+  s += `<path d="M-82 0 V-22 Q-82 -44 -58 -44 H58 Q82 -44 82 -22 V0 Z" fill="${C.steelF}" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>`;
+  s += `<path d="M-76 -22 Q-76 -38 -58 -38 H40" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/>`;
+  s += `<rect x="-26" y="-30" width="52" height="30" rx="3" fill="#1a0e07" stroke="${OL}" stroke-width="3"/><ellipse cx="0" cy="-8" rx="20" ry="9" fill="url(#gFire)" opacity=".55" class="flicker"/>`;
+  s += `<rect x="-30" y="-36" width="60" height="8" rx="3" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<rect x="40" y="-30" width="26" height="14" rx="2" fill="#ffd98a" opacity=".75" stroke="${OL}" stroke-width="2.5"/>`;
+  // small wrench sign instead of a painted name
+  s += `<rect x="-70" y="-32" width="28" height="20" rx="3" fill="#241a10" stroke="${OL}" stroke-width="2.5"/>` + ostroke('M-63 -16 L-51 -27', '#e0a848', 2.2) + `<circle cx="-50" cy="-28" r="3" fill="none" stroke="#e0a848" stroke-width="2"/>`;
+  s += pool(0, 12, 40, .28);
   // anvil and bench outside
   s += at(-24, 16, `<path d="M-10 -6 H12 L8 0 H-6 Z" fill="${C.steelF}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><rect x="-12" y="-11" width="26" height="6" rx="2" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`);
   s += `<g class="sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round"><path d="M-24 3 l-6 -8 M-20 3 l3 -9 M-16 5 l8 -4"/></g>`;
@@ -471,7 +476,7 @@ const DEC = {
 const W = 1200, H = 760, CX = 600, CY = 380, RX = 470, RY = 350;
 
 const PLOTS = [
-  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 335, y: 290, lv: 2, max: 5, badge: [92, -132], open: true },
+  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 335, y: 290, lv: 2, max: 5, badge: [82, -130], open: true },
   { id: 'recycler', name: 'Recycler', icon: '♻️', x: 850, y: 300, lv: 1, max: 5, building: true, badge: [92, -150], open: true },
   { id: 'dock', name: 'Drone Dock', icon: '🛸', x: 600, y: 470, badge: null, open: true },
   { id: 'empty', name: 'Empty plot', icon: '🏗️', x: 600, y: 170, badge: [72, -100], empty: true, pop: 'Cleared ground for a future building. New buildings arrive with later updates.' },
@@ -479,7 +484,7 @@ const PLOTS = [
   { id: 'bay', name: 'Expedition Bay', icon: '🚚', x: 850, y: 614, locked: true, pop: 'Phase 6: send scavenger sub-drones on timed runs for crafting materials.' },
 ];
 // click areas per sprite (x, y, w, h in local coords), kept tight so neighbours don't steal clicks
-const HIT = { workshop: [-106, -132, 250, 152], recycler: [-152, -158, 290, 172], dock: [-100, -180, 225, 185],
+const HIT = { workshop: [-110, -136, 254, 156], recycler: [-152, -158, 290, 172], dock: [-100, -180, 225, 185],
   empty: [-84, -108, 168, 118], hydro: [-94, -152, 188, 160], bay: [-102, -144, 205, 152] };
 
 function buildMap() {

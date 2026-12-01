@@ -155,3 +155,9 @@ on('levelUp', fxLevelUp);
 on('loot', fxLoot);
 on('salvage', n => fxCoins(null, n));
 on('travel', () => $('enemyUnit').classList.add('dead'));
+on('escape', () => {
+  fxNumber('ESCAPED!', 'enemyUnit', 'taken');
+  const unit = $('enemyUnit');
+  unit.classList.remove('enter');
+  unit.classList.add('dead');
+});

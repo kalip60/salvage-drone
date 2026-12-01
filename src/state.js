@@ -1,11 +1,22 @@
-// Persistent game state + save/load. `state` is a live binding: importers always see the
-// current object, even after load() replaces it.
+// Persistent game state, save/load, migrations and export/import.
+// `state` is a live binding: importers always see the current object, even after load() replaces it.
 
+import { LOADOUT_COUNT } from './data.js';
+
+// The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
+export const BACKUP_KEY = SAVE_KEY + '-backup';
+export const CURRENT_V = 2;
+const EXPORT_PREFIX = 'SD1:';
+
+const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
+const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
+export const newLoadouts = () =>
+  Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
 
 export function newState() {
   return {
-    v: 1,
+    v: CURRENT_V,
     scrap: 0,
     level: 1,
     xp: 0,
@@ -14,11 +25,15 @@ export function newState() {
     kills: 0,
     autoAdvance: true,
     autoSalvage: 0,  // salvage drops with rarity index below this
-    equipped: { chassis: null, arm: null, core: null, sensor: null, utility: null },
+    equipped: emptyParts(),
     inv: [],
     nextId: 1,
+    loadouts: newLoadouts(),
+    activeLoadout: null,          // index of the last loadout applied, or null
+    wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
     totalKills: 0,
     bossKills: 0,
+    bossEscapes: 0,
     deaths: 0,
     salvaged: 0,
     playTime: 0,
@@ -31,6 +46,34 @@ export let state = newState();
 
 export function setState(s) { state = s; }
 
+// ---- Migrations: MIGRATIONS[n] upgrades a v-n save to v-(n+1). Never edit a shipped step. ----
+const MIGRATIONS = {
+  // v2: loadouts, wall tracking, boss escapes. All new top-level fields — defaults fill them in,
+  // this step only exists so the chain is explicit.
+  1: s => { s.loadouts = newLoadouts(); s.activeLoadout = null; },
+};
+
+// Turn any parsed save object into a complete current-version state. Throws on garbage.
+export function migrate(data) {
+  if (!data || typeof data !== 'object' || typeof data.v !== 'number' || !Array.isArray(data.inv) ||
+      !data.equipped || typeof data.equipped !== 'object') {
+    throw new Error('This does not look like a Salvage Drone save.');
+  }
+  if (data.v > CURRENT_V) throw new Error('This save is from a newer version of the game.');
+  for (let v = data.v; v < CURRENT_V; v++) {
+    MIGRATIONS[v](data);
+    data.v = v + 1;
+  }
+  const s = Object.assign(newState(), data);
+  s.equipped = Object.assign(emptyParts(), data.equipped);
+  s.loadouts = newLoadouts().map((d, i) => {
+    const l = data.loadouts && data.loadouts[i];
+    return l ? { ...d, ...l, parts: Object.assign(emptyParts(), l.parts) } : d;
+  });
+  s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
+  return s;
+}
+
 export function save() {
   state.lastSave = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
@@ -42,13 +85,37 @@ export function load() {
   if (!raw) return false;
   try {
     const data = JSON.parse(raw);
-    const s = Object.assign(newState(), data);
-    s.equipped = Object.assign(newState().equipped, data.equipped);
-    state = s;
+    if (typeof data.v === 'number' && data.v < CURRENT_V) {
+      try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) { /* ignore */ }
+    }
+    state = migrate(data);
     return true;
   } catch (e) { return false; }
 }
 
 export function clearSave() {
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+}
+
+// ---- Export / import: "SD1:" + base64(UTF-8 JSON) ----
+const toB64 = str => {
+  let bin = '';
+  for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+const fromB64 = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+
+export function exportSave() {
+  return EXPORT_PREFIX + toB64(JSON.stringify({ ...state, lastSave: Date.now() }));
+}
+
+// Returns a migrated state object; throws an Error with a player-friendly message.
+export function parseImport(text) {
+  const str = String(text || '').replace(/\s+/g, '');
+  if (!str.startsWith(EXPORT_PREFIX)) throw new Error('Save strings start with "SD1:". Copy the whole string and try again.');
+  let data;
+  try { data = JSON.parse(fromB64(str.slice(EXPORT_PREFIX.length))); } catch (e) {
+    throw new Error('That save string is damaged or incomplete.');
+  }
+  return migrate(data);
 }

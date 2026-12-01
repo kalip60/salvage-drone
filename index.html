@@ -18,7 +18,7 @@
       <div class="logo-drone" id="logoDrone"></div>
       <div class="logo-text">SALVAGE<span>DRONE</span></div>
     </div>
-    <div class="version">v0.2 · MVP</div>
+    <div class="version">v0.3 · MVP</div>
     <nav class="side-nav">
       <button class="side-item active"><span class="si-icon">🧭</span><span class="si-label">Explore</span></button>
       <button class="side-item" data-action="openStats"><span class="si-icon">📊</span><span class="si-label">Statistics</span></button>
@@ -72,6 +72,7 @@
           <div class="plate">
             <div class="plate-top"><span class="pname" id="enemyName"></span><span class="plv" id="enemyLv"></span></div>
             <div class="bar"><div class="fill ehp" id="enemyHp"></div><span class="bar-text" id="enemyHpText"></span></div>
+            <div class="bar btimer" id="bossTimerBar" hidden><div class="fill" id="bossTimer"></div><span class="bar-text" id="bossTimerText"></span></div>
           </div>
           <div class="sprite mob" id="enemySprite"></div>
           <div class="shadow"></div>
@@ -89,6 +90,7 @@
         <button class="nav" data-action="prev" title="Previous stage">◀</button>
         <div class="pips" id="pips"></div>
         <button class="nav" data-action="next" title="Next stage">▶</button>
+        <button class="mini retry" data-action="retryBoss" id="retryBoss" hidden>👑 Retry boss</button>
         <label class="switch" title="Advance automatically after clearing a stage">
           <input type="checkbox" id="autoAdv"><span class="knob"></span><span class="switch-label">Auto</span>
         </label>
@@ -119,6 +121,7 @@
         <div class="lvbadge">LV <b id="plvl2">1</b></div>
         <div class="bar xpbar"><div class="fill xp" id="xpFill"></div><span class="bar-text" id="xpText"></span></div>
       </div>
+      <div class="loadouts" id="loadouts"></div>
       <div class="doll" id="doll"></div>
     </section>
 

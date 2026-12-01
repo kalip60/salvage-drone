@@ -3,8 +3,8 @@
 
 import {
   DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, OFFLINE_CAP,
-  REBOOT_TIME, TRAVEL_TIME, zoneOf, stageOf, enemyHp, enemyAtk, killXp, killScrap, xpNeeded,
-  salvageValue, upgradeCost, itemStats,
+  REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
+  killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -18,6 +18,9 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 // ---- Runtime (not saved) ----
 export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 };
+export function resetRuntime() {
+  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 });
+}
 
 const log = (html, cls = '') => emit('log', html, cls);
 
@@ -88,6 +91,7 @@ export function makeEnemy(lvl) {
     ...t, boss, lvl, hp, maxHp: hp,
     atk: enemyAtk(lvl) * (boss ? 1.5 : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
+    timeLeft: boss ? BOSS_TIME : Infinity,
   };
 }
 
@@ -120,6 +124,10 @@ export function tick(dt) {
     playerAttack(s, e);
   }
   if (!rt.enemy) return;
+  if (e.boss) {
+    e.timeLeft -= dt;
+    if (e.timeLeft <= 0) return bossEscaped(e);
+  }
   e.timer += dt;
   if (e.timer >= e.interval) {
     e.timer -= e.interval;
@@ -131,6 +139,7 @@ export function tick(dt) {
 }
 
 export function spawn() {
+  autoSwitchLoadout();
   rt.enemy = makeEnemy(state.lvl);
   rt.lastEnemy = rt.enemy;
   rt.pTimer = 0;
@@ -166,6 +175,7 @@ function onKill(s, e) {
 
 function stageCleared(e) {
   state.kills = 0;
+  if (state.wall.lvl === state.lvl) state.wall = { lvl: 0, fails: 0 };
   if (state.lvl === state.maxLvl) {
     if (state.maxLvl < MAX_LVL) {
       state.maxLvl++;
@@ -174,15 +184,42 @@ function stageCleared(e) {
       log('☢️ The Reactor falls silent. You have cleared the dead city — for now.', 'big');
     }
   }
-  if (state.autoAdvance && state.lvl < state.maxLvl) state.lvl++;
+  if (state.autoAdvance && state.lvl < state.maxLvl && !(state.lvl + 1 === state.maxLvl && bossPaused())) state.lvl++;
 }
+
+// ---- Walls: repeated failures (deaths or boss escapes) at the same stage ----
+function recordFailure(lvl) {
+  if (state.wall.lvl === lvl) state.wall.fails++;
+  else state.wall = { lvl, fails: 1 };
+  if (bossPaused() && state.wall.fails === WALL_FAILS) {
+    const b = ZONES[zoneOf(lvl)].boss;
+    log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`, 'bad');
+  }
+}
+// The stage the player keeps failing at, or null.
+export const wallStage = () => (state.wall.fails >= WALL_FAILS && state.wall.lvl === state.maxLvl ? state.wall.lvl : null);
+// Auto-advance stops walking into the frontier boss after WALL_FAILS failures in a row.
+export const bossPaused = () =>
+  state.wall.lvl === state.maxLvl && stageOf(state.maxLvl) === 10 && state.wall.fails >= WALL_FAILS;
 
 function onDeath() {
   log(`💀 Destroyed by ${rt.enemy.name}. Rebooting…`, 'bad');
   state.deaths++;
+  recordFailure(rt.enemy.lvl);
   emit('death');
   rt.enemy = null;
   rt.rebootT = REBOOT_TIME;
+  state.kills = 0;
+  if (state.lvl > 1) state.lvl--;
+}
+
+function bossEscaped(e) {
+  log(`⏱️ <b>${e.name}</b> got away! Falling back to regroup.`, 'bad');
+  state.bossEscapes++;
+  recordFailure(e.lvl);
+  emit('escape', e);
+  rt.enemy = null;
+  rt.spawnT = TRAVEL_TIME;
   state.kills = 0;
   if (state.lvl > 1) state.lvl--;
 }
@@ -253,8 +290,9 @@ export function salvage(id) {
 }
 export function salvageBelow(r) {
   let total = 0, n = 0;
+  const keep = loadoutIds();
   state.inv = state.inv.filter(it => {
-    if (it.r <= r) { total += salvageValue(it); n++; return false; }
+    if (it.r <= r && !keep.has(it.id)) { total += salvageValue(it); n++; return false; }
     return true;
   });
   state.scrap += total;
@@ -272,26 +310,108 @@ export function upgrade(slot) {
 }
 
 // ============================================================
+//  Loadouts
+// ============================================================
+// A loadout stores item ids per slot (null = "leave whatever is equipped").
+export function loadoutIds() {
+  const ids = new Set();
+  for (const l of state.loadouts) for (const k in l.parts) if (l.parts[k] != null) ids.add(l.parts[k]);
+  return ids;
+}
+export const loadoutsUsing = id => state.loadouts.filter(l => Object.values(l.parts).includes(id));
+export const loadoutEmpty = i => Object.values(state.loadouts[i].parts).every(id => id == null);
+
+const findOwned = id =>
+  state.inv.find(it => it.id === id) || Object.values(state.equipped).find(it => it && it.id === id) || null;
+
+// Slots whose saved part no longer exists (salvaged since the set was saved).
+export function loadoutMissing(i) {
+  const l = state.loadouts[i];
+  return Object.keys(l.parts).filter(k => l.parts[k] != null && !findOwned(l.parts[k]));
+}
+
+export function saveLoadout(i) {
+  const l = state.loadouts[i];
+  for (const k in l.parts) l.parts[k] = state.equipped[k] ? state.equipped[k].id : null;
+  state.activeLoadout = i;
+  log(`💾 Saved current parts to <b>${l.name}</b>`);
+}
+
+export function applyLoadout(i, quiet = false) {
+  const l = state.loadouts[i];
+  for (const k in l.parts) {
+    const id = l.parts[k];
+    if (id == null || (state.equipped[k] && state.equipped[k].id === id)) continue;
+    if (state.inv.some(it => it.id === id)) equip(id);
+  }
+  state.activeLoadout = i;
+  if (!quiet) log(`🔁 Switched to <b>${l.name}</b>`);
+  emit('loadout', i);
+}
+
+export function clearLoadout(i) {
+  const l = state.loadouts[i];
+  for (const k in l.parts) l.parts[k] = null;
+  l.trigger = 'never';
+  if (state.activeLoadout === i) state.activeLoadout = null;
+}
+
+// Called whenever an enemy spawns; switches only when the wanted set changes, so manual
+// tweaks to the active set are respected until the next stage type.
+function autoSwitchLoadout() {
+  const want = stageOf(state.lvl) === 10 ? 'boss' : 'normal';
+  const i = state.loadouts.findIndex((l, j) => l.trigger === want && !loadoutEmpty(j));
+  if (i >= 0 && i !== state.activeLoadout) applyLoadout(i);
+}
+
+// ============================================================
 //  Offline progress
 // ============================================================
-// Estimate kill rate at the current stage, grant scrap + XP at 50% efficiency.
+// Estimate the kill rate on the current stage (never a boss: offline time farms the stage before it)
+// and grant scrap, XP and parts at 50% efficiency. No stage progress offline.
 // Returns a summary for the welcome-back screen, or null if nothing happened.
+export const OFFLINE_RATE = 0.5;
+const OFFLINE_MAX_DROPS = 1000;
+
 export function offlineProgress(now = Date.now()) {
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
   if (elapsed < 60) return null;
+  const lvl = stageOf(state.lvl) === 10 ? state.lvl - 1 : state.lvl;
   const s = calcStats();
-  const e = makeEnemy(state.lvl);
+  const e = makeEnemy(lvl);
   const dps = hitDamage(s, e).dmg * (1 + s.crit / 100) / s.interval;
   const ttk = e.maxHp / dps;
   const netIn = takenDamage(s, e) / e.interval - s.regen;
   if (netIn > 0 && ttk >= s.hp / netIn) return null;
-  const kills = Math.floor(elapsed / (ttk + TRAVEL_TIME) * 0.5);
+  const kills = Math.floor(elapsed / (ttk + TRAVEL_TIME) * OFFLINE_RATE);
   if (!kills) return null;
-  const scrap = kills * killScrap(e.lvl, e.boss) * (1 + s.scrap / 100);
-  const xp = kills * killXp(e.lvl, e.boss) * (1 + s.xp / 100);
+  const scrap = kills * killScrap(lvl, false) * (1 + s.scrap / 100);
+  const xp = kills * killXp(lvl, false) * (1 + s.xp / 100);
   const lvBefore = state.level;
   state.scrap += scrap;
   state.totalKills += kills;
   gainXp(xp);
-  return { elapsed, kills, scrap, levels: state.level - lvBefore };
+
+  // Parts: roll the expected number of drops, keep the best that fit in cargo, salvage the rest.
+  const expected = kills * 0.22 * (1 + s.find / 100);
+  const drops = Math.min(OFFLINE_MAX_DROPS, Math.floor(expected) + (rng() < expected % 1 ? 1 : 0));
+  const candidates = [];
+  let salvagedScrap = 0, salvagedN = 0;
+  for (let i = 0; i < drops; i++) {
+    const it = makeItem(lvl, false);
+    if (it.r < state.autoSalvage) { salvagedScrap += salvageValue(it); salvagedN++; } else candidates.push(it);
+  }
+  candidates.sort((a, b) => b.r - a.r || itemScore(b) - itemScore(a));
+  const room = Math.max(0, INV_MAX - state.inv.length);
+  const kept = candidates.slice(0, room);
+  for (const it of candidates.slice(room)) { salvagedScrap += salvageValue(it); salvagedN++; }
+  state.inv.push(...kept);
+  for (const it of kept) emit('newItem', it);
+  state.scrap += salvagedScrap;
+  state.salvaged += salvagedN;
+
+  return {
+    elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
+    found: drops, kept: kept.length, bestKept: kept[0] || null,
+  };
 }

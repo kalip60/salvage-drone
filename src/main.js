@@ -1,16 +1,17 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK } from './data.js';
-import { state, save, load, clearSave } from './state.js';
+import { TICK, RARITIES } from './data.js';
+import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
-  calcStats, giveStarterKit, offlineProgress,
+  calcStats, giveStarterKit, offlineProgress, resetRuntime,
+  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal,
+  showModal, statsModal, settingsModal, openLoadoutMenu, escapeHTML,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -32,7 +33,51 @@ document.addEventListener('click', ev => {
     case 'itemMenu': case 'eqMenu': openMenu(el, ev.clientX + 4, ev.clientY + 4); return;
     case 'equip': equip(+el.dataset.id); closeMenu(); break;
     case 'unequip': unequip(el.dataset.slot); closeMenu(); break;
-    case 'salvage': salvage(+el.dataset.id); closeMenu(); break;
+    case 'salvage': {
+      const sets = loadoutsUsing(+el.dataset.id);
+      if (sets.length && !confirm(`This part is used in ${sets.map(l => l.name).join(', ')}. Salvage it anyway?`)) return;
+      salvage(+el.dataset.id); closeMenu(); break;
+    }
+    case 'retryBoss': travel(state.maxLvl); break;
+    case 'loadout': {
+      const i = +el.dataset.i;
+      if (loadoutEmpty(i)) { const r = el.getBoundingClientRect(); openLoadoutMenu(i, r.left, r.bottom + 4); return; }
+      applyLoadout(i); closeMenu(); break;
+    }
+    case 'loadoutMenu': { const r = el.getBoundingClientRect(); openLoadoutMenu(+el.dataset.i, r.left - 120, r.bottom + 4); return; }
+    case 'loadoutSave': saveLoadout(+el.dataset.i); closeMenu(); break;
+    case 'loadoutTrigger': {
+      const i = +el.dataset.i, t = el.dataset.t;
+      // One set per trigger, so "boss stages" always means exactly one set.
+      if (t !== 'never') state.loadouts.forEach((l, j) => { if (j !== i && l.trigger === t) l.trigger = 'never'; });
+      state.loadouts[i].trigger = t;
+      closeMenu(); break;
+    }
+    case 'loadoutRename': {
+      const l = state.loadouts[+el.dataset.i];
+      const name = prompt('Name this loadout', l.name);
+      if (name && name.trim()) l.name = name.trim().slice(0, 16);
+      closeMenu(); break;
+    }
+    case 'loadoutClear': clearLoadout(+el.dataset.i); closeMenu(); break;
+    case 'exportSave': $('saveText').value = exportSave(); $('saveText').select(); $('saveMsg').textContent = 'Copy this string somewhere safe.'; return;
+    case 'copySave': {
+      const t = $('saveText');
+      if (!t.value) t.value = exportSave();
+      navigator.clipboard?.writeText(t.value).then(
+        () => { $('saveMsg').textContent = '✔ Copied to clipboard.'; },
+        () => { t.select(); $('saveMsg').textContent = 'Select the text and copy it manually.'; });
+      return;
+    }
+    case 'importSave': {
+      let s;
+      try { s = parseImport($('saveText').value); } catch (err) { $('saveMsg').textContent = '✖ ' + err.message; return; }
+      if (!confirm(`Replace your current save with this one (drone LV ${s.level}, ${s.inv.length} parts in cargo)?`)) return;
+      setState(s);
+      save();
+      location.reload();
+      return;
+    }
     case 'salvageBelow': salvageBelow(+el.dataset.r); break;
     case 'upgrade': {
       // Keep the menu open so repeated upgrades are quick.
@@ -98,11 +143,15 @@ function resetGame() {
 window.resetGame = resetGame;
 
 function showOfflineSummary(r) {
+  const best = r.bestKept;
   showModal(`<h2>🛰️ While you were away</h2>
     <p class="muted">Scrappy kept scavenging for ${fmtTime(r.elapsed)}.</p>
     <div class="kv"><span>🎯 Machines destroyed</span><b>${fmt(r.kills)}</b></div>
     <div class="kv"><span>🔩 Scrap collected</span><b>+${fmt(r.scrap)}</b></div>
-    <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>`);
+    <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
+    <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
+    ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}
+    ${r.found > r.kept ? '<p class="muted" style="font-size:12px">The rest was salvaged for scrap.</p>' : ''}`);
 }
 
 function start() {
@@ -114,7 +163,7 @@ function start() {
     const r = offlineProgress();
     if (r) showOfflineSummary(r);
   }
-  rt.hp = calcStats().hp;
+  resetRuntime();
   renderPanels();
   spawn();
   renderHUD();

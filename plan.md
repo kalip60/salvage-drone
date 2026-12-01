@@ -8,6 +8,8 @@
 Shipped: auto-combat, 5 slots, 5 damage types with weakness/resistance, 6 rarities, scrap upgrades,
 drone level/XP, 5 zones × 10 stages with bosses, death → retreat, auto-advance, auto-salvage threshold,
 offline progress (8 h cap), procedural zone art, combat FX, localStorage save.
+Phase 1 (Dec 2026) added: versioned saves + export/import, offline loot, a headless balance simulator,
+a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
 **The gap:** once you hit stage 50 (or a wall before it) there is nothing left to *want*. Every next
 step should either add a long-term goal or make the moment-to-moment loop more interesting.
@@ -26,160 +28,105 @@ step should either add a long-term goal or make the moment-to-moment loop more i
 
 ---
 
-## Phase 1 — Hardening the MVP (small, do first)
+## Phase 1 — Hardening the MVP — ✅ done (2026-12-01)
 
-Things that make everything later easier and stop players bouncing. Goal: when Phase 1 is done we can
-(a) add systems without breaking saves, (b) *measure* pacing instead of guessing, and (c) the core loop has
-one real tactical decision (boss weakness) and one fewer chore (manual arm swapping).
+Goal was: (a) add systems without breaking saves, (b) *measure* pacing instead of guessing, (c) give the
+core loop a real tactical decision (boss weakness) and remove a chore (manual arm swapping). All three
+are in. What shipped, and the notes worth keeping:
 
-### What the code does today (findings)
-
-- `state.v = 1` already exists but nothing reads it; `load()` is `Object.assign(newState(), data)` — new
-  top-level fields get defaults for free, but renamed/removed fields and item-shape changes don't.
-- `tick()` mixes simulation with DOM side effects (`fxPlayerHit`, `fxKill`, `log`, `fxCoins`…), and
-  `start()` runs on import, so nothing can run headless yet.
-- Offline progress (`offlineProgress`) only grants scrap + XP at 50%: **no loot, no stage progress**, and
-  if you close the game on a boss stage, every offline "kill" is paid as a boss (8× scrap). Exploit.
-- Cargo tiles already show a green ▲ for "better than equipped" (via `itemScore`), so that item is
-  mostly done — what's missing is *why* it's better (the score weights in `SCORE_W` are hidden).
-- At a wall, the drone dies, retreats one stage, clears it, auto-advances and dies again — an implicit
-  farm loop. Fine, but invisible: the player isn't told they've hit a wall.
-
-### 1.1 Split game.js into ES modules — ✅ done (2026-12-01)
+### 1.1 ES modules ✅
 
 ```
 index.html  → <script type="module" src="src/main.js">
 src/data.js     constants, data tables, pure formulas (enemyHp, killScrap, upgradeCost, itemScore…)
 src/util.js     $, fmt, fmtTime, mulberry32
 src/events.js   tiny on/emit bus
-src/state.js    newState(), live `state` binding, save/load
-src/sim.js      tick, combat, loot, inventory, offlineProgress — no DOM, seedable via setRng()
+src/state.js    newState(), live `state` binding, save/load, migrations, export/import
+src/sim.js      tick, combat, boss timer, walls, loot, inventory, loadouts, offlineProgress — no DOM
 src/art.js      drone SVG + zone backgrounds
 src/fx.js       subscribes to sim events → animations
 src/render.js   HUD, panels, tooltips, menus, modals, battle-log buffer
 src/main.js     boot, game loop, input wiring, parallax camera
+tools/sim.mjs   headless balance simulator (Node)
 ```
 
-- Sim events: `spawn · hit · hurt · kill · death · revive · levelUp · loot · salvage · travel · log`.
-- `offlineProgress()` now returns a summary; `main.js` shows the modal.
-- `package.json` only sets `"type": "module"` so Node can import `src/*.js`. No dependencies.
-- Checked: existing saves load unchanged; combat, FX, equip, travel and stats work in the browser with
-  no console errors; a seeded 1-hour headless run takes ~70 ms in Node.
-- ⚠️ ES modules don't load from `file://` — run `python3 -m http.server 8123` (the
-  `salvage-drone` config in `.claude/launch.json`). GitHub Pages is fine.
+- Sim events: `spawn · hit · hurt · kill · escape · death · revive · levelUp · loot · newItem · salvage · travel · loadout · log`.
+- ⚠️ ES modules don't load from `file://` — run `python3 -m http.server 8123` (the `salvage-drone`
+  config in `.claude/launch.json`). GitHub Pages is fine.
 
-### 1.2 Save versioning, migrations, export/import
+### 1.2 Save versioning, export/import ✅
 
-- Start reading the existing `v` field. `const MIGRATIONS = { 1: s => {...}, 2: s => {...} }`;
-  `load()` runs every migration from `data.v` up to `CURRENT_V`, then the `Object.assign` defaults.
-- Keep `SAVE_KEY` fixed from now on (versions live inside the save, not in the key).
-- Before migrating, copy the raw save to `SAVE_KEY + '-backup'` — cheap insurance.
-- **Export:** Settings → "Export save" → `btoa(JSON)` in a textarea + copy button.
-  **Import:** paste → validate (parses, has `v`, `equipped`, `inv`) → confirm → replace → reload.
-- Optional: prefix the string (`SD1:…`) so we can reject garbage with a friendly error.
-- ✅ Done when: an old v1 save loads into v2 with a no-op migration, and export → reset → import
-  restores the exact state.
+- Save format is now **v2**. `migrate()` runs `MIGRATIONS[v]` steps up to `CURRENT_V`, then fills
+  defaults. **Rule: never edit a shipped migration step; add a new one.** `SAVE_KEY` stays fixed forever.
+- An older save is copied to `salvage-drone-mvp-v1-backup` before migrating.
+- Settings → Export / Copy / Import. Strings are `SD1:` + base64(UTF-8 JSON). Import validates, shows
+  a friendly error for garbage, asks for confirmation, then reloads. Saves from a *newer* version are refused.
 
-### 1.3 Fix offline progress
+### 1.3 Offline progress ✅
 
-- Cap offline stage to the last **non-boss** stage ≤ current (fixes the boss-payout exploit).
-- Grant **loot**: expected drops = `kills × 0.22 × (1 + find%)`, roll them, auto-salvage per the
-  player's threshold, put the best N into cargo (respecting `INV_MAX`), salvage the rest. Show
-  "📦 12 parts found (3 kept)" in the welcome-back modal.
-- Keep the 50% efficiency. **Decided: no offline stage advance** (an Upload/chip-tree perk can add it later).
+- Offline time on a boss stage farms the stage before it (boss payout exploit fixed).
+- Offline now finds **parts**: expected drops are rolled (cap 1000), auto-salvage applies, the best
+  ones that fit in cargo are kept (sorted by rarity, then score), the rest are salvaged. The
+  welcome-back screen shows "Parts found (N kept)" and the best find.
+- Still 50% efficiency, still no stage progress (decided).
 
-### 1.4 Balance simulator — `node tools/sim.mjs`
+### 1.4 Balance simulator ✅ — `npm run sim` / `node tools/sim.mjs`
 
-- Imports `src/sim.js`, seeds RNG, runs ticks at `TICK = 0.1` for N simulated hours (fast: ~100k
-  ticks/sec should be easy).
-- **Bot policy** (configurable): auto-equip when `itemScore` is higher; pick the arm matching the
-  current enemy weakness if owned; spend scrap on the cheapest upgrade first; salvage below Refurbished.
-- **Output:** a table every 15 sim-minutes — stage, max stage, level, scrap, deaths, equipped rarity
-  per slot — plus "time to reach stage 10/20/30/40/50" and detected **walls** (>30 min without a new
-  max stage).
-- Flags: `--hours 48 --seed 1 --policy greedy|lazy --csv out.csv`. `lazy` = only checks in every
-  4 h (equips/upgrades then), to model the idle player.
-- Use it to set targets: first draft of pacing goals (to discuss) —
+`--hours 48 --seed 1 --policy active|idle|returning|all --report 60 --csv out.csv --quiet`
 
-  | Milestone | Active player | Lazy (4 h check-ins) |
-  |---|---|---|
-  | Clear Zone 1 | ~20 min | ~2 h |
-  | Clear Zone 2 (Upload unlock) | ~3 h | ~12 h |
-  | First wall | Zone 3 | Zone 3 |
+- **active**: tab open, checks every 30 s. **idle**: tab open, checks every 4 h. **returning**: plays
+  15 min every 4 h, tab closed in between (real `offlineProgress`).
+- Bot: best part per slot by `itemScore`, saves a Farm loadout (normal stages) and a Boss loadout with
+  the arm that hits the frontier boss hardest; upgrades cheapest-first; salvages Commons and the weakest
+  extras; retries a paused boss every 5 min of play.
+- Prints a progress table, detected walls, and a "time to clear each zone" summary. Deterministic per
+  seed. All three policies × 48 h run in ~1 s.
 
-- ✅ Done when: the sim runs 48 h in < 30 s and we have a CSV/chart of the current curve.
+**First measurement (current balance, seeds 1 and 2):**
 
-### 1.5 Boss timer
-
-- Boss fights get a **30 s timer** (bar under the boss HP bar). Timeout = boss retreats (not a death,
-  no reboot delay): drone drops back one stage, log "⏱️ The Lawnmower Warlord got away".
-- Makes damage type matter: weakness ×1.5 vs resist ×0.6 is a 2.5× DPS swing — the difference
-  between a 20 s kill and a 50 s fail.
-- Auto-advance should **stop retrying a boss** after 3 timeouts in a row and farm the previous stage,
-  with a "Retry boss" button + a hint "Weak to 🔥 Thermal" on the stage nav.
-- Tune the 30 s with the simulator (bot with matching arm should win ~80% of first attempts at the
-  "expected" gear level).
-
-### 1.6 Loadouts *(decided: full loadouts, 2026-12-01)*
-
-A loadout is a named, saved set of the 5 equipped parts that you can switch to with one click.
-
-**Data**
-- `state.loadouts = [{ name: 'Set 1', parts: { chassis: id, arm: id, core: id, sensor: id, utility: id } }, …]`,
-  3 sets to start (more = a chip-tree perk later). `state.activeLoadout = 0`.
-- Sets store **item ids**, not copies — a part is one physical object. Parts in a non-active set
-  sit in cargo as normal.
-
-**Behaviour**
-- **Save:** "Save current to Set N" overwrites the set with what's equipped right now.
-- **Switch:** equip every part in the set; whatever was equipped goes back to cargo. If a part in the
-  set no longer exists, leave the current part in that slot and show a ⚠️ on the set.
-- **Cargo space:** switching is a swap, so it never needs free cargo (a slot that's empty in the set
-  but filled now is the only case needing space — skip it if cargo is full).
-- **Protection:** parts used by any set get a small 🔖 badge and are **excluded from auto-salvage and
-  "Salvage below"**. Manual salvage asks for confirmation.
-- **Upgrades** follow the part (they're on the item), so upgrading a part helps every set using it.
-- A part can be in several sets (e.g. the same chassis in all three).
-
-**Auto-switch rules** (the idle-friendly bit)
-- Per set, an optional trigger: *Boss stages* / *Normal stages* / *Never*. Example: "Boss set" on boss
-  stages, "Farm set" everywhere else. Checked when a stage starts, not mid-fight.
-- Natural partner for the boss timer (1.5): the stage nav's "Weak to 🔥" hint tells you what to put
-  in your boss set.
-- Later chip-tree perk: "Adaptive set" — auto-picks the arm matching the enemy's weakness from cargo.
-
-**UI**
-- A row of 3 set buttons above the doll (`[⚔️ Farm] [👑 Boss] [Set 3]`), active one highlighted,
-  rename on double-click. Right-click / long-press a set → Save current · Rename · Trigger · Clear.
-- Tooltip on a set lists its 5 parts and the stat totals vs. current.
-
-**Sim (1.4):** the bot uses two sets (farm + boss with the weakness arm) to measure how much loadouts
-help clear bosses within the timer.
-
-✅ Done when: save → switch → switch back restores the exact gear; auto-switch triggers on boss
-stages; set parts survive auto-salvage; loadouts persist through save/export/import (and a v1→v2
-migration adds `loadouts`).
-
-### 1.7 Clarity & QoL
-
-- Tooltip on compare: show the **score delta** and the weighted reason ("+42 ATK, −30 HP").
-- **Wall indicator:** after 3 deaths on the same stage, the stage nav shows "🧱 Wall — upgrade parts or
-  find a weakness arm" instead of silently looping.
-- Show next upgrade cost on the equipped slot so "can I afford it?" is visible without clicking.
-- **Mobile pass:** test at 375 px — the two existing breakpoints (1250 px, 860 px) need a phone layout
-  check; context menu & tooltips must work on tap (no hover).
-
-### Order & size
-
-| # | Task | Size | Depends on |
+| Zone cleared | active | idle (4 h check-ins) | returning (15 min / 4 h) |
 |---|---|---|---|
-| 1.1 | ES modules + event emitter | M | — |
-| 1.2 | Save versioning, export/import | S | 1.1 |
-| 1.3 | Offline fix | S | 1.1 |
-| 1.4 | Simulator | M | 1.1 |
-| 1.5 | Boss timer | S | 1.4 (to tune) |
-| 1.6 | Loadouts (3 sets + auto-switch) | M | 1.2 (migration), 1.5 |
-| 1.7 | Clarity & mobile | S–M | — (can run any time) |
+| Suburb Ruins | 9 min | 4 h | 9 min |
+| Flooded Metro | 37–40 min | 4–8 h | 4 h |
+| Dead Mall | ~1 h 10 min | 12–20 h | 8 h |
+| Server Farm | ~1 h 50 min | 20–40 h | 8–16 h |
+| Reactor Zone (game done) | **~2 h 45 min** | 36 h – not in 48 h | 12–20 h |
+
+**What this tells us**
+- 🚩 **An active player finishes all content in under 3 hours.** Against the draft targets (Zone 2 in
+  ~3 h active) the game is ~5× too fast for active play. Idle pacing is closer to the targets.
+- The gap between active and idle is huge (~13×). Most of it is upgrades: idle players sit on piles of
+  scrap between check-ins. Phase 2+ systems that spend scrap automatically (or Upload perks) would close it.
+- Walls are real for idle players (Dead Mall, Server Farm, Reactor 8 each 3–8 h).
+- The boss timer bites: the active bot logs ~20 escapes in its 2¾ h run, mostly before its gear catches up.
+
+### 1.5 Boss timer ✅
+
+- 30 s timer bar under the boss HP bar (turns red under 10 s). Timeout = "got away": drone drops back
+  one stage, no reboot delay.
+- Deaths and escapes at the frontier stage count as failures. After **3 in a row** at a frontier boss,
+  auto-advance stops walking into it, a log line says what it's weak to, and a **👑 Retry boss** button
+  appears. The boss pip's tooltip always shows weakness/resistance.
+- Not tuned yet — see "Next" below; the whole curve needs a pass first.
+
+### 1.6 Loadouts ✅
+
+- 3 sets above the doll. Click = equip set (an empty set opens its menu). `⋯` menu: Equip · Save
+  current parts here · Auto-switch on *Manual only / Normal stages / Boss stages* · Rename · Clear.
+- Sets store item ids; a `null` slot means "keep whatever is equipped". Salvaged parts show ⚠️ on the set.
+- Set parts get a 🔖 badge, are skipped by "Salvage below", and manual salvage asks first.
+- One set per trigger. Auto-switch happens when an enemy spawns and only when the wanted set changes,
+  so manual tweaks are kept until the next stage type.
+
+### 1.7 Clarity & QoL ✅
+
+- Tooltip says "▲ 23% better overall" / "▼ worse" vs. the equipped part (same weights as the green ▲),
+  and which loadouts use the part.
+- **Wall chip** in the scene after 3 failures at the frontier stage ("🧱 Wall at stage 7 — upgrade
+  parts…"), and the pip gets a red ring.
+- Each equipped slot shows its next upgrade cost (green when affordable).
+- Phone layout (≤ 480 px): checked at 375 px — no horizontal scroll, stage pips on their own row, tap
+  menus include the part's stats (no hover on touch). Right column scrolls instead of clipping.
 
 ### Decisions
 
@@ -187,9 +134,17 @@ migration adds `loadouts`).
 - ✔️ Offline progress **does not advance stages** for now; maybe an Upload perk later. *(2026-12-01)*
 - ✔️ **Full loadouts** (3 sets, auto-switch on boss/normal stages) instead of a spare arm. *(2026-12-01)*
 
-### Open questions (Phase 1)
+### Next: balance pass (before Phase 2)
 
-- Pacing targets in 1.4: roughly the feel you want?
+Use `npm run sim` to retune, then re-measure:
+1. Decide the pacing targets (open question below) — the sim now gives real numbers to react to.
+2. Slow the active curve: enemy HP/ATK growth (`1.19` / `1.16` per stage) vs. upgrade growth (+10%
+   per level, cost ×1.45) is where most of the speed comes from.
+3. Then tune `BOSS_TIME` so a bot with the right arm at "expected" gear wins most first attempts.
+
+### Open questions
+
+- Pacing targets: how long should the first full run take for an active vs. an idle player?
 
 ## Phase 2 — Upload (prestige)
 
@@ -284,7 +239,7 @@ long-term emotional anchor.
 
 ## Suggested order
 
-1. Phase 1: save versioning, export/import, sim script, boss timer
+1. ~~Phase 1~~ ✅ — then a balance pass with the simulator
 2. Phase 2: Upload + small chip tree
 3. Phase 3: Outpost (3–4 buildings)
 4. Phase 4: Hydroponics

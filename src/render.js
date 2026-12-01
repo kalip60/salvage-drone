@@ -1,11 +1,11 @@
 // DOM rendering: HUD, panels, tooltips, context menu, modals, battle log.
 
 import {
-  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX,
+  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore,
 } from './data.js';
 import { state } from './state.js';
-import { rt, calcStats } from './sim.js';
+import { rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty } from './sim.js';
 import { droneSVG, droneLook, zoneArt } from './art.js';
 import { on } from './events.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -21,6 +21,10 @@ on('log', (html, cls = '') => {
   ui.logDirty = true;
 });
 on('loot', it => ui.newIds.add(it.id));
+on('newItem', it => ui.newIds.add(it.id));
+
+// Touch screens have no hover, so the context menu carries the tooltip's stats.
+const noHover = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 
 function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
 
@@ -55,12 +59,14 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
 
 function renderCargo() {
   const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
+  const inSet = loadoutIds();
   let html = '';
   for (const it of sorted) {
     const eq = state.equipped[it.slot];
     const better = !eq || itemScore(it) > itemScore(eq);
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '',
-      better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '');
+    const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
+      (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
   }
   for (let i = state.inv.length; i < INV_MAX; i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);
@@ -74,13 +80,41 @@ function renderDoll() {
     const tile = it
       ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`)
       : `<div class="tile ghost"><span class="ticon">${SLOTS[slot].icon}</span></div>`;
-    return `<div class="doll-slot">${tile}<span class="slot-label">${SLOTS[slot].name}</span></div>`;
+    const cost = it ? upgradeCost(it) : 0;
+    const costHTML = it
+      ? `<span class="slot-cost ${state.scrap >= cost ? 'can' : ''}" title="Next upgrade">🔧${fmt(cost)}</span>`
+      : `<span class="slot-cost">—</span>`;
+    return `<div class="doll-slot">${tile}<span class="slot-label">${SLOTS[slot].name}</span>${costHTML}</div>`;
   };
   const html = `<div class="doll-col">${slotHTML('sensor')}${slotHTML('arm')}${slotHTML('utility')}</div>
     <div class="doll-center"><div class="doll-drone">${droneSVG(droneLook(), 'doll')}</div></div>
     <div class="doll-col">${slotHTML('core')}${slotHTML('chassis')}</div>`;
   setHTML($('doll'), html);
 }
+
+function renderLoadouts() {
+  const html = state.loadouts.map((l, i) => {
+    const empty = loadoutEmpty(i), missing = loadoutMissing(i).length;
+    const trig = LOADOUT_TRIGGERS[l.trigger];
+    const parts = Object.keys(l.parts).map(k => {
+      const id = l.parts[k];
+      if (id == null) return `${SLOTS[k].name}: (keep current)`;
+      const it = state.inv.find(x => x.id === id) || Object.values(state.equipped).find(x => x && x.id === id);
+      return `${SLOTS[k].name}: ${it ? it.name + (it.up ? ' +' + it.up : '') : 'missing!'}`;
+    }).join('\n');
+    const title = empty ? 'Empty set — open the menu to save your current parts here' : `${l.name}${trig.icon ? ' · auto on ' + trig.name.toLowerCase() : ''}\n${parts}`;
+    return `<div class="lset${state.activeLoadout === i ? ' active' : ''}${empty ? ' empty' : ''}">
+      <button class="lset-main" data-action="loadout" data-i="${i}" title="${escapeAttr(title)}">
+        ${trig.icon ? `<span class="lset-trig">${trig.icon}</span>` : ''}<span class="lset-name">${escapeHTML(l.name)}</span>${missing ? '<span class="lset-warn" title="Some parts were salvaged">⚠️</span>' : ''}
+      </button>
+      <button class="lset-more" data-action="loadoutMenu" data-i="${i}" title="Loadout options">⋯</button>
+    </div>`;
+  }).join('');
+  setHTML($('loadouts'), html);
+}
+
+export const escapeHTML = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escapeAttr = escapeHTML;
 
 function renderAttrs() {
   const s = calcStats();
@@ -118,7 +152,10 @@ function renderStageNav() {
   for (let st = 1; st <= 10; st++) {
     const l = z * 10 + st;
     const cls = l === state.lvl ? 'cur' : l < state.maxLvl ? 'done' : l === state.maxLvl ? 'open' : 'locked';
-    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${st === 10 ? 'Boss' : 'Stage ' + st}">${st === 10 ? '💀' : st}</button>`;
+    const boss = ZONES[z].boss;
+    const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}` : 'Stage ' + st;
+    const wall = l === wallStage() ? ' wall' : '';
+    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${wall}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : st}</button>`;
   }
   setHTML($('pips'), pips);
   const zb = ZONES.map((zz, i) => {
@@ -140,8 +177,15 @@ export function renderHUD() {
 
   const need = st === 10 ? 1 : KILLS_PER_STAGE;
   const cleared = state.lvl < state.maxLvl;
+  const paused = bossPaused();
+  const frontBoss = ZONES[zoneOf(state.maxLvl)].boss;
   $('stageProg').style.width = (cleared ? 100 : state.kills / need * 100) + '%';
-  $('stageProgText').textContent = cleared ? 'Stage cleared — farming' : st === 10 ? 'Defeat the boss to unlock the next zone' : `Enemies destroyed ${state.kills} / ${need}`;
+  $('stageProgText').textContent =
+    paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
+    : cleared ? 'Stage cleared — farming'
+    : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
+    : `Enemies destroyed ${state.kills} / ${need}`;
+  $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   $('autoAdv').checked = state.autoAdvance;
   document.querySelector('[data-action=prev]').disabled = state.lvl <= 1;
   document.querySelector('[data-action=next]').disabled = state.lvl >= state.maxLvl;
@@ -159,9 +203,21 @@ export function renderHUD() {
   if (e) {
     $('enemyHp').style.width = Math.max(0, e.hp / e.maxHp * 100) + '%';
     $('enemyHpText').textContent = `${fmt(Math.max(0, e.hp))} / ${fmt(e.maxHp)}`;
+    $('bossTimerBar').hidden = !e.boss;
+    if (e.boss) {
+      const left = Math.max(0, e.timeLeft);
+      $('bossTimer').style.width = (left / BOSS_TIME * 100) + '%';
+      $('bossTimer').classList.toggle('low', left < 10);
+      $('bossTimerText').textContent = `⏱ ${Math.ceil(left)}s`;
+    }
     let m = `<div class="chip">Weak to <span style="color:${DMG[e.weak].color}">${DMG[e.weak].icon} ${DMG[e.weak].name}</span>${e.resist ? ` · Resists <span style="color:${DMG[e.resist].color}">${DMG[e.resist].icon}</span>` : ''}</div>`;
     if (s.dmgType === e.weak) m += `<div class="chip good">✔ Super effective ×1.5</div>`;
     else if (s.dmgType === e.resist) m += `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>`;
+    const w = wallStage();
+    if (w) {
+      const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : null;
+      m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : 'stage ' + stageOf(w)} — upgrade parts${wb ? ` or bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name}` : ''}</div>`;
+    }
     setHTML($('matchup'), m);
   }
 
@@ -177,6 +233,7 @@ export function renderHUD() {
 export function renderPanels() {
   renderCargo();
   renderDoll();
+  renderLoadouts();
   renderAttrs();
   renderStageNav();
   renderScene();
@@ -206,9 +263,20 @@ function tooltipHTML(it, equipped) {
       <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div></div></div>
     <div class="tt-stats">${statLines(it, cmp)}</div>
     ${!equipped && !cmp ? '<div class="tt-note up">Empty slot — free upgrade!</div>' : ''}
-    ${!equipped && cmp ? `<div class="tt-note muted">Compared with your ${cmp.name}${cmp.up ? ' +' + cmp.up : ''}</div>` : ''}
+    ${!equipped && cmp ? scoreNote(it, cmp) : ''}
+    ${loadoutsUsing(it.id).length ? `<div class="tt-note muted">🔖 In ${loadoutsUsing(it.id).map(l => escapeHTML(l.name)).join(', ')}</div>` : ''}
     <div class="tt-foot">${foot}</div>`;
 }
+// "Overall" verdict from the same weights as the green ▲ (data.js SCORE_W).
+function scoreNote(it, cmp) {
+  const a = itemScore(it), b = itemScore(cmp);
+  const pct = b > 0 ? (a / b - 1) * 100 : 100;
+  const cls = Math.abs(pct) < 1 ? 'muted' : pct > 0 ? 'up' : 'down';
+  const verdict = Math.abs(pct) < 1 ? 'About the same' : `${pct > 0 ? '▲' : '▼'} ${fmt(Math.abs(pct))}% ${pct > 0 ? 'better' : 'worse'} overall`;
+  return `<div class="tt-note ${cls}">${verdict}</div>
+    <div class="tt-note muted">vs. your ${cmp.name}${cmp.up ? ' +' + cmp.up : ''} · weights: ATK×1, DEF×3, Regen×3, HP×0.2…</div>`;
+}
+
 export function showTip(el, x, y) {
   const { it, equipped } = findItem(el);
   if (!it) return hideTip();
@@ -230,6 +298,7 @@ export function openMenu(el, x, y) {
   if (!it) return closeMenu();
   const rar = RARITIES[it.r];
   let html = `<div class="ctx-title" style="color:${rar.color}">${SLOTS[it.slot].icon} ${it.name}${it.up ? ' +' + it.up : ''}</div>`;
+  if (noHover) html += `<div class="ctx-stats tt-stats">${statLines(it, equipped ? undefined : state.equipped[it.slot])}</div>`;
   if (equipped) {
     const c = upgradeCost(it);
     html += `<button class="primary" data-action="upgrade" data-slot="${it.slot}" ${state.scrap < c ? 'disabled' : ''}>🔧 Upgrade (🔩${fmt(c)})</button>`;
@@ -238,11 +307,28 @@ export function openMenu(el, x, y) {
     html += `<button class="primary" data-action="equip" data-id="${it.id}">⬆ Equip</button>`;
     html += `<button data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
   }
+  showMenu(html, x, y);
+}
+function showMenu(html, x, y) {
   const m = $('ctx');
   m.innerHTML = html;
   m.hidden = false;
   placeFloating(m, x, y);
   hideTip();
+}
+export function openLoadoutMenu(i, x, y) {
+  const l = state.loadouts[i];
+  const empty = loadoutEmpty(i);
+  let html = `<div class="ctx-title">🔖 ${escapeHTML(l.name)}</div>`;
+  if (!empty) html += `<button class="primary" data-action="loadout" data-i="${i}">🔁 Equip this set</button>`;
+  html += `<button data-action="loadoutSave" data-i="${i}">💾 Save current parts here</button>`;
+  html += `<div class="ctx-label">Auto-switch on</div>`;
+  for (const [k, t] of Object.entries(LOADOUT_TRIGGERS)) {
+    html += `<button data-action="loadoutTrigger" data-i="${i}" data-t="${k}" ${empty && k !== 'never' ? 'disabled' : ''}>${l.trigger === k ? '● ' : '○ '}${t.icon} ${t.name}</button>`;
+  }
+  html += `<button data-action="loadoutRename" data-i="${i}">✏️ Rename</button>`;
+  if (!empty) html += `<button data-action="loadoutClear" data-i="${i}">🗑 Clear set</button>`;
+  showMenu(html, x, y);
 }
 export function closeMenu() { $('ctx').hidden = true; }
 
@@ -256,6 +342,7 @@ export function statsModal() {
     ['Furthest stage', `${ZONES[zoneOf(state.maxLvl)].name} ${stageOf(state.maxLvl)}/10`],
     ['Machines destroyed', fmt(state.totalKills)],
     ['Bosses destroyed', fmt(state.bossKills)],
+    ['Bosses escaped', fmt(state.bossEscapes)],
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Time played', fmtTime(state.playTime)],
@@ -266,5 +353,13 @@ export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>
     <div class="kv"><span>Combat effects</span><label class="switch"><input type="checkbox" id="fxToggle" ${state.fx ? 'checked' : ''}><span class="knob"></span></label></div>
     <p class="muted" style="font-size:12px">The game saves automatically every 10 seconds.</p>
+    <h3>Backup / move your save</h3>
+    <button class="wide" data-action="exportSave">📤 Export save</button>
+    <textarea id="saveText" class="savebox" rows="3" spellcheck="false" placeholder="Paste a save string (SD1:…) here to import"></textarea>
+    <div class="row2">
+      <button data-action="copySave">📋 Copy</button>
+      <button data-action="importSave">📥 Import</button>
+    </div>
+    <p class="muted" id="saveMsg" style="font-size:12px;min-height:1em"></p>
     <button class="wide" data-action="resetSave" style="border-color:#ff6b5e;color:#ffb3ab">🗑 Wipe save and restart</button>`);
 }

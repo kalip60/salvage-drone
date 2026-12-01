@@ -53,6 +53,22 @@ Higher tiers drop more often in later zones and from bosses.
 Five zones × 10 stages. Stages 1–9: kill 8 enemies to clear. Stage 10: boss.
 Dying = reboot (3 s) and retreat one stage.
 
+**Bosses** must be killed within **30 s** or they escape and the drone retreats one stage (no reboot).
+After 3 failures in a row at the frontier boss, auto-advance stops retrying it and a *Retry boss*
+button appears; the scene shows a 🧱 wall hint with the boss's weakness.
+
+## Loadouts
+
+Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can
+auto-switch on *normal* or *boss* stages, so a "Boss" set with the right arm swaps in by itself.
+Parts used by a set are protected from bulk salvage.
+
+## Offline & saves
+
+Offline time (8 h cap) farms the current stage — or the one before a boss — at 50% efficiency:
+scrap, XP and parts (best ones kept, the rest salvaged). No stage progress offline.
+Saves are versioned (`v`) with migrations, and can be exported/imported as an `SD1:…` string.
+
 | # | Zone | Enemies | Boss |
 |---|---|---|---|
 | 1 | Suburb Ruins | Rust Rat, Feral Roomba, Lawn Drone | Lawnmower Warlord |

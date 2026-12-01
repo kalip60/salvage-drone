@@ -6,6 +6,14 @@ export const INV_MAX = 30;
 export const OFFLINE_CAP = 8 * 3600;
 export const REBOOT_TIME = 3;
 export const TRAVEL_TIME = 0.7;          // pause between enemies (the drone "flies" to the next one)
+export const BOSS_TIME = 30;             // seconds to kill a boss before it escapes
+export const WALL_FAILS = 3;             // failed attempts at one stage before we call it a wall
+export const LOADOUT_COUNT = 3;
+export const LOADOUT_TRIGGERS = {
+  never:  { name: 'Manual only',   icon: '' },
+  normal: { name: 'Normal stages', icon: '⚔️' },
+  boss:   { name: 'Boss stages',   icon: '👑' },
+};
 
 export const DMG = {
   kinetic:   { name: 'Kinetic',   icon: '⚙️', color: '#d9dee5' },

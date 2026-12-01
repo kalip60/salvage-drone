@@ -78,7 +78,8 @@ Parts used by a set are protected from bulk salvage.
 
 ## Offline & saves
 
-Offline time (8 h cap) farms the current stage — or the one before a boss — at 50% efficiency:
+Offline time (8 h cap) farms the current stage — or the one before a boss — at 50% efficiency
+(Phase 2 plans to allow farming *cleared* bosses offline):
 scrap, XP and parts (best ones kept, the rest salvaged). No stage progress offline.
 Saves are versioned (`v`) with migrations, and can be exported/imported as an `SD1:…` string.
 

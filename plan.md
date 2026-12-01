@@ -11,8 +11,11 @@ offline progress (8 h cap), procedural zone art, combat FX, localStorage save.
 Phase 1 (Dec 2026) added: versioned saves + export/import, offline loot, a headless balance simulator,
 a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
-**The gap:** once you hit stage 50 (or a wall before it) there is nothing left to *want*. Every next
-step should either add a long-term goal or make the moment-to-moment loop more interesting.
+**The gap:** a full run takes about the right time (~2¾ h active vs. a ~2 h target), but it's spent
+walking forward: walls break by themselves after a few level-ups, and cleared stages and bosses are
+never worth revisiting. Next step: make walls real **gates** that you break by farming the right
+older content for parts (Phase 2). After that, every phase adds content or systems, and the full run
+grows with them.
 
 ---
 
@@ -74,6 +77,7 @@ tools/sim.mjs   headless balance simulator (Node)
   ones that fit in cargo are kept (sorted by rarity, then score), the rest are salvaged. The
   welcome-back screen shows "Parts found (N kept)" and the best find.
 - Still 50% efficiency, still no stage progress (decided).
+- ⚠️ "Never a boss offline" conflicts with Phase 2's boss farming — see *Offline farming* there.
 
 ### 1.4 Balance simulator ✅ — `npm run sim` / `node tools/sim.mjs`
 
@@ -98,8 +102,8 @@ tools/sim.mjs   headless balance simulator (Node)
 | Reactor Zone (game done) | **~2 h 45 min** | 36 h – not in 48 h | 12–20 h |
 
 **What this tells us**
-- 🚩 **An active player finishes all content in under 3 hours.** Against the draft targets (Zone 2 in
-  ~3 h active) the game is ~5× too fast for active play. Idle pacing is closer to the targets.
+- **Active length is close to the target** (~2¾ h vs. ~2 h, decided later). The problem is *how*
+  that time is spent: levels and cheap upgrades walk you through, so there are no real gates (Phase 2).
 - The gap between active and idle is huge (~13×). Most of it is upgrades: idle players sit on piles of
   scrap between check-ins. Later systems that spend scrap automatically (Outpost) would close part of it.
 - Walls are real for idle players (Dead Mall, Server Farm, Reactor 8 each 3–8 h).
@@ -112,7 +116,7 @@ tools/sim.mjs   headless balance simulator (Node)
 - Deaths and escapes at the frontier stage count as failures. After **3 in a row** at a frontier boss,
   auto-advance stops walking into it, a log line says what it's weak to, and a **👑 Retry boss** button
   appears. The boss pip's tooltip always shows weakness/resistance.
-- Not tuned yet — see "Next" below; the whole curve needs a pass first.
+- Not tuned yet — part of the Phase 2 retune.
 
 ### 1.6 Loadouts ✅
 
@@ -183,11 +187,19 @@ carry you through; a wall only lasts until the next few level-ups. Old bosses dr
   Santa-Tron 9000".
 - Loadouts (1.6) already let a "Farm" set and a "Boss" set coexist.
 
-**4. Simulator**
+**4. Offline farming** (needed by principle 4, *respect the idle player*)
+- Today offline time on a boss stage farms the stage before it. With boss farming as the core loop,
+  that blocks idle players. New rule: offline can farm a **cleared** boss in farm mode, but only if
+  the drone would beat it inside `BOSS_TIME`; kills use the boss's time-to-kill, rewards and drops
+  (incl. signature parts) at the 50% offline rate.
+- The **uncleared frontier boss** still never counts offline — you beat a gate while watching.
+
+**5. Simulator**
 - New bot behaviour: when it hits a wall, pick the best farm target (previous boss with useful drops),
   farm until a gear score goal is met, then retry.
 - Report per gate: how long it held the player, and what broke it (levels, upgrades, or new parts).
   **Success = gates are broken by parts, not by levels.**
+- The idle and returning bots use farm mode too, so offline boss farming is measured.
 
 ### Pacing targets
 
@@ -205,12 +217,13 @@ new zones and systems are added.
 
 ### Steps
 
-1. Boss signature parts + mastery counter (data + drop logic + tooltip).
+1. Boss signature parts + mastery counter (data + drop logic + tooltip). Save migration v2 → v3.
 2. Farm mode (repeat stage/boss) + wall hint that names a farm target.
-3. Retune growth curves so levels can't break gates while keeping the active run near 2 h; tune
-   `BOSS_TIME` with the sim.
-4. Sim: farming bot, gate report; iterate until the targets above are met.
-5. Optional: boss traits, mid-zone elites, set bonuses.
+3. Offline farming of cleared bosses.
+4. Sim: farming bot (all policies), gate report.
+5. Retune growth curves so levels can't break gates while keeping the active run near 2 h; tune
+   `BOSS_TIME`. Iterate with the sim until the targets above are met.
+6. Optional: boss traits, mid-zone elites, set bonuses.
 
 ### Open questions
 
@@ -255,9 +268,12 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
 
 ## Phase 6 — Content & endgame
 
-- **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, …, then **endless zones**
-  with procedurally mixed enemy pools and scaling.
-- **Elite enemies** with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal).
+- **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … — each new zone extends the
+  full run and needs its own gates and boss signature parts.
+- **Endless zones** (optional, after the last real zone): procedurally mixed enemy pools and scaling.
+  Not part of the "full run" — it's a post-game mode for pushing records.
+- **Elite enemies** with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) — extends the
+  Phase 2 boss traits / mid-zone elites to normal stages.
 - **Story logs:** terminal entries per zone telling what happened to the city — drop on first
   boss kill. Cheap, adds a lot of atmosphere.
 - **Achievements** with tiny permanent bonuses.
@@ -266,7 +282,7 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
 
 ## Parked: Upload (prestige) — not now *(decided 2026-12-01)*
 
-Kept for reference; revisit only if gear-gated pacing runs out of steam or endless zones arrive.
+Kept for reference; revisit only if gear-gated pacing runs out of steam or a post-game mode needs it.
 Idea was: after Zone 2, reset stage/level/scrap/parts for **Memory Chips** (passive % bonuses) and a
 chip tree (starter arm, auto-equip, auto-swap arm, keep one part, extra slot), with a new drone body
 per upload. Some chip-tree ideas (extra loadout slots, 6th equipment slot, longer offline cap) can
@@ -303,6 +319,6 @@ become normal unlocks instead.
 ## Open questions for us
 
 - Target session pattern: check-in every few hours, or active play sessions? (Affects offline cap,
-  active abilities, timer lengths.)
-- Pacing targets for a full run — see the Phase 2 proposal.
+  active abilities, timer lengths — and the idle/returning pacing targets in Phase 2.)
+- Full-run pacing: active is ~2 h; idle and returning targets still to decide.
 - Keep emoji icons, or move to custom SVG icons for a more consistent look?

@@ -533,7 +533,19 @@ waiting would break gates, and repeats the stat buildings Phase 4 dropped. Inste
 **sap** that grafts a **living perk** onto a part: a choice about parts, like Retune, not a bigger
 number (principle 3). Graft strength scales with the part's item level, so it never outruns farming.
 
-### 5.1 Greenhouse + first seed
+### 5.1 Greenhouse + first seed ✅ (save v16)
+**Shipped:** `src/greenhouse.js` (art ported from the prototype, minus pollen arcs and the seed book), the
+🌱 Hydroponics plot opens on the map once the Leviathan is beaten (green rows, lit door; a green badge
+counts ripe plants), and its screen is the greenhouse scene with a tray for the tapped trough (stage,
+countdown, Harvest / Dig up / plant buttons) and a Seeds & sap panel. Plates show only the bar and READY.
+Growth is `age` seconds per trough (`state.hydro`), counted in `tick()` and, uncapped, in
+`offlineProgress` like construction; the welcome-back screen lists ripe plants and seeds from going to
+seed. Harvest: 3–5 sap, the seed back, 25% a spare. Statistics count harvests; a 🌱 tip follows the
+Outpost tip. **Save v15 → v16** adds `hydro: { troughs, seeds, sap, harvests }`; saves that already beat
+the Leviathan get the Lotus seed. Only the Sewer Lotus can be had for now (the other four species are
+defined and drawn; their drops come with 5.2). Sap has no use until grafting (the tray says "Workshop,
+coming soon"). The bot ignores the greenhouse (it gives no power yet).
+
 - **Unlocks after boss 2 (Tunnel Leviathan).** The Hydroponics plot on the Outpost city view opens,
   and the Leviathan's first kill **always drops a Sewer Lotus seed**. That way every player's first seed
   arrives at unlock (the first boss kill already gives a log; this gives a seed). A battle-log line and

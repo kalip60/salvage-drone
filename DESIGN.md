@@ -136,7 +136,7 @@ about parts, never raw stats.
 - **City view:** the Outpost replaces the scene and cargo in the centre column with a top-down map of
   the compound (the drone keeps fighting; a chip shows where, and 🧭 goes back). Fixed plots inside a
   scrap wall: Workshop, Recycler, the Drone Dock with Scrappy in its current parts (tap = back to
-  Explore), the Cargo Depot, and locked Hydroponics / Expedition Bay plots for later phases. Level badges:
+  Explore), the Cargo Depot, Hydroponics (locked until the Tunnel Leviathan falls) and a locked Expedition Bay for a later phase. Level badges:
   green ring = can upgrade now, amber dashes = under construction (plus scaffolding and a crane); an
   alert shows a waiting retune offer, full fusion sets, or a full cargo hold. Tapping a building opens its screen (picture,
   building card, tools); Esc or the ribbon goes back to the map. Art: `src/outpost.js`, in the Suburb
@@ -151,6 +151,14 @@ about parts, never raw stats.
 - **Recycler:** fuse 3 cargo parts of one slot and rarity into 1 of the next rarity, at the best item level
   of the three (arms take one of the inputs' damage types). Not signature or Precursor parts. Auto-fuse
   per rarity fuses the 3 weakest of a full set as parts land, offline too, never loadout parts.
+
+- **Hydroponics** (plan 5): keep the last plants alive. Opens with the Tunnel Leviathan's first kill,
+  which always drops a 🪷 Sewer Lotus seed. Its screen is a side-on greenhouse (`src/greenhouse.js`):
+  four salvaged troughs (2×2) under grow-lights, a drip line, a shelf of sap jars, Scrappy misting the
+  tapped trough. Plant a seed; it grows in real time (Lotus 40 min), offline too and uncapped. Plates
+  show a bar and READY; the countdown is in the tray. Harvest: 3–5 sap, the seed back, 25% a spare.
+  A ripe plant left for 2× its grow time goes to seed: +1 seed and it starts again — nothing dies.
+  Dig up returns the seed. Sap will graft perks onto parts (Workshop, plan 5.2).
 
 - **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
   level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
@@ -176,7 +184,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Hydroponics:** grow the last plants on Earth in a greenhouse; harvest sap to graft living perks onto parts; mutations (plan Phase 5).
+- **Hydroponics:** greenhouse shipped (5.1); next: grafting sap onto parts, zone seed drops, mutations and a seed book (plan Phase 5).
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.

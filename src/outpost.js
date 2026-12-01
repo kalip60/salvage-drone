@@ -158,17 +158,27 @@ SPR.dock = (_, look) => {
   return s;
 };
 
-SPR.hydro = () => {
+// Greenhouse: a glass dome over planting rows. Locked, it's dark with one sprout and a padlock; open
+// (plan 5.1), the grow-lights are on, the rows are green and the broken panel is patched.
+const SPROUT = (x, y, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 0 q-3 -7 -9 -8 q5 -1 9 4 q2 -8 9 -8 q-2 6 -9 8" fill="#5fe07a" stroke="${OL}" stroke-width="1.8"/>`;
+SPR.hydro = (building, look, lv, p = {}) => {
+  const open = !p.locked;
   let s = shadow(-92, 184, 10, 140) + box(-92, 184, 10, 140, C.concT, C.concF);
   s += [-120, -90, -60].map(y => `<rect x="-66" y="${y}" width="132" height="14" rx="2" fill="#4a3d2e"/>`).join('');
-  s += `<path d="M-30 -66 q-3 -7 -9 -8 q5 -1 9 4 q2 -8 9 -8 q-2 6 -9 8" fill="#5fe07a" stroke="${OL}" stroke-width="1.8"/>${glow(-30, -68, 18, 'GlowG', .55)}`;
+  if (open) {
+    s += glow(0, -90, 90, 'GlowA', .35);
+    for (const y of [-112, -82, -52]) for (let x = -52; x <= 52; x += 26) s += SPROUT(x + (y % 2 ? 6 : 0), y - 2, .85);
+    s += glow(-20, -84, 30, 'GlowG', .5) + glow(30, -60, 26, 'GlowG', .45);
+  } else s += `${SPROUT(-30, -66)}${glow(-30, -68, 18, 'GlowG', .55)}`;
   s += `<ellipse cx="0" cy="-80" rx="84" ry="62" fill="#a9c8d6" fill-opacity=".22" stroke="${OL}" stroke-width="3.5"/>`;
   let ribs = '';
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ribs += `M0 -80 L${f(Math.cos(a) * 84)} ${f(-80 + Math.sin(a) * 62)} `; }
   s += `<path d="${ribs}" stroke="${OL}" stroke-width="2.5"/><ellipse cx="0" cy="-80" rx="44" ry="32" fill="none" stroke="${OL}" stroke-width="2.5"/><circle cx="0" cy="-80" r="8" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
   s += `<path d="M-58 -112 A70 50 0 0 1 -10 -136" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><path d="M30 -60 l8 -6 l-2 -8 l9 -4" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>`;
-  s += `<path d="M10 -140 Q60 -136 80 -100 L62 -86 L50 -100 L34 -94 Q24 -120 10 -140 Z" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  return s + padlock(0, -10, .9);
+  if (!open) return s + `<path d="M10 -140 Q60 -136 80 -100 L62 -86 L50 -100 L34 -94 Q24 -120 10 -140 Z" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + padlock(0, -10, .9);
+  // open: the hole is patched with a riveted rust sheet, and a lamp glows by the door
+  s += `<path d="M24 -128 L58 -122 L66 -98 L36 -100 Z" fill="${C.rustT}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>` + rivets([[30, -122], [56, -117], [40, -104], [60, -102]]);
+  return s + `<rect x="-14" y="-24" width="28" height="22" rx="3" fill="#1a2a18" stroke="${OL}" stroke-width="2.5"/><rect x="-10" y="-20" width="20" height="14" rx="2" fill="#8ff0a2" opacity=".55" class="op-flicker"/>` + pool(0, 6, 34, .3);
 };
 
 SPR.bay = () => {
@@ -228,7 +238,7 @@ export const PLOTS = [
   { id: 'recycler', x: 850, y: 300, badge: [92, -150], hit: [-152, -158, 290, 172], crane: [985, 236, false] },
   { id: 'dock', x: 600, y: 470, hit: [-100, -180, 225, 185] },
   { id: 'depot', x: 600, y: 170, badge: [74, -124], hit: [-118, -132, 236, 146], crane: [760, 132, false] },
-  { id: 'hydro', x: 355, y: 612, hit: [-94, -152, 188, 160] },
+  { id: 'hydro', x: 355, y: 612, hit: [-94, -152, 188, 160], alertAt: [86, -128] },
   { id: 'bay', x: 850, y: 614, hit: [-102, -144, 205, 152] },
 ];
 
@@ -327,8 +337,9 @@ export function outpostMapSVG(info, look, calm) {
     const pl = it.pl, p = info[pl.id], h = pl.hit;
     const action = p.locked || p.empty ? 'opPeekMenu' : pl.id === 'dock' ? 'openExplore' : 'opOpen';
     s += `<g class="op-plot${p.locked ? ' locked' : ''}" data-action="${action}" data-b="${pl.id}" tabindex="0" role="button" aria-label="${p.name}"><g transform="translate(${pl.x} ${pl.y})">`;
-    s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look, p.lv)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
+    s += `<g class="op-pop" style="--i:${pop++}"><g class="op-lift">${SPR[pl.id](p.building, look, p.lv, p)}</g></g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
     if (pl.badge) s += badge(pl.badge[0], pl.badge[1], p);
+    else if (pl.alertAt && p.alert) s += `<g class="op-alert"><circle cx="${pl.alertAt[0]}" cy="${pl.alertAt[1]}" r="12" fill="#2f9a5a" stroke="${OL}" stroke-width="2.5"/><text x="${pl.alertAt[0]}" y="${pl.alertAt[1]}">${p.alert}</text></g>`;
     // a finished upgrade: a ring bursts out of the building and its new level floats up
     if (p.burst) s += `<g class="op-burst" pointer-events="none"><circle cx="0" cy="-70" r="60" fill="none" stroke="#ffd27a" stroke-width="6"/>
       <text x="0" y="-150">LEVEL ${p.lv}!</text></g>`;

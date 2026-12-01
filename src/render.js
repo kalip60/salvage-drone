@@ -7,15 +7,17 @@ import {
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
+  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, bulkSalvageList,
+  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
+import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -652,6 +654,7 @@ export function statsModal() {
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
+    ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Parts fused', fmt(state.workshop.fused)],
@@ -808,9 +811,9 @@ export function lootModal(lvl = state.lvl) {
 // drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and
 // re-forge), Recycler (plan 4.2, fusing) and Cargo Depot (more cargo slots), each under its building
 // card (plan 4.3).
-// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot'.
+// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot' | 'hydro'.
 const OP_PEEK = {
-  hydro: ['🌱 Hydroponics', 'Coming later: grow the last plants on Earth. One sprout is still alive in there…'],
+  hydro: ['🌱 Hydroponics', `Locked. Grow the last plants on Earth in here — beat ${ZONES[1].boss.icon} <b>${ZONES[1].boss.name}</b> to open it.`],
   bay: ['🚚 Expedition Bay', 'Coming later: send scavenger sub-drones out on timed runs.'],
 };
 // `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
@@ -867,7 +870,7 @@ function opInfo() {
     if (ui.opBurst && ui.opBurst.b === b && now < ui.opBurst.until) p.burst = true;
   }
   return { workshop, recycler, depot, dock: { name: 'Drone Dock' },
-    hydro: { name: 'Hydroponics', locked: true }, bay: { name: 'Expedition Bay', locked: true } };
+    hydro: { name: 'Hydroponics', locked: !hydroOpen(state), alert: ripePlants() || '' }, bay: { name: 'Expedition Bay', locked: true } };
 }
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
 export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
@@ -896,6 +899,11 @@ function refreshOutpost() {
       ? `<button class="op-hud op-crew" data-action="opOpen" data-b="${bd.b}" title="Open the ${BUILDINGS[bd.b].name}">🏗️ ${BUILDINGS[bd.b].name} → level ${state.outpost[bd.b] + 1}
           <span class="op-crew-bar"><span class="fill" id="opBuildFill"></span></span><b id="opBuildLeft"></b></button>`
       : `<div class="op-hud op-crew idle">🏗️ Crew idle</div>`);
+  } else if (b === 'hydro') {
+    ui.opKey = null;
+    setHTML($('ribbon'), '<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>🌱</span>Hydroponics');
+    refreshGreenhouse(view, ui.opScreenEnter);
+    ui.opScreenEnter = false;
   } else {
     ui.opKey = null;
     const B = BUILDINGS[b];
@@ -912,6 +920,95 @@ function refreshOutpost() {
   const left = $('opBuildLeft'), fill = $('opBuildFill');
   if (bd && left) left.textContent = fmtTime(Math.max(0, Math.ceil(bd.left)));
   if (bd && fill) fill.style.width = (100 - Math.max(0, bd.left) / BUILD_TIME[state.outpost[bd.b] + 1] * 100) + '%';
+}
+// ---- Hydroponics greenhouse (plan 5.1): the scene is built once per visit; the plots, the shelf and
+// Scrappy's spot are swapped only when they change, and bars and countdowns are set in place, so the
+// scene's animations keep running and the tray's buttons stay put under the cursor.
+const STAGE_NAMES = ['', 'Sprout', 'Growing', 'Nearly there', 'Ripe'];
+const ghSel = () => (ui.ghSel ??= Math.max(0, state.hydro.troughs.findIndex(t => t && plantProgress(t) >= 1)));
+export function selectTrough(i) { ui.ghSel = i; }
+on('harvest', (i, sp, n) => { ui.ghFx = { i, sp, n }; });
+function refreshGreenhouse(view, enter) {
+  const h = state.hydro, sel = ghSel(), calm = reducedMotion(), look = droneLook(), sceneKey = JSON.stringify([look, calm]);
+  if (!$('ghScene') || ui.ghSceneKey !== sceneKey) {
+    ui.ghSceneKey = sceneKey;
+    ui.ghPlotsKey = ui.ghShelfKey = ui.ghSeen = null;
+    setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}">
+      <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel)}
+        <button class="op-hud gh-back" data-action="opBack" title="Back to the Outpost (Esc)">◀ Outpost</button>
+        <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div></div></div>
+      <div class="gh-bottom"><div class="panel gh-tray" id="ghTray"></div><div class="panel gh-store" id="ghStore"></div></div>
+    </div>`);
+  }
+  // Plots: rebuilt when a plant changes stage, starts going to seed, or the selection moves. A plant
+  // that just reached a new stage pops up once.
+  const now = h.troughs.map(t => (t ? t.sp + plantStage(t) : ''));
+  const key = h.troughs.map((t, i) => now[i] + (t && plantProgress(t) >= (1 + SEED_GO) / 2 ? 's' : '')).join('|') + sel;
+  if (ui.ghPlotsKey !== key) {
+    const grew = ui.ghSeen ? now.map((k, i) => !!k && k !== ui.ghSeen[i]) : [];
+    ui.ghSeen = now;
+    ui.ghPlotsKey = key;
+    $('ghPlots').innerHTML = plotsSVG(h.troughs, sel, grew);
+    $('ghScrappy').style.transform = scrappyAt(sel);
+    const t = h.troughs[sel];
+    $('ghMist').style.display = t && plantStage(t) < 4 ? '' : 'none';
+  }
+  const shelfKey = JSON.stringify(h.sap);
+  if (ui.ghShelfKey !== shelfKey) { ui.ghShelfKey = shelfKey; $('ghShelf').innerHTML = shelfSVG(h.sap); }
+  h.troughs.forEach((t, i) => { const bar = $('ghBar' + i); if (t && bar) bar.setAttribute('width', (146 * Math.min(1, plantProgress(t))).toFixed(1)); });
+  setHTML($('ghTray'), ghTrayHTML(sel));
+  setHTML($('ghStore'), ghStoreHTML());
+  const t = h.troughs[sel], left = $('ghLeft'), fill = $('ghFill');
+  if (t && left) {
+    const p = plantProgress(t), grow = SEEDS[t.sp].grow;
+    left.textContent = p < 1 ? `ripe in ${fmtTime(Math.ceil((1 - p) * grow))}`
+      : `goes to seed in ${fmtTime(Math.ceil((SEED_GO - p) * grow))} (a spare seed, nothing lost)`;
+    fill.style.width = Math.min(100, p * 100) + '%';
+  }
+  if (ui.ghFx) { ghHarvestFx(ui.ghFx, calm); ui.ghFx = null; }
+}
+// Sap droplets arc from the trough to its jar, and the jar bumps as they land.
+function ghHarvestFx({ i, sp, n }, calm) {
+  if (calm) return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = harvestFxSVG(i, sp, n);
+  $('ghFx').append(g);
+  g.querySelectorAll('circle[data-delay]').forEach(c =>
+    setTimeout(() => c.querySelectorAll('animateMotion, animate').forEach(a => a.beginElement()), +c.dataset.delay));
+  setTimeout(() => {
+    const jar = document.querySelector(`#ghShelf [data-jar="${sp}"]`);
+    if (jar) { jar.classList.remove('bump'); void jar.getBBox(); jar.classList.add('bump'); }
+  }, 900 + n * 110);
+  setTimeout(() => g.remove(), 1700 + n * 110);
+}
+function ghTrayHTML(sel) {
+  const h = state.hydro, t = h.troughs[sel], n = `0${sel + 1}`;
+  if (!t) {
+    const seeds = Object.entries(h.seeds).filter(([, c]) => c > 0);
+    return `<h3>🪴 Trough ${n} · empty</h3><p class="gh-sub">Plant a seed. It grows in real time, even while you're away.</p>
+      <div class="gh-row">${seeds.length
+        ? seeds.map(([k, c]) => `<button data-action="ghPlant" data-i="${sel}" data-sp="${k}">${SEEDS[k].icon} Plant ${SEEDS[k].name} <span class="gh-n">×${c}</span></button>`).join('')
+        : '<span class="muted">No seeds in the pouch. A harvest gives the seed back, sometimes a spare.</span>'}</div>`;
+  }
+  const S = SEEDS[t.sp], st = plantStage(t), z = ZONES[S.zone];
+  return `<h3>${S.icon} ${S.name} <span class="gh-zone">${z.icon} ${z.name}</span></h3>
+    <p class="gh-sub">${STAGE_NAMES[st]} · <span id="ghLeft"></span></p>
+    <div class="gh-bar"><div class="fill${st >= 4 ? ' ready' : ''}" id="ghFill"></div></div>
+    <p class="gh-perk">Its sap will graft <b>${S.perk}</b> onto a part <span class="muted">· Workshop, coming soon</span></p>
+    <div class="gh-row">${st >= 4 ? `<button class="primary" data-action="ghHarvest" data-i="${sel}">🌿 Harvest</button>` : ''}
+      <button class="ghost mini gh-dig" data-action="ghDig" data-i="${sel}">Dig up (keep the seed)</button></div>`;
+}
+function ghStoreHTML() {
+  const h = state.hydro, list = (o, empty, unit) => {
+    const rows = Object.entries(o).filter(([, c]) => c > 0);
+    return rows.length
+      ? rows.map(([k, c]) => `<div class="gh-item"><span class="gh-sw" style="--c:${SEEDS[k].color}"></span>${SEEDS[k].icon} ${SEEDS[k].name}${unit}<b>${fmt(c)}</b></div>`).join('')
+      : `<p class="muted ws-note">${empty}</p>`;
+  };
+  return `<div class="panel-head">🫘 Seeds &amp; sap</div><div class="gh-body">
+    <div class="ws-label">Seed pouch</div>${list(h.seeds, 'Empty — every seed is in the soil.', '')}
+    <div class="ws-label">Sap</div>${list(h.sap, 'Harvest a ripe plant for its sap.', ' sap')}
+  </div>`;
 }
 // A building's screen: its picture and card on the left, its tools on the right.
 function opScreenHTML(b, enter) {

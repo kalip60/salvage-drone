@@ -1,12 +1,13 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse, startBuild,
+  plantSeed, harvest, digUp,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -15,7 +16,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, fuseSelection, setFuseSelection, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, fuseSelection, setFuseSelection, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -128,6 +129,15 @@ document.addEventListener('click', ev => {
     case 'opBack': showOutpost(null, 'map'); return;
     case 'opPeekMenu': opPeek(el.dataset.b, ev.clientX + 4, ev.clientY + 4); return;
     case 'opBuild': startBuild(el.dataset.b); break;
+    case 'ghSel': selectTrough(+el.dataset.i); break;
+    case 'ghPlant': plantSeed(+el.dataset.i, el.dataset.sp); break;
+    case 'ghHarvest': harvest(+el.dataset.i); break;
+    case 'ghDig': {
+      const t = state.hydro.troughs[+el.dataset.i];
+      if (t && t.age > 60 && !confirm(`Dig up the ${SEEDS[t.sp].name}? You keep the seed, but its growth is lost.`)) return;
+      digUp(+el.dataset.i);
+      break;
+    }
     case 'fzToggle': {
       const id = +el.dataset.id, sel = fuseSelection();
       setFuseSelection(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
@@ -185,6 +195,11 @@ setInterval(() => {
   if (!$('tooltip').hidden && (!tipEl || !tipEl.isConnected || !tipEl.matches(':hover'))) { tipEl = null; hideTip(); }
 }, 150);
 document.addEventListener('keydown', ev => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest && ev.target.closest('.gh-trough')) {
+    ev.preventDefault();
+    ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return;
+  }
   if (ev.key === 'Escape') {
     const busy = !$('modal').hidden || !$('ctx').hidden;
     closeMenu(); $('modal').hidden = true;
@@ -251,6 +266,8 @@ function showOfflineSummary(r) {
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
     <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
     ${r.fused ? `<div class="kv"><span>♻️ Auto-fused</span><b>${fmt(r.fused)}×</b></div>` : ''}
+    ${r.hydro && r.hydro.ripe ? `<div class="kv"><span>🌱 Greenhouse</span><b>${r.hydro.ripe} plant${r.hydro.ripe > 1 ? 's' : ''} ready to harvest</b></div>` : ''}
+    ${r.hydro && r.hydro.seeded ? `<div class="kv"><span>🌾 Went to seed</span><b>+${r.hydro.seeded} seed${r.hydro.seeded > 1 ? 's' : ''}</b></div>` : ''}
     ${r.built ? `<div class="kv"><span>🏗️ Construction done</span><b>${BUILDINGS[r.built.b].icon} ${BUILDINGS[r.built.b].name} level ${r.built.l}</b></div>` : ''}
     ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
     ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}

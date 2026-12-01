@@ -1,18 +1,20 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS } from './data.js';
+import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 15;
+export const CURRENT_V = 16;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
 const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
+
+export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0 });
 
 export function newState() {
   return {
@@ -44,6 +46,7 @@ export function newState() {
     outpost: { workshop: 0, recycler: 0, depot: 0 },   // Outpost building levels
     build: null,                  // the construction in progress: { b: building key, left: seconds }
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
+    hydro: newHydro(),            // Hydroponics (plan 5): troughs [{ sp, age } | null], seeds and sap by species
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -143,6 +146,12 @@ const MIGRATIONS = {
     for (const it of [...(s.inv || []), ...Object.values(s.equipped || {})])
       if (it && it.sig) s.sigsFound[it.sig] = (s.sigsFound[it.sig] || 0) + 1;
   },
+  // v16: Hydroponics. Saves that already beat the Tunnel Leviathan get the Sewer Lotus seed its first
+  // kill now drops.
+  15: s => {
+    s.hydro = newHydro();
+    if (s.mastery && s.mastery[HYDRO_ZONE] > 0) s.hydro.seeds[FIRST_SEED] = 1;
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -178,6 +187,16 @@ export function migrate(data) {
   for (const k in s.outpost) s.outpost[k] = Math.max(0, Math.min(5, Math.floor(+s.outpost[k] || 0)));
   const bd = data.build;
   s.build = bd && bd.b in s.outpost && Number.isFinite(+bd.left) ? { b: bd.b, left: +bd.left } : null;
+  // Hydroponics: known species only, whole counts, troughs with a valid plant or empty.
+  const hd = data.hydro || {}, counts = o => Object.fromEntries(Object.entries(o || {})
+    .filter(([k, n]) => SEEDS[k] && Number.isFinite(+n) && +n > 0).map(([k, n]) => [k, Math.floor(+n)]));
+  s.hydro = {
+    troughs: Array.from({ length: TROUGHS }, (_, i) => {
+      const t = Array.isArray(hd.troughs) && hd.troughs[i];
+      return t && SEEDS[t.sp] && Number.isFinite(+t.age) ? { sp: t.sp, age: Math.max(0, +t.age) } : null;
+    }),
+    seeds: counts(hd.seeds), sap: counts(hd.sap), harvests: Math.max(0, Math.floor(+hd.harvests || 0)),
+  };
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;

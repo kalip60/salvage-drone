@@ -217,6 +217,33 @@ export const BUILDINGS = {
   ] },
 };
 
+// ---- Hydroponics (plan 5): keep the last plants alive ----
+// Opens with the Tunnel Leviathan's first kill, which always drops a Sewer Lotus seed. Seeds grow in
+// real time (offline too, uncapped) in a 2×2 greenhouse; a harvest gives the species' sap (grafted onto
+// parts in 5.2) and the seed back, maybe a spare. Nothing dies: a ripe plant left for SEED_GO × its
+// grow time goes to seed — a spare seed, and it starts again. `grow` is seconds; `perk` is the 5.2 graft.
+export const HYDRO_ZONE = 1;
+export const hydroOpen = s => (s.mastery[HYDRO_ZONE] || 0) > 0;
+export const TROUGHS = 4;
+export const SEED_GO = 2;
+export const SEED_SPARE = 0.25;
+export const SAP_MIN = 3, SAP_MAX = 5;
+export const SEEDS = {
+  moss:  { name: 'Rust Moss',   icon: '🌿', zone: 0, grow: 20 * 60, color: '#e0904a', perk: 'Corrosive hits shred armor' },
+  lotus: { name: 'Sewer Lotus', icon: '🪷', zone: 1, grow: 40 * 60, color: '#ff9cc8', perk: 'Heal on kill' },
+  fern:  { name: 'Mall Fern',   icon: '🌱', zone: 2, grow: 45 * 60, color: '#5fe07a', perk: 'More loot find' },
+  ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 50 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
+  bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Thermal and crit burst' },
+};
+export const FIRST_SEED = 'lotus';
+// Growth stage of a trough: 0 empty, 1 sprout, 2 growing, 3 nearly there, 4 ripe.
+export const plantProgress = t => (t ? t.age / SEEDS[t.sp].grow : 0);
+export function plantStage(t) {
+  if (!t) return 0;
+  const p = plantProgress(t);
+  return p < 0.12 ? 1 : p < 0.5 ? 2 : p < 1 ? 3 : 4;
+}
+
 // ---- Outpost: Recycler (plan 4.2) ----
 // Fuse FUSE_COUNT cargo parts of one slot and rarity into a fresh part of the next rarity, at the
 // highest item level of the inputs. An arm takes the damage type of one of its inputs (random).
@@ -444,6 +471,8 @@ export const TIPS = [
     text: 'You have <b>3 matching parts</b> in cargo. The Outpost\'s <b>Recycler</b> fuses 3 parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the three — or turn on auto-fuse there.' },
   { id: 'outpost', target: 'outpost', ready: s => outpostOpen(s), ack: true, dim: true, icon: '🏚️',
     text: 'The <b>Outpost</b> is open! Its Workshop spends scrap on your parts: <b>retune</b> an arm to a new damage type (pick one of 2 random offers), or <b>re-forge</b> an old part up to your best item level.' },
+  { id: 'hydro', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('outpost'), ack: true, dim: true, icon: '🌱',
+    text: 'The Leviathan was guarding a <b>Sewer Lotus seed</b> — and the Outpost\'s <b>Hydroponics</b> greenhouse is open! Plant it in a trough: it grows in real time, even while you\'re away. Harvest it for <b>sap</b> and the seed back.' },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
 ];

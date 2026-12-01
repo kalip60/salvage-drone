@@ -9,6 +9,7 @@ import {
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
   storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, BUILDINGS, BUILD_TIME, buildCost, buildCap,
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
+  HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_GO, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -191,6 +192,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 export function tick(dt) {
   state.playTime += dt;
   buildTick(dt);
+  hydroTick(dt);
   tutorialStep();
   objective();
   // Loadout sets unlock for good the first time every slot holds a part.
@@ -273,6 +275,11 @@ function onKill(s, e) {
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
     if (first) unlockStory('boss' + z);
     if (first && z === 0) log('🏚️ <b>Outpost</b> unlocked — its Workshop retunes and re-forges parts.', 'big');
+    if (first && z === HYDRO_ZONE) {
+      // The Leviathan was guarding a seed: the first one, and the Outpost's greenhouse opens with it.
+      addSeed(FIRST_SEED);
+      log(`🌱 A <b>${SEEDS[FIRST_SEED].icon} ${SEEDS[FIRST_SEED].name} seed</b>! <b>Hydroponics</b> is open at the Outpost — keep the last plants alive.`, 'big');
+    }
   }
   let firstElite = false;
   if (e.elite) {
@@ -726,6 +733,60 @@ export function buildTick(dt) {
   log(`🏗️ ${BUILDINGS[bd.b].icon} <b>${BUILDINGS[bd.b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
   emit('built', bd.b, l);
 }
+// ============================================================
+//  Hydroponics (plan 5)
+// ============================================================
+// Troughs hold { sp, age } (seconds grown). Growth counts in tick() and in offlineProgress, uncapped, like
+// construction. A ripe plant left until SEED_GO × its grow time goes to seed: +1 seed, back to a sprout.
+export const addSeed = (sp, n = 1) => { state.hydro.seeds[sp] = (state.hydro.seeds[sp] || 0) + n; };
+// Returns how many plants went to seed (each cycle counts).
+export function hydroTick(dt, quiet = false) {
+  let seeded = 0;
+  for (const t of state.hydro.troughs) {
+    if (!t) continue;
+    t.age += dt;
+    const cycle = SEEDS[t.sp].grow * SEED_GO;
+    if (t.age < cycle) continue;
+    const n = Math.floor(t.age / cycle);
+    t.age -= n * cycle;
+    addSeed(t.sp, n);
+    seeded += n;
+    if (!quiet) log(`🌾 Your ${SEEDS[t.sp].icon} <b>${SEEDS[t.sp].name}</b> went to seed: +${n} seed${n > 1 ? 's' : ''}, and it starts again.`);
+  }
+  return seeded;
+}
+export function plantSeed(i, sp) {
+  const h = state.hydro;
+  if (h.troughs[i] || !SEEDS[sp] || !(h.seeds[sp] > 0)) return false;
+  h.seeds[sp]--;
+  if (!h.seeds[sp]) delete h.seeds[sp];
+  h.troughs[i] = { sp, age: 0 };
+  emit('plant', i, sp);
+  return true;
+}
+// Harvest a ripe plant: SAP_MIN..SAP_MAX sap, the seed back, maybe a spare. The trough empties.
+export function harvest(i) {
+  const h = state.hydro, t = h.troughs[i];
+  if (!t || plantProgress(t) < 1) return null;
+  const sp = SEEDS[t.sp], sap = SAP_MIN + Math.floor(rng() * (SAP_MAX - SAP_MIN + 1)), spare = rng() < SEED_SPARE;
+  h.sap[t.sp] = (h.sap[t.sp] || 0) + sap;
+  addSeed(t.sp, spare ? 2 : 1);
+  h.troughs[i] = null;
+  h.harvests++;
+  log(`🌿 Harvested ${sp.icon} <b>${sp.name}</b>: +${sap} sap, the seed back${spare ? ' and a <b>spare</b>' : ''}.`);
+  emit('harvest', i, t.sp, sap);
+  return { sp: t.sp, sap, spare };
+}
+// Pull a plant up early: the seed goes back in the pouch, nothing else.
+export function digUp(i) {
+  const t = state.hydro.troughs[i];
+  if (!t) return false;
+  addSeed(t.sp);
+  state.hydro.troughs[i] = null;
+  return true;
+}
+export const ripePlants = () => state.hydro.troughs.filter(t => t && plantProgress(t) >= 1).length;
+
 // Auto-fuse: while a rarity the player turned on has a full set in cargo, fuse its weakest parts.
 // Never touches protected parts. Results can complete a set of the next rarity, so it loops.
 export function autoFuse() {
@@ -824,6 +885,9 @@ export function offlineProgress(now = Date.now()) {
   const building = state.build && state.build.b;
   buildTick(Math.max(0, (now - state.lastSave) / 1000));
   const built = building && !state.build ? { b: building, l: state.outpost[building] } : null;
+  // Plants grow on real time too.
+  const seeded = hydroTick(Math.max(0, (now - state.lastSave) / 1000), true);
+  const hydro = seeded || ripePlants() ? { ripe: ripePlants(), seeded } : null;
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
   if (elapsed < 60) return null;
   const s = calcStats();
@@ -889,7 +953,7 @@ export function offlineProgress(now = Date.now()) {
 
   return {
     elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built,
+    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built, hydro,
     boss: boss ? ZONES[z].boss : null,
     sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,

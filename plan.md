@@ -365,7 +365,17 @@ Precursor parts.
 
 ### Build order
 
-1. Effect system in `sim.js` (hooks, statuses) with the existing signature perks moved onto it.
+1. ✅ Effect system in `sim.js` (hooks, statuses) with the existing signature perks moved onto it.
+   - `EFFECTS` (data.js) replaces `PERKS`. Hooks: `stats`, `dealMult`, `takenMult`, `onHit`, `onCrit`,
+     `onHurt`, `fightStart`, `pulse`, plus `est` so `fightEstimate` (offline, farm checks, sim bot)
+     counts them. Same-effect values from several parts add up, then the hooks run once.
+   - `STATUSES`: Shock (+20% damage taken, 3s), Burn (DoT, 3s, strongest wins), Corrode (−6% enemy
+     attack per stack, max 5, 6s), Stun (no enemy attacks; half as long on bosses).
+   - Status effects ready for parts: `shockOnHit`, `burnOnHit`, `stunOnCrit`, `corrodeOnHurt`, `discharge` (pulse).
+   - Parts can carry `fx: [{ id, v }]`; signature parts keep their effect via `SIGNATURES[key].effect`.
+   - Enemy plate shows status chips with a timer underline; Burn ticks and discharges float numbers.
+   - `npm test` (tools/test-effects.mjs): 20 checks on statuses, hooks, stacking and estimates.
+   - Simulator results for all three policies are identical to before (no balance change).
 2. Part catalog in `data.js`: ~40 parts with tiers, base stats, effects, affix pools (drafted by Claude, edited by you).
 3. Drops: one table per enemy/boss, first-drop reveal, stars, bad-luck protection; remove cargo and salvage.
 4. Affixes with roll quality, crates shelf and swap card, offline crate handling.

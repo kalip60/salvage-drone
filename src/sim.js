@@ -6,6 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
+  EFFECTS, STATUSES, DOT_TICK, STUN_BOSS_MULT,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -18,9 +19,10 @@ const rand = (a, b) => a + rng() * (b - a);
 const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 // ---- Runtime (not saved) ----
-export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 };
+// `pulse` holds per-effect timers for the current fight.
+export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, pulse: {} };
 export function resetRuntime() {
-  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 });
+  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, pulse: {} });
 }
 
 const log = (html, cls = '') => emit('log', html, cls);
@@ -80,30 +82,38 @@ export function giveStarterKit() {
 //  Stats
 // ============================================================
 // Drone stats from level + parts. Both default to the live state; the simulator passes other gear
-// to ask "what if". `s.perks` sums the perks of equipped signature parts.
+// to ask "what if". `s.fx` lists the active effects: [{ id, def, v }], one entry per effect with the
+// values of every equipped part that has it added together.
 export function calcStats(equipped = state.equipped, level = state.level) {
   const L = level;
   const s = {
     hp: droneHp(L), atk: droneAtk(L), def: 1 + (L - 1) * 0.5,
     regen: 0.5 + (L - 1) * 0.1, spd: 0, crit: 5, find: 0, scrap: 0, xp: 0,
   };
-  const perks = {};
+  const values = {};
   for (const slot in equipped) {
     const it = equipped[slot];
     if (!it) continue;
     const st = itemStats(it);
     for (const k in st) s[k] += st[k];
-    if (it.sig) { const g = SIGNATURES[it.sig]; perks[g.perk] = (perks[g.perk] || 0) + g.value; }
+    for (const f of itemEffects(it)) values[f.id] = (values[f.id] || 0) + f.v;
   }
-  s.hp *= 1 + (perks.hpPct || 0) / 100;
-  s.atk *= 1 + (perks.atkPct || 0) / 100;
-  s.perks = perks;
+  s.critMult = 2;
+  s.bossTime = BOSS_TIME;
+  s.fx = Object.keys(values).map(id => ({ id, def: EFFECTS[id], v: values[id] }));
+  for (const f of s.fx) if (f.def.stats) f.def.stats(s, f.v);
   s.crit = Math.min(s.crit, 75);
   s.dmgType = equipped.arm ? equipped.arm.dmg : 'kinetic';
   s.interval = 1.4 / (1 + s.spd / 100);
-  s.critMult = 2 + (perks.critDmg || 0) / 100;
-  s.bossTime = BOSS_TIME + (perks.bossTime || 0);
   return s;
+}
+
+// The effects a part brings: [{ id, v }] — its own `fx` list (Phase 3 named parts) plus a boss
+// signature's effect.
+export function itemEffects(it) {
+  const out = it.fx ? [...it.fx] : [];
+  if (it.sig) { const g = SIGNATURES[it.sig]; out.push({ id: g.effect, v: g.value }); }
+  return out;
 }
 
 // ============================================================
@@ -116,7 +126,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const t = foe || (boss ? z.boss : pick(z.enemies));
   const hp = enemyHp(lvl) * (boss ? BOSS_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
   return {
-    ...t, boss, lvl, hp, maxHp: hp,
+    ...t, boss, lvl, hp, maxHp: hp, st: {},
     atk: enemyAtk(lvl) * (boss ? 1.5 : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
@@ -124,16 +134,27 @@ export function makeEnemy(lvl, avg = false, foe = null) {
 }
 export const BOSS_HP = 8;
 
+// Product of a status hook over the enemy's current statuses (1 when it has none).
+const statusMult = (e, key) => {
+  let m = 1;
+  for (const id in e.st || {}) { const f = STATUSES[id][key]; if (f) m *= f(e.st[id]); }
+  return m;
+};
+
 export function hitDamage(s, e) {
   let mult = 1, tag = '';
-  const p = s.perks || {};
-  if (s.dmgType === e.weak) { mult = 1.5 * (1 + (p.weakDmg || 0) / 100); tag = 'weak'; }
+  if (s.dmgType === e.weak) { mult = 1.5; tag = 'weak'; }
   else if (s.dmgType === e.resist) { mult = 0.6; tag = 'resist'; }
-  if (e.boss && p.bossDmg) mult *= 1 + p.bossDmg / 100;
+  for (const f of s.fx) if (f.def.dealMult) mult *= f.def.dealMult(f.v, e, tag);
+  mult *= statusMult(e, 'takenMult');
   return { dmg: Math.max(s.atk * 0.2, s.atk - e.def) * mult, tag };
 }
-export const takenDamage = (s, e) =>
-  Math.max(e.atk * 0.15, e.atk - s.def) * (1 - ((s.perks && s.perks.dmgTaken) || 0) / 100);
+export function takenDamage(s, e) {
+  const atk = e.atk * statusMult(e, 'atkMult');
+  let mult = 1;
+  for (const f of s.fx) if (f.def.takenMult) mult *= f.def.takenMult(f.v, e);
+  return Math.max(atk * 0.15, atk - s.def) * mult;
+}
 
 // Expected fight against `lvl` with stats `s` (no randomness). For normal stages this is the
 // toughest-for-you enemy of the zone. Used by offline progress, farm checks and the simulator.
@@ -149,9 +170,11 @@ export function fightEstimate(lvl, s = calcStats()) {
     const e = makeEnemy(lvl, true, foe);
     const hit = hitDamage(s, e).dmg;
     const crit = Math.min(s.crit, 100) / 100;
-    const dps = hit * (1 + crit * (s.critMult - 1)) * (1 + ((s.perks && s.perks.chain) || 0) / 100) / s.interval;
+    let dpsMult = 1, takenMult = 1;
+    for (const f of s.fx) if (f.def.est) { const x = f.def.est(f.v, s, e); dpsMult *= x.dps || 1; takenMult *= x.taken || 1; }
+    const dps = hit * (1 + crit * (s.critMult - 1)) * dpsMult / s.interval;
     const ttk = e.maxHp / dps;
-    const netIn = takenDamage(s, e) / e.interval - s.regen;
+    const netIn = takenDamage(s, e) * takenMult / e.interval - s.regen;
     // A normal stage is KILLS_PER_STAGE fights back to back with little time to regen, so the drone
     // has to last the whole stage: its HP is shared across those fights.
     const fights = e.boss ? 1 : KILLS_PER_STAGE;
@@ -183,18 +206,22 @@ export function tick(dt) {
     rt.pTimer -= s.interval;
     playerAttack(s, e);
   }
+  if (rt.enemy) tickStatuses(s, e, dt);
+  if (rt.enemy) tickPulses(s, e, dt);
   if (!rt.enemy) return;
   if (e.boss) {
     e.timeLeft -= dt;
     if (e.timeLeft <= 0) return bossEscaped(e);
   }
+  if (statusFrozen(e)) return;
   e.timer += dt;
   if (e.timer >= e.interval) {
     e.timer -= e.interval;
     const dmg = takenDamage(s, e) * rand(0.9, 1.1);
     rt.hp -= dmg;
     emit('hurt', dmg);
-    if (rt.hp <= 0) onDeath();
+    if (rt.hp <= 0) return onDeath();
+    runHook(s, 'onHurt', fxCtx(s, e, { dmg }));
   }
 }
 
@@ -204,7 +231,86 @@ export function spawn() {
   if (rt.enemy.boss) rt.enemy.timeLeft = rt.enemy.timeMax = calcStats().bossTime;
   rt.lastEnemy = rt.enemy;
   rt.pTimer = 0;
+  rt.pulse = {};
   emit('spawn', rt.enemy);
+  const s = calcStats();
+  runHook(s, 'fightStart', fxCtx(s, rt.enemy));
+}
+
+// ============================================================
+//  Effects & statuses
+// ============================================================
+// What an effect hook gets to work with:
+//   s, e, rng          drone stats, the enemy, the RNG
+//   dmg, tag, crit     the attack that triggered it (onHit/onCrit), or the hit taken (onHurt: dmg)
+//   alive()            the enemy is still up
+//   strike(mult, tag)  an extra hit for mult × a normal hit (no crit, triggers no further effects)
+//   apply(id, opts)    put a status on the enemy (opts: dur, dps)
+function fxCtx(s, e, extra = {}) {
+  return {
+    s, e, rng, dmg: 0, tag: '', crit: false, ...extra,
+    alive: () => rt.enemy === e && e.hp > 0,
+    strike: (mult, tag) => {
+      if (rt.enemy !== e || e.hp <= 0) return;
+      dealDamage(s, e, hitDamage(s, e).dmg * mult * rand(0.9, 1.1), { type: s.dmgType, tag });
+    },
+    apply: (id, opts) => { if (rt.enemy === e && e.hp > 0) applyStatus(e, id, opts); },
+  };
+}
+function runHook(s, hook, c) {
+  for (const f of s.fx) {
+    if (!f.def[hook] || rt.enemy !== c.e) continue;
+    f.def[hook](f.v, c);
+  }
+}
+
+// Damage from any source. Attacks and effect strikes are 'hit' events (drawn as beams); damage over
+// time is a 'dot' event.
+function dealDamage(s, e, dmg, { type, tag = '', dot = null }) {
+  e.hp -= dmg;
+  if (dot) emit('dot', { id: dot, dmg }); else emit('hit', { type, dmg, tag });
+  if (e.hp <= 0 && rt.enemy === e) onKill(s, e);
+}
+
+export function applyStatus(e, id, opts = {}) {
+  const d = STATUSES[id];
+  let dur = opts.dur ?? d.dur;
+  if (d.frozen && e.boss) dur *= STUN_BOSS_MULT;
+  const cur = e.st[id];
+  if (cur) {
+    cur.t = cur.max = Math.max(cur.t, dur);
+    if (d.maxStacks) cur.stacks = Math.min(d.maxStacks, cur.stacks + 1);
+    if (opts.dps) cur.dps = Math.max(cur.dps, opts.dps);
+  } else {
+    e.st[id] = { t: dur, max: dur, stacks: 1, dps: opts.dps || 0, tick: 0 };
+  }
+  emit('status', { id, e, st: e.st[id], fresh: !cur });
+}
+const statusFrozen = e => Object.keys(e.st).some(id => STATUSES[id].frozen);
+
+function tickStatuses(s, e, dt) {
+  for (const id of Object.keys(e.st)) {
+    const st = e.st[id], d = STATUSES[id];
+    if (d.dps) {
+      st.tick += dt;
+      while (st.tick >= DOT_TICK - 1e-9 && rt.enemy === e) {
+        st.tick -= DOT_TICK;
+        dealDamage(s, e, d.dps(st) * DOT_TICK, { dot: id });
+      }
+      if (rt.enemy !== e) return;
+    }
+    st.t -= dt;
+    if (st.t <= 1e-9) { delete e.st[id]; emit('statusEnd', { id, e }); }
+  }
+}
+
+function tickPulses(s, e, dt) {
+  for (const f of s.fx) {
+    if (!f.def.pulse || rt.enemy !== e) continue;
+    rt.pulse[f.id] = (rt.pulse[f.id] || 0) + dt;
+    const every = f.def.pulse.every(f.v);
+    if (rt.pulse[f.id] >= every) { rt.pulse[f.id] -= every; f.def.pulse.fire(f.v, fxCtx(s, e)); }
+  }
 }
 
 function playerAttack(s, e) {
@@ -212,15 +318,11 @@ function playerAttack(s, e) {
   const crit = rng() * 100 < s.crit;
   if (crit) { dmg *= s.critMult; tag = 'crit'; }
   dmg *= rand(0.9, 1.1);
-  e.hp -= dmg;
-  emit('hit', { type: s.dmgType, dmg, tag });
-  if (e.hp > 0 && s.perks.chain && rng() * 100 < s.perks.chain) {
-    // Chain strike: a second hit right away (no crit).
-    const d2 = hitDamage(s, e).dmg * rand(0.9, 1.1);
-    e.hp -= d2;
-    emit('hit', { type: s.dmgType, dmg: d2, tag: 'chain' });
-  }
-  if (e.hp <= 0) onKill(s, e);
+  dealDamage(s, e, dmg, { type: s.dmgType, tag });
+  if (rt.enemy !== e) return;
+  const c = fxCtx(s, e, { dmg, tag, crit });
+  runHook(s, 'onHit', c);
+  if (crit) runHook(s, 'onCrit', c);
 }
 
 function onKill(s, e) {

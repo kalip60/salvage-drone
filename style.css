@@ -235,6 +235,20 @@ select {
 .num.resist { color: #9aa6b2; font-size: 16px; }
 .num.taken { color: #ff6b5e; font-size: 18px; }
 .num.lvl { color: #8fd0ff; font-size: 22px; }
+.num.pulse { color: #7fe3a0; }
+.num.dot { font-size: 14px; opacity: .9; }
+.num.status { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+.num.shock { color: #5ec8ff; } .num.burn { color: #ff8a4d; } .num.corrode { color: #8be04e; } .num.stun { color: #ffe36b; }
+.estatus { display: flex; gap: 3px; min-height: 0; margin-top: 3px; }
+.estatus:empty { display: none; }
+.stchip {
+  position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 2px;
+  font-size: 11px; line-height: 15px; border-radius: 4px; background: #0008; border: 1px solid var(--sc);
+}
+.stchip b { font-size: 9px; color: var(--sc); }
+.stchip::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--p); background: var(--sc); border-radius: 0 0 3px 3px;
+}
 
 .zone-buttons { position: absolute; right: 8px; bottom: 8px; z-index: 5; display: flex; gap: 5px; }
 .zbtn {

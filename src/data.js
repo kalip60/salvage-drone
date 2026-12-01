@@ -141,31 +141,93 @@ export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
 
-// ---- Boss signature parts & mastery ----
-// Perks are percentages (or seconds) on top of the part's normal stats, so a signature part stays
-// useful after its base stats fall behind. Values are fixed per perk; upgrades raise the base stats.
-export const PERKS = {
-  bossDmg:  { icon: '👑', text: v => `+${v}% damage vs bosses` },
-  hpPct:    { icon: '❤️', text: v => `+${v}% Max HP` },
-  atkPct:   { icon: '⚔️', text: v => `+${v}% Attack` },
-  chain:    { icon: '⚡', text: v => `${v}% chance to strike twice` },
-  critDmg:  { icon: '🎯', text: v => `Crits deal +${v}% damage` },
-  weakDmg:  { icon: '💥', text: v => `+${v}% damage when hitting a weakness` },
-  bossTime: { icon: '⏱️', text: v => `Bosses take ${v}s longer to escape` },
-  dmgTaken: { icon: '🛡️', text: v => `Take ${v}% less damage` },
+// ---- Statuses ----
+// Conditions effects put on an enemy. Each lives in `enemy.st[id]` as { t: seconds left, ...state }.
+//   takenMult  the enemy takes this much more damage while it has the status
+//   atkMult    multiplier on the enemy's attack (Corrode stacks)
+//   dps        damage per second (Burn), dealt in DOT_TICK steps
+//   frozen     the enemy's attack timer stops (Stun)
+export const DOT_TICK = 0.5;
+export const STUN_BOSS_MULT = 0.5;      // bosses shrug stuns off twice as fast
+export const STATUSES = {
+  shock:   { name: 'Shock',   icon: '⚡', color: '#5ec8ff', dur: 3, takenMult: () => 1.2,
+             text: () => 'takes +20% damage' },
+  burn:    { name: 'Burn',    icon: '🔥', color: '#ff7a3d', dur: 3, dps: st => st.dps,
+             text: st => `burning for ${Math.round(st.dps)}/s` },
+  corrode: { name: 'Corrode', icon: '🧪', color: '#8be04e', dur: 6, maxStacks: 5, atkMult: st => 1 - 0.06 * st.stacks,
+             text: st => `−${6 * st.stacks}% attack` },
+  stun:    { name: 'Stun',    icon: '💫', color: '#ffe36b', dur: 0.5, frozen: true,
+             text: () => "can't attack" },
 };
+
+// ---- Effects ----
+// What parts do beyond their stats. A part names an effect and a value; equipped parts with the same
+// effect add their values together, then the effect's hooks run once with the total (sim.js calls them):
+//   stats(s, v)            change the drone's stats (runs in calcStats)
+//   dealMult(v, e, tag)    multiplier on each hit against enemy `e` (tag: 'weak' | 'resist' | '')
+//   takenMult(v, e)        multiplier on damage the drone takes from `e`
+//   onHit(v, c)            after each attack lands (c: see sim.js `fxCtx`)
+//   onCrit(v, c)           after a critical attack lands (in addition to onHit)
+//   onHurt(v, c)           after the drone takes a hit
+//   fightStart(v, c)       when an enemy appears
+//   pulse: { every: v => seconds, fire(v, c) }   repeats during a fight
+//   est(v, s, e)           expected effect for fightEstimate (offline, farm checks, simulator):
+//                          { dps: multiplier on drone damage, taken: multiplier on damage taken }
+// Status chances are percentages; effects that don't touch the fight need no `est`.
+const chance = (c, v) => c.rng() * 100 < v;
+export const EFFECTS = {
+  bossDmg:  { icon: '👑', text: v => `+${v}% damage vs bosses`,
+              dealMult: (v, e) => e.boss ? 1 + v / 100 : 1 },
+  hpPct:    { icon: '❤️', text: v => `+${v}% Max HP`,
+              stats: (s, v) => { s.hp *= 1 + v / 100; } },
+  atkPct:   { icon: '⚔️', text: v => `+${v}% Attack`,
+              stats: (s, v) => { s.atk *= 1 + v / 100; } },
+  chain:    { icon: '⚡', text: v => `${v}% chance to strike twice`,
+              onHit: (v, c) => { if (chance(c, v)) c.strike(1, 'chain'); },
+              est: v => ({ dps: 1 + v / 100 }) },
+  critDmg:  { icon: '🎯', text: v => `Crits deal +${v}% damage`,
+              stats: (s, v) => { s.critMult += v / 100; } },
+  weakDmg:  { icon: '💥', text: v => `+${v}% damage when hitting a weakness`,
+              dealMult: (v, e, tag) => tag === 'weak' ? 1 + v / 100 : 1 },
+  bossTime: { icon: '⏱️', text: v => `Bosses take ${v}s longer to escape`,
+              stats: (s, v) => { s.bossTime += v; } },
+  dmgTaken: { icon: '🛡️', text: v => `Take ${v}% less damage`,
+              takenMult: v => 1 - v / 100 },
+
+  // Status effects — the vocabulary for Phase 3's named parts. Estimates assume the status is up
+  // about as often as its proc chance allows (a rough, slightly cautious guess).
+  shockOnHit:   { icon: '⚡', text: v => `${v}% chance on hit to Shock (+20% damage taken, 3s)`,
+                  onHit: (v, c) => { if (chance(c, v)) c.apply('shock'); },
+                  est: (v, s) => ({ dps: 1 + 0.2 * upChance(v, STATUSES.shock.dur / s.interval) }) },
+  burnOnHit:    { icon: '🔥', text: v => `${v}% chance on hit to Burn for 40% of the hit each second (3s)`,
+                  onHit: (v, c) => { if (chance(c, v)) c.apply('burn', { dps: c.dmg * 0.4 }); },
+                  est: (v, s) => ({ dps: 1 + 0.4 * s.interval * upChance(v, STATUSES.burn.dur / s.interval) }) },
+  stunOnCrit:   { icon: '💫', text: v => `Crits Stun for ${v}s`,
+                  onCrit: (v, c) => c.apply('stun', { dur: v }) },
+  corrodeOnHurt:{ icon: '🧪', text: v => `${v}% chance when hit to Corrode the attacker (−6% attack per stack, max 5)`,
+                  onHurt: (v, c) => { if (chance(c, v)) c.apply('corrode'); } },
+  discharge:    { icon: '🔋', text: v => `Every 5s, discharge for ${v}% Attack`,
+                  pulse: { every: () => 5, fire: (v, c) => c.strike(v / 100, 'pulse') },
+                  est: (v, s) => ({ dps: 1 + (v / 100) * s.interval / 5 }) },
+};
+// Chance a status with proc chance v% is up, given `hits` attacks per status duration.
+const upChance = (v, hits) => 1 - Math.pow(1 - v / 100, hits);
+
+// ---- Boss signature parts & mastery ----
+// Signature effects sit on top of the part's normal stats, so a signature part stays useful after
+// its base stats fall behind. Values are fixed per part; upgrades raise the base stats.
 // Two named parts per zone boss. A boss's signature arm has the damage type the *next* boss is weak to.
 export const SIGNATURES = {
-  warlordBlade:  { zone: 0, name: "Warlord's Blade",  slot: 'arm',     dmg: 'electric', perk: 'bossDmg',  value: 25 },
-  mowerDeck:     { zone: 0, name: 'Mower Deck',       slot: 'chassis',                  perk: 'hpPct',    value: 20 },
-  leviathanCoil: { zone: 1, name: 'Leviathan Coil',   slot: 'core',                     perk: 'chain',    value: 20 },
-  abyssalLens:   { zone: 1, name: 'Abyssal Lens',     slot: 'sensor',                   perk: 'critDmg',  value: 60 },
-  sleighCannon:  { zone: 2, name: 'Sleigh Cannon',    slot: 'arm',     dmg: 'signal',   perk: 'weakDmg',  value: 25 },
-  naughtyList:   { zone: 2, name: 'Naughty List',     slot: 'utility',                  perk: 'bossTime', value: 8 },
-  kernelSpike:   { zone: 3, name: 'Kernel Spike',     slot: 'arm',     dmg: 'signal',   perk: 'atkPct',   value: 20 },
-  rootShell:     { zone: 3, name: 'Root Shell',       slot: 'chassis',                  perk: 'dmgTaken', value: 20 },
-  meltdownCore:  { zone: 4, name: 'Meltdown Core',    slot: 'core',                     perk: 'atkPct',   value: 25 },
-  halfLifeLens:  { zone: 4, name: 'Half-Life Lens',   slot: 'sensor',                   perk: 'critDmg',  value: 80 },
+  warlordBlade:  { zone: 0, name: "Warlord's Blade",  slot: 'arm',     dmg: 'electric', effect: 'bossDmg',  value: 25 },
+  mowerDeck:     { zone: 0, name: 'Mower Deck',       slot: 'chassis',                  effect: 'hpPct',    value: 20 },
+  leviathanCoil: { zone: 1, name: 'Leviathan Coil',   slot: 'core',                     effect: 'chain',    value: 20 },
+  abyssalLens:   { zone: 1, name: 'Abyssal Lens',     slot: 'sensor',                   effect: 'critDmg',  value: 60 },
+  sleighCannon:  { zone: 2, name: 'Sleigh Cannon',    slot: 'arm',     dmg: 'signal',   effect: 'weakDmg',  value: 25 },
+  naughtyList:   { zone: 2, name: 'Naughty List',     slot: 'utility',                  effect: 'bossTime', value: 8 },
+  kernelSpike:   { zone: 3, name: 'Kernel Spike',     slot: 'arm',     dmg: 'signal',   effect: 'atkPct',   value: 20 },
+  rootShell:     { zone: 3, name: 'Root Shell',       slot: 'chassis',                  effect: 'dmgTaken', value: 20 },
+  meltdownCore:  { zone: 4, name: 'Meltdown Core',    slot: 'core',                     effect: 'atkPct',   value: 25 },
+  halfLifeLens:  { zone: 4, name: 'Half-Life Lens',   slot: 'sensor',                   effect: 'critDmg',  value: 80 },
 };
 export const sigsOfZone = z => Object.keys(SIGNATURES).filter(k => SIGNATURES[k].zone === z);
 export const SIG_MIN_RARITY = 3;        // signature parts are at least Military

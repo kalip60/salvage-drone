@@ -3,7 +3,7 @@
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL,
+  SIGNATURES, EFFECTS, STATUSES, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -50,7 +50,7 @@ function statLines(it, compareTo) {
   if (it.sig) html += `<div class="perk">${perkText(it.sig)}</div>`;
   return html;
 }
-const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
+const perkText = key => { const g = SIGNATURES[key]; return `✦ ${EFFECTS[g.effect].text(g.value)}`; };
 const bossName = lvl => ZONES[zoneOf(lvl)].boss.name;
 const stageLabel = lvl => stageOf(lvl) === 10 ? `${ZONES[zoneOf(lvl)].boss.icon} ${bossName(lvl)}` : `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl)}`;
 const masteryLabel = z => {
@@ -230,6 +230,10 @@ export function renderHUD() {
   if (e) {
     $('enemyHp').style.width = Math.max(0, e.hp / e.maxHp * 100) + '%';
     $('enemyHpText').textContent = `${fmt(Math.max(0, e.hp))} / ${fmt(e.maxHp)}`;
+    setHTML($('enemyStatus'), Object.keys(e.st || {}).map(id => {
+      const d = STATUSES[id], st = e.st[id];
+      return `<span class="stchip" style="--sc:${d.color};--p:${Math.round(st.t / st.max * 100)}%" title="${d.name}: ${d.text(st)}">${d.icon}${st.stacks > 1 ? `<b>${st.stacks}</b>` : ''}</span>`;
+    }).join(''));
     $('bossTimerBar').hidden = !e.boss;
     if (e.boss) {
       const left = Math.max(0, e.timeLeft);

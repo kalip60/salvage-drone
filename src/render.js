@@ -264,9 +264,13 @@ export function renderHUD() {
       $('bossTimerBar').classList.toggle('low', left < 10);
       $('bossTimerText').textContent = `⏱ ${Math.ceil(left)}s`;
     }
-    let m = `<div class="chip">Weak to <span style="color:${DMG[e.weak].color}">${DMG[e.weak].icon} ${DMG[e.weak].name}</span>${e.resist ? ` · Resists <span style="color:${DMG[e.resist].color}">${DMG[e.resist].icon}</span>` : ''}</div>`;
-    if (s.dmgType === e.weak) m += `<div class="chip good">✔ Super effective ×1.5</div>`;
-    else if (s.dmgType === e.resist) m += `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>`;
+    // Weakness / resistance badges on the enemy's plate; the one your equipped arm hits lights up.
+    const badge = (t, kind, mult, label) =>
+      `<span class="emu-b ${kind}${s.dmgType === t ? ' hit' : ''}" style="--c:${DMG[t].color}" title="${label} ${DMG[t].name}: ×${mult} damage">` +
+      `<span class="emu-k">${kind === 'weak' ? '▲' : '▼'}<span class="emu-l"> ${kind === 'weak' ? 'WEAK' : 'RESIST'}</span></span>` +
+      `<span class="emu-i">${DMG[t].icon}</span><span class="emu-n">${DMG[t].name}</span></span>`;
+    setHTML($('enemyMatch'), badge(e.weak, 'weak', 1.5, 'Weak to') + (e.resist ? badge(e.resist, 'res', 0.6, 'Resists') : ''));
+    let m = s.dmgType === e.resist ? `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>` : '';
     const w = wallStage();
     if (w) {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
@@ -397,7 +401,7 @@ function coachTarget(step) {
   const q = sel => document.querySelector(sel);
   switch (step.target) {
     case 'enemy': return { el: $('enemyUnit'), clip: $('scene') };
-    case 'weakness': return { el: q('#matchup .chip') };
+    case 'weakness': return { el: $('enemyMatch') };
     case 'chassis': case 'electric': case 'salvage': {
       // Junk chassis bolted on by mistake: point at it on the drone so it can be swapped back.
       if (step.target === 'salvage' && isTutItem('salvage', state.equipped.chassis)) return { el: q('#doll [data-action=eqMenu][data-slot=chassis]') };

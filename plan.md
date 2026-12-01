@@ -817,6 +817,10 @@ Each zone's share of the run, so a slower curve spreads out instead of piling on
 sim already prints time per zone; 6.6 turns it into a share and checks it while tuning.
 
 ### 6.6 Retune to 3–4 h (proposal)
+**Goal: no playstyle is behind.** Going for signature parts and re-forge, or playing with random drops and
+upgrades, should finish at about the same time. Neither strategy should be the "right" one; they should
+just feel different. Today the signature playstyle is ~25–30% faster (1h33m vs 2h00m).
+
 **Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
 it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
 re-forge playstyle is fastest, upgrades are only an "unstuck" button, and buildings, fusing, retune and
@@ -843,16 +847,24 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
 3. **One global knob for 3–4 h:** probably the XP curve (`xpNeeded`, 1.2 per level; level is ~⅓ of
    power and slows every playstyle evenly) or enemy HP growth (1.19 per stage). Sweep it until the
    optimiser and the sig bot both land between 3 and 4 h, with zone shares (6.5) roughly even.
-4. **Maybe:** cheaper upgrade scaling (cost ×1.45 → ~×1.3 per level), so upgrades are a real choice and
-   not only the way out when stuck. Decide after 1–3.
+4. **Upgrades worth their scrap:** cheaper scaling (cost ×1.45 → ~×1.3 per level) or more per level, so
+   the random-drops playstyle (which lives on upgrades) keeps up with signature + re-forge. Tune after
+   1–3, against the parity target.
 - Leave retune as a safety valve for damage-type bad luck.
 - Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts).
 
-**Targets:** every bot finishes the active run in **3–4 h** (median; 3 h is the proposal, 4 h the
-ceiling), no system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still
-0 gates broken by Hydroponics alone.
+**Targets:**
+- **Playstyle parity:** the optimiser (random drops + upgrades) and the sig bot (signature parts +
+  re-forge) finish within **~10%** of each other (median, active and returning). `--seeds … --bot all`
+  prints the gap. Today (seeds 1–16): active **30% apart ✘** (2h00m vs 1h33m), returning 1% apart ✔
+  (both ~12 h; its 4 h cycles hide the gap).
+- Both finish the active run in **3–4 h** (median; 3 h is the proposal, 4 h the ceiling).
+- No system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still 0 gates
+  broken by Hydroponics alone.
 
 ### Open
+- The casual bot skips the Outpost entirely; it stays out of the parity target, since the Outpost is a
+  core system (decided in 4.4).
 - Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
 - Signature sockets: full or reduced graft strength?
 

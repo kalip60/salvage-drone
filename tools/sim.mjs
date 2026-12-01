@@ -433,6 +433,7 @@ if (args.seeds) {
     }
     process.exit(0);
   }
+  const medRun = {};
   for (const [bn, p] of botNames.flatMap(bn => chosen.map(p => [bn, p]))) {
     BOT = BOTS[bn]; botName = bn;
     const rs = seeds.map(s => simulate(p, s));
@@ -464,6 +465,18 @@ if (args.seeds) {
     for (const r of rs) for (const x of r.graftLog) gl[x] = (gl[x] || 0) + 1;
     if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
     console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
+    (medRun[p] ||= {})[bn] = med(rs.map(r => (r.finished ? r.t : HOURS * 3600)));
+  }
+  // Playstyle parity (plan 6.6): no playstyle should be behind. Median run per bot (not done = the cap),
+  // and how much slower each is than the fastest. Target: optimiser vs sig within ~10%.
+  if (botNames.length > 1) {
+    console.log(`\n=== Playstyle parity (median run; not done counts as ${HOURS}h) ===`);
+    for (const p of chosen) {
+      const m = medRun[p], best = Math.min(...Object.values(m));
+      const gap = (x, y) => Math.round((Math.max(x, y) / Math.min(x, y) - 1) * 100);
+      console.log(`${p}: ${Object.entries(m).map(([bn, t]) => `${bn} ${fmtTime(t)}${t > best ? ` (+${gap(t, best)}%)` : ''}`).join(' · ')}` +
+        (m.optimiser && m.sig ? `  →  optimiser vs sig ${gap(m.optimiser, m.sig)}% apart ${gap(m.optimiser, m.sig) <= 10 ? '✔' : '✘ (target ≤ 10%)'}` : ''));
+    }
   }
   process.exit(0);
 }

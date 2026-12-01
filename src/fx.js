@@ -147,9 +147,11 @@ function fxSpawn(e) {
   if (art) sp.innerHTML = art.svg; else sp.textContent = e.icon;
   sp.classList.toggle('art', !!art);
   sp.classList.toggle('boss', e.boss);
+  sp.classList.toggle('elite', !!e.elite);
   unit.classList.toggle('floaty', !!(art && art.floaty));
   $('enemyName').textContent = e.name;
-  $('enemyLv').textContent = e.boss ? '👑 BOSS' : `LV ${e.lvl}`;
+  $('enemyLv').textContent = e.boss ? '👑 BOSS' : e.elite ? '★ ELITE' : `LV ${e.lvl}`;
+  $('enemyLv').classList.toggle('elite', !!e.elite);
   if (fxOn()) restartClass(unit, 'enter');
 }
 function fxKill(e) {
@@ -158,7 +160,7 @@ function fxKill(e) {
   unit.classList.add('dead');
   if (!fxOn()) return;
   const p = scenePoint('enemyUnit', 0.5);
-  fxSparks(p.x, p.y, '#ffb020', e.boss ? 30 : 14, e.boss ? 110 : 60);
+  fxSparks(p.x, p.y, '#ffb020', e.boss ? 30 : e.elite ? 22 : 14, e.boss ? 110 : e.elite ? 85 : 60);
   fxSparks(p.x, p.y, '#cfd6de', 8, 50);
   fxDebris(p.x, p.y, e.boss ? 14 : 7);
   fxSmoke(p.x, p.y, e.boss ? 7 : 4, e.boss ? 1.6 : 1);

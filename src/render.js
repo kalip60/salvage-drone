@@ -4,6 +4,7 @@ import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL,
+  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -53,7 +54,10 @@ function statLines(it, compareTo) {
 }
 const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
 const bossName = lvl => ZONES[zoneOf(lvl)].boss.name;
-const stageLabel = lvl => stageOf(lvl) === 10 ? `${ZONES[zoneOf(lvl)].boss.icon} ${bossName(lvl)}` : `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl)}`;
+const stageLabel = lvl => stageOf(lvl) === 10 ? `${ZONES[zoneOf(lvl)].boss.icon} ${bossName(lvl)}`
+  : isElite(lvl) ? `★ ${eliteOf(zoneOf(lvl)).name}` : `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl)}`;
+const eliteBeaten = z => (state.elites[z] || 0) > 0;
+const eliteDropText = `a guaranteed ${RARITIES[ELITE_MIN_RARITY].name}+ part (+${ELITE_ILVL} item levels)`;
 const masteryLabel = z => {
   const k = state.mastery[z] || 0, t = masteryTier(k);
   return `Mastery ${MASTERY_NAMES[t]} · ${fmt(k)} kills${t < MASTERY.length ? ` (next at ${MASTERY[t]})` : ''}`;
@@ -166,11 +170,13 @@ function renderStageNav() {
   for (let st = 1; st <= 10; st++) {
     const l = z * 10 + st;
     const cls = l === state.lvl ? 'cur' : l < state.maxLvl ? 'done' : l === state.maxLvl ? 'open' : 'locked';
-    const boss = ZONES[z].boss;
-    const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}${state.mastery[z] ? '\n' + masteryLabel(z) : ''}` : 'Stage ' + st;
+    const boss = ZONES[z].boss, elite = st === ELITE_STAGE ? eliteOf(z) : null;
+    const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}${state.mastery[z] ? '\n' + masteryLabel(z) : ''}`
+      : elite ? `Stage ${st} · Elite: ${elite.name} — weak to ${DMG[elite.weak].name}, like the boss\n${eliteBeaten(z) ? `Beaten ${fmt(state.elites[z])}×` : `First defeat drops ${eliteDropText}`}`
+      : 'Stage ' + st;
     const wall = l === wallStage() ? ' wall' : '';
     const farm = l === state.farm ? ' farm' : '';
-    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : st}</button>`;
+    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${elite ? ' elite' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : elite ? '★' : st}</button>`;
   }
   setHTML($('pips'), pips);
   const zb = ZONES.map((zz, i) => {
@@ -187,8 +193,10 @@ export function renderHUD() {
   $('zoneIcon').textContent = z.icon;
   $('zoneName').textContent = z.name;
   const tag = $('stageTag');
-  tag.textContent = st === 10 ? 'BOSS' : `Stage ${st}/10`;
+  const elite = isElite(state.lvl);
+  tag.textContent = st === 10 ? 'BOSS' : elite ? `★ Elite ${st}/10` : `Stage ${st}/10`;
   tag.classList.toggle('boss', st === 10);
+  tag.classList.toggle('elite', elite);
 
   const need = st === 10 ? 1 : KILLS_PER_STAGE;
   const cleared = state.lvl < state.maxLvl;
@@ -202,6 +210,7 @@ export function renderHUD() {
     : paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
     : cleared ? 'Stage cleared — farming'
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
+    : elite && !eliteBeaten(zoneOf(state.lvl)) ? `Defeat the elite — the first one drops ${eliteDropText}`
     : need === 1 ? 'Destroy the enemy to clear the stage'
     : `Enemies destroyed ${state.kills} / ${need}`;
   // Farming with a full hold quietly turns every drop into scrap — make that impossible to miss.
@@ -213,7 +222,7 @@ export function renderHUD() {
   fb.disabled = !canFarm && !farming;
   fb.classList.toggle('on', !!farming);
   fb.textContent = farming ? '🔁 Farming' : '🔁 Farm';
-  fb.title = farming ? 'Stop farming (resume auto-advance)' : canFarm ? `Repeat ${st === 10 ? z.boss.name : 'this stage'} instead of advancing` : 'Clear this stage first to farm it';
+  fb.title = farming ? 'Stop farming (resume auto-advance)' : canFarm ? `Repeat ${st === 10 ? z.boss.name : elite ? eliteOf(zoneOf(state.lvl)).name : 'this stage'} instead of advancing` : 'Clear this stage first to farm it';
   $('autoAdv').checked = state.autoAdvance;
   document.querySelector('[data-action=prev]').disabled = state.lvl <= 1;
   document.querySelector('[data-action=next]').disabled = state.lvl >= state.maxLvl;
@@ -246,9 +255,9 @@ export function renderHUD() {
     else if (s.dmgType === e.resist) m += `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>`;
     const w = wallStage();
     if (w) {
-      const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : null;
+      const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
       const ft = farmTarget(w);
-      m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
+      m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : isElite(w) ? 'the elite' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
       if (ft && state.farm !== ft.lvl) {
         const what = ft.dmg && ft.armChance ? `${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arms` : 'better parts';
         const sig = ft.sig ? ` (and ✦ ${SIGNATURES[ft.sig].name})` : '';
@@ -306,6 +315,8 @@ function coachTarget(step) {
       return { el: slot ? q(`#doll [data-action=eqMenu][data-slot=${slot}]`) : q('#doll .doll-slot .slot-cost') };
     }
     case 'bossPip': return { el: q('#pips .pip.boss') };
+    case 'elite':   // the elite itself while it's on screen, else its pip
+      return rt.enemy && rt.enemy.elite ? { el: $('enemyUnit'), clip: $('scene') } : { el: q('#pips .pip.elite') };
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
       return stageOf(state.lvl) === 10 && rt.enemy ? { el: $('bossTimerBar'), avoid: $('scene'), below: true } : { el: q('#pips .pip.boss') };
   }
@@ -475,7 +486,9 @@ export function lootModal(lvl = state.lvl) {
   const z = ZONES[zoneOf(lvl)];
   const t = lootTable(lvl, stageOf(lvl) === 10 ? masteryTier(state.mastery[zoneOf(lvl)] || 0) : 0);
   const find = calcStats().find;
-  const foe = t.boss ? `${z.boss.icon} ${z.boss.name}` : z.enemies.map(e => e.icon).join(' ');
+  const elite = isElite(lvl) ? eliteOf(zoneOf(lvl)) : null;
+  const foe = t.boss ? `${z.boss.icon} ${z.boss.name}`
+    : elite ? `★ ${elite.icon} ${elite.name} (elite, weak to ${DMG[elite.weak].icon})` : z.enemies.map(e => e.icon).join(' ');
   const bar = (p, color) => `<span class="lbar"><span style="width:${(p * 100).toFixed(1)}%;background:${color}"></span></span>`;
   const parts = t.parts.map(p => {
     const name = p.dmg ? `${DMG[p.dmg].icon} ${DMG[p.dmg].name} Arm` : `${SLOTS[p.slot].icon} ${SLOTS[p.slot].name}`;
@@ -498,6 +511,7 @@ export function lootModal(lvl = state.lvl) {
     </div>
     <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${partLevel(lvl)}${t.boss ? ` <span class="muted">(+${BOSS_ILVL} for bosses)</span>` : ''}${locked ? ' · 🔒 not reached yet' : ''}</p>
     <div class="kv"><span>Drop chance per kill</span><b>${t.boss ? '100% (boss)' : `${pct(dropChanceWith(t, find))}${find ? ` <span class="muted">(${pct(t.dropChance)} base + ${fmt(find)}% find)</span>` : ''}`}</b></div>
+    ${elite ? `<div class="kv"><span>★ First defeat</span><b>${eliteBeaten(zoneOf(lvl)) ? `done · beaten ${fmt(state.elites[zoneOf(lvl)])}×` : eliteDropText}</b></div>` : ''}
     <h3>Part type</h3>${parts}
     <h3>Rarity</h3>${rars}
     ${sigs}

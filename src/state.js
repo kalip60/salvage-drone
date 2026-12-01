@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS } from './data.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 5;
+export const CURRENT_V = 6;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -33,6 +33,7 @@ export function newState() {
     wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
     farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
     mastery: {},                  // zone index → kills of that zone's boss
+    elites: {},                   // zone index → kills of that zone's stage-5 elite (0/absent = first-defeat drop pending)
     tut: { drops: 0, step: 0, skipped: false },   // first-run tutorial: fixed drops given, prompt step
     totalKills: 0,
     bossKills: 0,
@@ -70,6 +71,13 @@ const MIGRATIONS = {
   3: s => { s.tut = { drops: TUTORIAL_DROPS.length, step: TUTORIAL.length, skipped: false }; },
   // v5: motion setting. Follows the system until the player picks a mode.
   4: s => { s.motion = 'system'; s.motionNoted = false; },
+  // v6: mid-zone elites. Elites the save is already past count as beaten (no first-defeat drop). The
+  // tutorial gained an elite step at index 4, so saves already past step 4 shift by one.
+  5: s => {
+    s.elites = {};
+    for (let z = 0; z < 5; z++) if ((s.maxLvl || 1) > z * 10 + 5) s.elites[z] = 1;
+    if (s.tut && s.tut.step >= 4) s.tut.step = Math.min(s.tut.step + 1, TUTORIAL.length);
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -91,6 +99,7 @@ export function migrate(data) {
   });
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
   s.mastery = Object.assign({}, data.mastery);
+  s.elites = Object.assign({}, data.elites);
   s.tut = Object.assign(newState().tut, data.tut);
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
   return s;

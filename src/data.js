@@ -79,6 +79,7 @@ export const ZONES = [
       { name: 'Feral Roomba', icon: '💿', weak: 'electric' },
       { name: 'Lawn Drone', icon: '🚁', weak: 'kinetic' },
     ],
+    elite: { name: 'Rat King', art: 'Rust Rat' },
     boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic' },
     loot: { slots: { arm: 30, chassis: 25, sensor: 15, utility: 15, core: 15 }, arms: { kinetic: 50, thermal: 25, electric: 25 } },
     bossLoot: { slots: { arm: 40, chassis: 20, core: 20, sensor: 10, utility: 10 }, arms: { electric: 60, kinetic: 20, thermal: 20 } },
@@ -89,6 +90,7 @@ export const ZONES = [
       { name: 'Barnacle Bot', icon: '🦀', weak: 'corrosive', resist: 'kinetic' },
       { name: 'Turnstile Mimic', icon: '🚧', weak: 'thermal' },
     ],
+    elite: { name: 'Barnacle Tank', art: 'Barnacle Bot' },
     boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal' },
     loot: { slots: { core: 25, arm: 25, chassis: 20, utility: 15, sensor: 15 }, arms: { electric: 45, corrosive: 35, kinetic: 20 } },
     bossLoot: { slots: { arm: 40, core: 25, chassis: 15, sensor: 10, utility: 10 }, arms: { thermal: 60, electric: 25, corrosive: 15 } },
@@ -99,6 +101,7 @@ export const ZONES = [
       { name: 'Escalator Wurm', icon: '🪱', weak: 'corrosive' },
       { name: 'Mall-Cop Bot', icon: '👮', weak: 'signal', resist: 'electric' },
     ],
+    elite: { name: 'Mall-Cop Sergeant', art: 'Mall-Cop Bot' },
     boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal' },
     loot: { slots: { utility: 25, sensor: 25, arm: 20, chassis: 15, core: 15 }, arms: { thermal: 35, kinetic: 35, signal: 30 } },
     bossLoot: { slots: { arm: 40, utility: 20, sensor: 20, chassis: 10, core: 10 }, arms: { signal: 60, thermal: 25, kinetic: 15 } },
@@ -109,6 +112,7 @@ export const ZONES = [
       { name: 'Cable Spider', icon: '🕷️', weak: 'thermal' },
       { name: 'Fan Swarm', icon: '🌀', weak: 'corrosive' },
     ],
+    elite: { name: 'Fork Bomb', art: 'Daemon' },
     boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric' },
     loot: { slots: { sensor: 25, core: 25, arm: 20, utility: 15, chassis: 15 }, arms: { signal: 40, electric: 40, thermal: 20 } },
     bossLoot: { slots: { arm: 40, sensor: 20, core: 20, chassis: 10, utility: 10 }, arms: { signal: 50, corrosive: 25, electric: 25 } },
@@ -119,6 +123,7 @@ export const ZONES = [
       { name: 'Hazmat Husk', icon: '🧟', weak: 'thermal' },
       { name: 'Geiger Hound', icon: '🐕', weak: 'kinetic' },
     ],
+    elite: { name: 'Geiger Alpha', art: 'Geiger Hound' },
     boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal' },
     loot: { slots: { chassis: 30, core: 25, arm: 20, sensor: 15, utility: 10 }, arms: { corrosive: 40, thermal: 30, kinetic: 30 } },
     bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
@@ -129,14 +134,33 @@ export const MAX_LVL = ZONES.length * 10;
 export const zoneOf = lvl => Math.floor((lvl - 1) / 10);
 export const stageOf = lvl => ((lvl - 1) % 10) + 1;
 
+// ---- Mid-zone elites ----
+// Stage 5 of every zone is an elite: a tougher version of a zone enemy (drawn with that enemy's art,
+// `art`) that shares the zone boss's weakness, so beating it hints at the arm the boss needs. No
+// resistance and no timer — a speed bump, not a gate. The first defeat of each elite drops a
+// guaranteed part of at least ELITE_MIN_RARITY, ELITE_ILVL item levels up; later kills use the normal table.
+export const ELITE_STAGE = 5;
+export const ELITE_HP = 3;
+export const ELITE_ATK = 1.3;
+export const ELITE_REWARD = 3;           // scrap and XP multiplier
+export const ELITE_MIN_RARITY = 2;       // Refurbished
+export const ELITE_ILVL = 2;
+export const isElite = lvl => stageOf(lvl) === ELITE_STAGE;
+export function eliteOf(z) {
+  const e = ZONES[z].elite, b = ZONES[z].boss;
+  const base = ZONES[z].enemies.find(x => x.name === e.art);
+  return { name: e.name, icon: base.icon, art: e.art, weak: b.weak, elite: true };
+}
+
 // ---- Balance formulas ----
 // Drone base stats per level. Kept well below enemy growth so gates need better parts, not levels.
 export const droneHp = L => 50 * Math.pow(1.05, L - 1);
 export const droneAtk = L => 6 * Math.pow(1.05, L - 1);
 export const enemyHp = l => 18 * Math.pow(1.19, l - 1);
 export const enemyAtk = l => 3.5 * Math.pow(1.16, l - 1);
-export const killXp = (lvl, boss) => 3 * Math.pow(1.14, lvl - 1) * (boss ? 5 : 1);
-export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * (boss ? 8 : 1);
+const rewardMult = (lvl, boss, bossMult) => boss ? bossMult : isElite(lvl) ? ELITE_REWARD : 1;
+export const killXp = (lvl, boss) => 3 * Math.pow(1.14, lvl - 1) * rewardMult(lvl, boss, 5);
+export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * rewardMult(lvl, boss, 8);
 export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
@@ -240,15 +264,16 @@ export function itemScore(it) {
 // ---- First-run tutorial ----
 // Fixed drops: the first clear of each of these stages drops this exact part instead of a random roll
 // (new games only). The Warlord resists Kinetic — the starter arm's type — so the Electric arm turns
-// the first boss into a lesson about weaknesses instead of a grind wall.
+// the first boss into a lesson about weaknesses instead of a grind wall. The arm is the Rat King's
+// (stage 1-5 elite) guaranteed first-defeat drop: the elite is weak to Electric too.
 export const TUTORIAL_DROPS = [
   { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating' },
-  { lvl: 6, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
+  { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
 ];
-// Guided steps, in order. A step shows once `drops` fixed drops have happened. It completes when
-// `done(state)` is true, or — for `ack` steps — when the player clicks "Got it". Steps already done
-// out of order complete instantly. `target` names what the spotlight points at (render.js
-// coachTarget); `dim` darkens everything else.
+// Guided steps, in order. A step shows once `drops` fixed drops have happened (and `ready(state, rt)`,
+// if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
+// clicks "Got it". Steps already done out of order complete instantly. `target` names what the
+// spotlight points at (render.js coachTarget); `dim` darkens everything else.
 export const TUTORIAL = [
   { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',
     text: 'Scrappy fights <b>on its own</b>. Destroy this enemy to clear the stage — every stage is one fight.',
@@ -262,11 +287,14 @@ export const TUTORIAL = [
   { drops: 1, target: 'upgrade', dim: true, icon: '🔧',
     text: 'Scrap makes parts stronger (+10% per upgrade). Click a part on your drone, then <b>Upgrade</b>. The 🔧 cost turns green when you can afford it.',
     done: s => Object.values(s.equipped).some(it => it && it.up > 0) },
+  { drops: 1, ready: (s, r) => (r.enemy && r.enemy.elite) || s.maxLvl > ELITE_STAGE, target: 'elite', ack: true, dim: true, icon: '★',
+    text: 'Stage 5 of every zone holds an <b>elite</b>: a tougher enemy that shares the zone boss\'s weakness. The first one you beat always drops a part.',
+    done: () => false },
   { drops: 2, target: 'bossPip', ack: true, dim: true, icon: '💀',
-    text: 'The <b>Lawnmower Warlord</b> waits at stage 10. It resists ⚙️ Kinetic — your starter arm — and is weak to ⚡ Electric.',
+    text: 'The <b>Lawnmower Warlord</b> waits at stage 10. Like the Rat King it\'s weak to ⚡ Electric — and it resists ⚙️ Kinetic, your starter arm.',
     done: () => false },
   { drops: 2, target: 'electric', dim: true, icon: '⚡',
-    text: 'This <b>Electric arm</b> is exactly what the Warlord fears. Click it, then <b>Equip</b>.',
+    text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
   { drops: 2, target: 'boss', icon: '👑',
     text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime.',

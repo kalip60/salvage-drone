@@ -458,8 +458,9 @@ const MOBS = {
 
 let n = 0;
 // Returns { svg, idle, floaty } for an enemy, or null if it has no custom art (caller falls back to its emoji).
+// Elites borrow a zone enemy's art (`e.art`).
 export function mobArt(e) {
-  const m = MOBS[e.name];
+  const m = MOBS[e.art || e.name];
   if (!m) return null;
   const u = 'mob' + (n++) + '_';
   const [w, h] = m.boss ? [160, 140] : [120, 110];

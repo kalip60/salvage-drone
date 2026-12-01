@@ -245,7 +245,7 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
 
 - **Fixed first drops** (`TUTORIAL_DROPS` in data.js, new games only): the first clear of stage 1-2
   drops a **Refurbished Plating** (chassis), and the first clear of 1-6 drops a **Mil-Spec Arc Welder**
-  (⚡ Electric arm). They replace that kill's random roll, have average stats for their stage (no
+  (⚡ Electric arm). *(3.3 moved the arm to 1-5: it's the Rat King elite's first-defeat drop.)* They replace that kill's random roll, have average stats for their stage (no
   roll), and are never auto-salvaged.
 - **Guided steps** (`TUTORIAL`): a spotlight rings the thing to look at and a bubble with an arrow
   points at it (`positionCoach` in render.js, every frame, so it follows scrolling and menus). Most
@@ -254,9 +254,10 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
   2. 🎯 The weakness chip: matching arm ×1.5, resisted ×0.6. *(Got it)*
   3. 🛡️ The chassis in Cargo → then the **Equip** button once its menu is open.
   4. 🔧 An equipped part you can afford to upgrade → then the **Upgrade** button.
-  5. 💀 The boss pip: the Warlord resists ⚙️ Kinetic, is weak to ⚡ Electric. *(Got it)*
-  6. ⚡ The Electric arm in Cargo → **Equip**.
-  7. 👑 The boss pip, then the boss timer during the fight (no dimming, bubble kept below the scene).
+  5. ★ The elite (added in 3.3): shares the boss's weakness, first defeat drops a part. *(Got it)*
+  6. 💀 The boss pip: like the Rat King it's weak to ⚡ Electric, and it resists ⚙️ Kinetic. *(Got it)*
+  7. ⚡ The Electric arm the Rat King dropped, in Cargo → **Equip**.
+  8. 👑 The boss pip, then the boss timer during the fight (no dimming, bubble kept below the scene).
 - **"Got it" steps pause the game** until clicked, so nothing happens while you read. Action steps
   don't pause. A step already done out of order completes instantly; salvaging the tutorial part also
   completes its step. "Tutorial complete" is logged at the end.
@@ -305,17 +306,45 @@ counter just pulses), no debris or smoke, fewer and tighter sparks, damage numbe
 Transitions (bars, toggles) are kept. Picking any mode in Settings counts as a choice (`motionNoted`),
 so the log line never shows after that. Save v4 → v5 adds `motion: 'system'`, `motionNoted: false`.
 
-### 3.3 Mid-zone elites (stage 5) ← next
+### 3.3 Mid-zone elites (stage 5) ✅ (save v6)
 
-Moved here from Phase 2 step 6. Stages 1–9 currently have no friction at all.
+Moved here from Phase 2 step 6. Stages 1–9 had no friction at all.
 
-- Stage 5 of every zone is an **elite**: a tougher version of a zone enemy, shown with its own pip.
-- The **first defeat of each elite drops a guaranteed part** (later kills use the normal table).
-- The elite previews the zone boss: it shares the boss's weakness, so beating it hints at the arm the
-  boss needs.
+- Stage 5 of every zone is an **elite** (`ZONES[z].elite`, `eliteOf` in data.js): a zone enemy's art,
+  bigger, with a gold aura; **★ pip**, "★ Elite 5/10" tag, "★ ELITE" on its plate. ×3 HP, ×1.3 attack,
+  ×3 scrap/XP, no resistance, no timer.
+
+  | Zone | Elite (art) | Weak to (= boss) |
+  |---|---|---|
+  | Suburb Ruins | Rat King (Rust Rat) | ⚡ Electric |
+  | Flooded Metro | Barnacle Tank (Barnacle Bot) | ⚡ Electric |
+  | Dead Mall | Mall-Cop Sergeant (Mall-Cop Bot) | 🔥 Thermal |
+  | Server Farm | Fork Bomb (Daemon) | 📶 Signal |
+  | Reactor Zone | Geiger Alpha (Geiger Hound) | 📶 Signal |
+
+- The **first defeat of each elite drops a guaranteed part**: Refurbished or better, **+2 item levels**,
+  never auto-salvaged. Later kills use the normal table. A log line names the weakness it shares with
+  the boss. The pip tooltip, progress text and loot table say whether the drop is still pending.
+- **Tutorial:** the Electric arm is now the Rat King's first-defeat drop (1-5 instead of 1-6, and
+  L7 instead of L6 thanks to the +2). A new step (5 of 8) spotlights the elite once it's on screen
+  (`ready(state, rt)` on a step gates it), and the boss/arm steps refer back to it.
+- `fightEstimate`, offline progress and the wall chip know about elites ("🧱 Wall at the elite — bring ⚡ …").
+- Save v5 → v6 adds `elites` (kills per zone). Elites the save is already past count as beaten (no
+  drop); tutorial saves past step 4 shift by one.
 - Elite modifiers (Shielded, Regenerating…) can come later with boss traits.
 
-### 3.4 Objectives strip
+**Measured (active, seeds 1–8, 4 h cap):** +2 item levels was needed — without it the Electric arm
+dropped a level lower than before and the Warlord gate grew (Zone 1 median ~11 min).
+
+| | Zone 1 cleared | Full run |
+|---|---|---|
+| Before | 5m 0s – 11m 25s (median ~6½ min) | 1h 8m – 2h 34m, one seed not done |
+| **Elites (shipped)** | **6m 26s – 7m 56s** (median ~7 min) | **1h 12m – 2h 21m, all done** |
+
+- Elites show up as 1–2 min gates for the bot in some zones (Metro, Mall, Server Farm), never long walls.
+- Idle / returning (seeds 1–4, 48 h) are within seed noise: returning median ~16 h either way.
+
+### 3.4 Objectives strip ← next
 
 A short list of goals with small scrap rewards that introduces the systems one at a time:
 
@@ -426,7 +455,7 @@ become normal unlocks instead.
 
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
-3. Phase 3: Early game & onboarding (tutorial drops, motion setting, elites, objectives, scrap rollers, story logs)
+3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites~~ ✅, objectives, scrap rollers, story logs)
 4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
 5. Phase 5: Hydroponics
 6. Re-balance with the sim after each phase, then Phase 6/7 content

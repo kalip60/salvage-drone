@@ -6,7 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
-  TUTORIAL, TUTORIAL_DROPS,
+  TUTORIAL, TUTORIAL_DROPS, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -37,15 +37,16 @@ function rollIndex(chances) {
 }
 
 // Roll one part from the stage's loot table. `slot` forces the slot (arm type still follows the table).
-// `tier` is the boss mastery tier for boss stages.
-export function makeItem(lvl, slot, tier = 0) {
+// `tier` is the boss mastery tier for boss stages. `minR` (rarity floor) and `ilvl` (extra item
+// levels) are for elite first-defeat drops.
+export function makeItem(lvl, slot, tier = 0, { minR = 0, ilvl = 0 } = {}) {
   const table = lootTable(lvl, tier);
   const pool = slot ? table.parts.filter(p => p.slot === slot) : table.parts;
   const tot = pool.reduce((a, p) => a + p.chance, 0);
   const kind = pool[rollIndex(pool.map(p => p.chance / tot))];
-  const r = rollIndex(table.rarities);
+  const r = Math.max(minR, rollIndex(table.rarities));
   const rar = RARITIES[r];
-  const il = partLevel(lvl);
+  const il = partLevel(lvl) + ilvl;
   const base = SLOTS[kind.slot].stats(il);
   const stats = {};
   for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
@@ -60,8 +61,8 @@ export function makeItem(lvl, slot, tier = 0) {
 }
 
 // A tutorial part: fixed slot, type, rarity and name; average stats (no roll) for its stage.
-function makeFixedItem(def, lvl) {
-  const il = partLevel(lvl);
+function makeFixedItem(def, lvl, ilvl = 0) {
+  const il = partLevel(lvl) + ilvl;
   const base = SLOTS[def.slot].stats(il);
   const stats = {};
   for (const k in base) stats[k] = base[k] * RARITIES[def.r].mult;
@@ -121,15 +122,16 @@ export function calcStats(equipped = state.equipped, level = state.level) {
 // ============================================================
 //  Enemies & combat
 // ============================================================
-// `avg` = no random rolls (estimates). `foe` picks a specific enemy type (default: random / the boss).
+// `avg` = no random rolls (estimates). `foe` picks a specific enemy type (default: random / the
+// boss / the elite).
 export function makeEnemy(lvl, avg = false, foe = null) {
   const z = ZONES[zoneOf(lvl)];
-  const boss = stageOf(lvl) === 10;
-  const t = foe || (boss ? z.boss : pick(z.enemies));
-  const hp = enemyHp(lvl) * (boss ? BOSS_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
+  const boss = stageOf(lvl) === 10, elite = isElite(lvl);
+  const t = foe || (boss ? z.boss : elite ? eliteOf(zoneOf(lvl)) : pick(z.enemies));
+  const hp = enemyHp(lvl) * (boss ? BOSS_HP : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
   return {
-    ...t, boss, lvl, hp, maxHp: hp,
-    atk: enemyAtk(lvl) * (boss ? 1.5 : 1), def: lvl * 0.4,
+    ...t, boss, elite, lvl, hp, maxHp: hp,
+    atk: enemyAtk(lvl) * (boss ? 1.5 : elite ? ELITE_ATK : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
   };
@@ -155,7 +157,7 @@ export const takenDamage = (s, e) =>
 //   ok       the drone wins in time
 export function fightEstimate(lvl, s = calcStats()) {
   const z = ZONES[zoneOf(lvl)];
-  const foes = stageOf(lvl) === 10 ? [z.boss] : z.enemies;
+  const foes = stageOf(lvl) === 10 ? [z.boss] : isElite(lvl) ? [eliteOf(zoneOf(lvl))] : z.enemies;
   let worst = null;
   for (const foe of foes) {
     const e = makeEnemy(lvl, true, foe);
@@ -251,6 +253,13 @@ function onKill(s, e) {
     const nt = masteryTier(state.mastery[z]);
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
   }
+  let firstElite = false;
+  if (e.elite) {
+    const z = zoneOf(e.lvl), b = ZONES[z].boss;
+    firstElite = !state.elites[z];
+    state.elites[z] = (state.elites[z] || 0) + 1;
+    if (firstElite) log(`★ <b>${e.name}</b> defeated! Its weakness, ${DMG[e.weak].icon} ${DMG[e.weak].name}, is ${b.icon} ${b.name}'s too.`, 'big');
+  }
   emit('kill', e);
   gainXp(xp);
 
@@ -259,8 +268,9 @@ function onKill(s, e) {
   if (fixed && e.lvl === state.maxLvl && e.lvl >= fixed.lvl) {
     // First clear of a tutorial stage: this exact part instead of the random roll.
     state.tut.drops++;
-    addLoot(makeFixedItem(fixed, e.lvl), true);
-  } else if (rng() < dropChanceWith(table, s.find)) addLoot(makeItem(e.lvl, undefined, tier));
+    addLoot(makeFixedItem(fixed, e.lvl, firstElite ? ELITE_ILVL : 0), true);
+  } else if (firstElite) addLoot(makeItem(e.lvl, undefined, 0, { minR: ELITE_MIN_RARITY, ilvl: ELITE_ILVL }), true);   // guaranteed first-defeat part
+  else if (rng() < dropChanceWith(table, s.find)) addLoot(makeItem(e.lvl, undefined, tier));
   if (table.sigChance && rng() < table.sigChance) addLoot(makeSignature(pick(table.sigs), e.lvl, tier));
 
   state.kills++;
@@ -347,11 +357,12 @@ function gainXp(x) {
 // The prompt to show now, or null. Advances past steps that are already done.
 export function tutorialStep() {
   const t = state.tut;
-  while (t.step < TUTORIAL.length && t.drops >= TUTORIAL[t.step].drops && TUTORIAL[t.step].done(state)) {
+  const shown = st => t.drops >= st.drops && (!st.ready || st.ready(state, rt));
+  while (t.step < TUTORIAL.length && shown(TUTORIAL[t.step]) && TUTORIAL[t.step].done(state)) {
     t.step++;
     if (t.step === TUTORIAL.length && !t.skipped) log('🎓 Tutorial complete. The city is yours to strip.', 'big');
   }
-  if (t.skipped || t.step >= TUTORIAL.length || t.drops < TUTORIAL[t.step].drops) return null;
+  if (t.skipped || t.step >= TUTORIAL.length || !shown(TUTORIAL[t.step])) return null;
   return TUTORIAL[t.step];
 }
 export function skipTutorial() { state.tut.skipped = true; }

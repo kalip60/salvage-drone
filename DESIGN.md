@@ -54,6 +54,19 @@ Higher tiers drop more often in later zones and from bosses.
 Five zones × 10 stages. Stages 1–9: one enemy each — destroy it to clear. Stage 10: boss (drops a part every kill, plus maybe a signature part).
 Dying = reboot (3 s) and retreat one stage.
 
+**Elites (stage 5 of every zone, ★ pip):** a tougher version of a zone enemy (×3 HP, ×1.3 attack,
+×3 scrap and XP) that shares the zone boss's weakness, so beating it hints at the arm the boss needs.
+The first defeat of each elite drops a guaranteed part (Refurbished or better, +2 item levels); later
+kills use the normal table.
+
+| Zone | Elite | Weak to |
+|---|---|---|
+| Suburb Ruins | Rat King | ⚡ Electric |
+| Flooded Metro | Barnacle Tank | ⚡ Electric |
+| Dead Mall | Mall-Cop Sergeant | 🔥 Thermal |
+| Server Farm | Fork Bomb | 📶 Signal |
+| Reactor Zone | Geiger Alpha | 📶 Signal |
+
 **Bosses** must be killed within **30 s** or they escape and the drone retreats one stage (no reboot).
 After 3 failures in a row at the frontier boss, auto-advance stops retrying it and a *Retry boss*
 button appears; the scene shows a 🧱 wall hint with the boss's weakness.
@@ -77,10 +90,10 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
 ## Tutorial
 
 New games get two fixed drops instead of random rolls: a Refurbished chassis on the first clear of
-stage 1-2 and a Military ⚡ Electric arm on the first clear of 1-6 (the Lawnmower Warlord resists the
-Kinetic starter arm). A guided tour of seven steps spotlights what to look at, with a bubble pointing
-at it: the enemy, its weakness, equipping the chassis, upgrading, the boss and its weakness, equipping
-the Electric arm, and the boss timer. Explanation steps pause the game until "Got it"; action steps
+stage 1-2 and a Military ⚡ Electric arm as the Rat King's (1-5 elite) first-defeat drop (the Lawnmower
+Warlord resists the Kinetic starter arm). A guided tour of eight steps spotlights what to look at, with
+a bubble pointing at it: the enemy, its weakness, equipping the chassis, upgrading, the elite, the boss
+and its weakness, equipping the Electric arm, and the boss timer. Explanation steps pause the game until "Got it"; action steps
 follow you into the item menu. The tour can be skipped; the drops still happen. Saves from before the
 tutorial skip it.
 
@@ -109,7 +122,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 - **Outpost:** buildings bought with scrap (Weapon Bench +ATK%, Armor Bay +HP%, Generator +speed, Scrap Magnet).
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
-- **Set bonuses, boss traits** (Phase 2 step 6); **mid-zone elites** (plan Phase 3).
+- **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.

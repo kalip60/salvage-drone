@@ -176,6 +176,7 @@ select {
   background: #4aa8ff33; color: #9fd0ff; border: 1px solid #4aa8ff66;
 }
 .stage-tag.boss { background: #ff5a4e33; color: #ffb0a8; border-color: #ff5a4e88; }
+.stage-tag.elite { background: #ffb83033; color: #ffd98a; border-color: #ffb83088; }
 
 .matchup { position: absolute; top: 46px; left: 10px; z-index: 5; display: flex; flex-direction: column; gap: 4px; }
 .chip {
@@ -208,6 +209,10 @@ select {
 .sprite.mob.boss { font-size: 112px; height: 130px; filter: drop-shadow(0 0 14px #ff5a4e88) drop-shadow(0 6px 4px #000a); }
 .sprite.mob.art { width: 124px; height: 114px; animation: none; }
 .sprite.mob.art.boss { width: 176px; height: 154px; }
+/* Elite: a zone enemy's art, bigger, with a gold aura. */
+.sprite.mob.elite { filter: drop-shadow(0 0 10px #ffb830aa) drop-shadow(0 6px 4px #000a); }
+.sprite.mob.art.elite { width: 146px; height: 134px; }
+.unit.enemy .plv.elite { color: #ffd98a; }
 .shadow { width: 90px; height: 14px; margin-top: -6px; border-radius: 50%; background: radial-gradient(#000b, transparent 70%); }
 .unit.player .shadow { animation: shadowPulse 2s ease-in-out infinite; }
 
@@ -361,6 +366,8 @@ select {
 .pip.open { border-color: var(--amber); color: #ffd27a; }
 .pip.cur { background: linear-gradient(#ffc24a, #e08a00); color: #241500; border-color: #ffe0a0; box-shadow: 0 0 10px #ffb02077; }
 .pip.boss { font-size: 14px; }
+.pip.elite { font-size: 14px; color: #ffb830; }
+.pip.elite.cur { color: #241500; }
 .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 4px; }
 .switch input { display: none; }
 .knob { width: 34px; height: 18px; border-radius: 9px; background: #11161a; border: 1px solid var(--edge-hi); position: relative; transition: background .2s; }
@@ -708,6 +715,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .sprite.mob.boss { font-size: 92px; }
   .sprite.mob.art { width: 104px; height: 96px; }
   .sprite.mob.art.boss { width: 144px; height: 126px; }
+  .sprite.mob.art.elite { width: 122px; height: 112px; }
   .sprite.drone { width: 100px; height: 92px; }
   .panel-head { flex-wrap: wrap; }
   .ph-actions { width: 100%; margin-left: 0; }
@@ -727,6 +735,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .sprite.mob.boss { font-size: 72px; height: 90px; }
   .sprite.mob.art { width: 84px; height: 78px; }
   .sprite.mob.art.boss { width: 110px; height: 96px; }
+  .sprite.mob.art.elite { width: 98px; height: 90px; }
   .sprite.drone { width: 80px; height: 74px; }
   .matchup { top: 40px; left: 6px; }
   .cargo-alert { top: 40px; right: 6px; gap: 5px; }

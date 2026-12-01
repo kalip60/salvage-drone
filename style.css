@@ -476,6 +476,7 @@ select option { background: #151b20; color: var(--text); }
 /* ---- Scrap rollers (plan 3.5): rollers.js positions them with transform and spins their .r-spin parts. */
 .roller {
   position: absolute; left: 0; bottom: calc(9% + 4px); z-index: 7; padding: 0; border: 0; background: none;
+  box-shadow: none; border-radius: 0; text-shadow: none;   /* none of the generic button chrome: no frame */
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   filter: drop-shadow(0 3px 2px #000a);
 }
@@ -486,7 +487,12 @@ select option { background: #151b20; color: var(--text); }
 }
 .roller .roller-svg { display: block; transition: transform .12s; }
 .roller:hover .roller-svg, .roller:focus-visible .roller-svg { transform: scale(1.12); }
-.roller:focus-visible { outline: 2px solid #ffd98a; outline-offset: 6px; border-radius: 50%; }
+/* The generic button:hover/:active rules would bring back a box-shadow frame and swap the drop-shadow filter. */
+button.roller:hover:not(:disabled), button.roller:active:not(:disabled) { box-shadow: none; filter: drop-shadow(0 3px 2px #000a); }
+button.roller.golden:hover:not(:disabled), button.roller.golden:active:not(:disabled) { filter: drop-shadow(0 0 6px #ffd24acc) drop-shadow(0 3px 2px #000a); }
+.roller:focus-visible { outline: none; }
+.roller:focus-visible .roller-svg { filter: drop-shadow(0 0 4px #ffd98a); }
+.roller.golden:focus-visible .roller-svg { filter: sepia(1) saturate(3.2) hue-rotate(-6deg) brightness(1.3) contrast(1.05) drop-shadow(0 0 4px #ffd98a); }
 .roller .r-spin { transform-box: fill-box; transform-origin: center; }
 .roller.missed { pointer-events: none; }
 /* Golden: gilded, glowing, with a ring of light that pulses so it stands out from the scene. */

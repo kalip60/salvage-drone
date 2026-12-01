@@ -238,6 +238,32 @@ const CORE = {
 
 const pickPart = (table, k) => table[k] || table.none;
 
+// ---- Grafts (plan 5.2): a grafted part grows a little of its plant. Sprigs are drawn around (0,0),
+// growing up; GRAFT_AT places one per slot as [x, y, rotation, scale].
+const gLeaf = (x, y, len, w, ang, fill) =>
+  `<path transform="translate(${x} ${y}) rotate(${ang})" d="M0 0 Q${w} ${-len * .45} 0 ${-len} Q${-w} ${-len * .45} 0 0 Z" fill="${fill}" stroke="${DK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+const gStem = (d, c) => `<path d="${d}" fill="none" stroke="${DK}" stroke-width="3.6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`;
+const SPRIG = {
+  moss: () => [[-6, -1, 4.5], [0, -3, 5.5], [6, -1, 4.5], [2, 1, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1.4}" fill="${DK}"/>`).join('')
+    + [[-6, -1, 4.5], [0, -3, 5.5], [6, -1, 4.5], [2, 1, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#8a9a40"/>`).join('')
+    + `<circle cx="1" cy="-2" r="2" fill="#b4622a"/><circle cx="-5" cy="-3" r="1.4" fill="#d4dc7a"/>${gStem('M4 -6 q1 -4 0 -7', '#c98a3a')}<circle cx="4" cy="-14" r="1.8" fill="#ffb347" stroke="${DK}" stroke-width="1"/>`,
+  lotus: () => `<ellipse cx="0" cy="0" rx="9" ry="2.6" fill="#3f8a52" stroke="${DK}" stroke-width="1.4"/>`
+    + [-60, -30, 0, 30, 60].map(a => gLeaf(0, -1, 9, 3.5, a, '#ff86bd')).join('') + `<circle cx="0" cy="-4" r="2" fill="#ffd27a" stroke="${DK}" stroke-width="1"/>`,
+  fern: () => [[-35, 13], [0, 16], [35, 13]].map(([a, l]) => `<g transform="rotate(${a})">${gStem(`M0 0 Q2 ${-l * .6} 4 ${-l}`, '#2f7a3a')}`
+    + [.35, .6, .85].map(t => gLeaf(2 * t * 2, -l * t, 5 - t * 3, 1.8, -60, '#4fb35c') + gLeaf(2 * t * 2, -l * t, 5 - t * 3, 1.8, 60, '#4fb35c')).join('') + '</g>').join(''),
+  ivy: () => gStem('M-8 2 C-4 -6 4 -2 2 -10 C0 -16 8 -16 6 -20', '#2f7a5e')
+    + gLeaf(-4, -3, 7, 3.6, -60, '#2f9a78') + gLeaf(3, -9, 7, 3.6, 55, '#45c495') + gLeaf(4, -17, 6, 3, -30, '#2f9a78')
+    + `<circle class="d-glow" cx="-1" cy="-12" r="1.5" fill="#5ee7ff"/>`,
+  bloom: () => `<circle cx="0" cy="-12" r="9" fill="#d8ff5e" opacity=".3"/>${gStem('M0 0 Q-2 -6 0 -11', '#7fae4a')}`
+    + [0, 72, 144, 216, 288].map(a => gLeaf(0, -12, 6, 2.6, a, '#d8ff5e')).join('') + `<circle class="d-glow" cx="0" cy="-12" r="2" fill="#fff6c8" stroke="${DK}" stroke-width="1"/>`,
+};
+const GRAFT_AT = { chassis: [38, 19, -8, 1.3], sensor: [84, 18, 10, 1.15], utility: [15, 45, -10, 1.05], core: [74, 94, 180, 1], arm: [108, 58, 0, 1.05] };
+const sprig = (slot, sp) => {
+  if (!sp || !SPRIG[sp]) return '';
+  const [x, y, r, k] = GRAFT_AT[slot];
+  return `<g class="d-graft" transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${SPRIG[sp]()}</g>`;
+};
+
 export function droneSVG(o, uid) {
   const accent = o.accent || '#ffb020', eye = o.eye || '#5ee7ff', arm = o.arm || DMG.kinetic.color, flm = o.flame || '#ffb347';
   const ch = pickPart(CHASSIS, o.chassis), se = pickPart(SENSOR, o.sensor), co = pickPart(CORE, o.core);
@@ -266,7 +292,8 @@ export function droneSVG(o, uid) {
   <rect class="d-alarm" x="36" y="36" width="56" height="28" rx="14" fill="#ff3b30"/>
   <rect class="d-lid" x="34" y="34" width="60" height="32" rx="16" fill="#5d6773" stroke="${DK}" stroke-width="3"/>
   ${ch.front(accent)}${seam}
-  <g class="d-arm">${armArt}</g>
+  ${['chassis', 'sensor', 'utility', 'core'].map(k => sprig(k, o.grafts && o.grafts[k])).join('')}
+  <g class="d-arm">${armArt}${sprig('arm', o.grafts && o.grafts.arm)}</g>
   <g class="d-sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round">
     <path d="M26 40 l-8 -5 M24 46 l-9 2"/><path d="M94 80 l7 6 M98 76 l9 1"/><path d="M48 20 l-4 -8"/>
   </g>
@@ -294,6 +321,7 @@ export function droneLook() {
     armKind: e.arm ? (e.arm.sig || e.arm.dmg) : null,
     utility: partKind(e.utility), utilC: col(e.utility),
     core: partKind(e.core),
+    grafts: Object.fromEntries(Object.keys(e).filter(k => e[k] && e[k].graft).map(k => [k, e[k].graft])),
   };
 }
 

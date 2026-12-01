@@ -565,7 +565,29 @@ coming soon"). The bot ignores the greenhouse (it gives no power yet).
 - **No death:** a plant left ready for 2× its grow time **goes to seed**. It drops a spare seed and resets
   to a sprout. Neglecting it never punishes you (principle 4).
 
-### 5.2 Grafting (Workshop)
+### 5.2 Grafting (Workshop) ✅
+**Shipped** (no save bump: parts get an optional `graft`, `hydro.found` and `workshop.grafts` are filled
+in by `migrate()`):
+- **🌿 Graft** is the Workshop's third card, once the greenhouse is open: one button per species found,
+  each showing its perk at this part's strength, for **5 sap**. Replacing a graft asks first.
+- **Strength** = base × (0.5 + 0.5 × item level / re-forge cap): half at L1, full at your best item
+  level, so re-forging a part also brings its graft back up (the Re-forge preview shows it).
+- **Perks** (base values): Rust Moss **rust** +1.5% damage per hit on the target, up to 10 stacks ·
+  Sewer Lotus heal **5%** Max HP per kill · Mall Fern **+20%** Loot Find · Server Ivy **+30%** attack
+  speed for 3 s after a crit · Glow Bloom crits **+40%** damage. They ride `calcStats().perks` like
+  signature perks; `fightEstimate` counts rust (~70% of full stacks) and haste uptime. Two parts with
+  the same plant count once (the stronger).
+- Signature parts have no socket. Grafted parts can't be fused and bulk salvage skips them; they score
+  a little extra for the green ▲.
+- **On the drone:** a sprig of the plant grows on the grafted part (moss on the hull, ivy on the arm, a
+  flower by the antenna, a fern on the side pod, a plant hanging under the thruster), everywhere the
+  drone is drawn. Tiles carry a leaf badge; tooltips and the bench show the graft line.
+- **Seeds** drop from their own zone once the greenhouse is open: 0.05% per enemy, 2% from the elite,
+  1% from the boss (≈2/h active, ≈6/h farming a boss); offline farming finds them at the same odds and
+  the welcome-back screen lists them. A first find of a species gets a big log line. A 🌿 tip points at
+  the Workshop once you have 5 sap of one kind. Statistics count grafts.
+- Sim: the bot doesn't graft yet (5.5). Seeds 1–5: ~1h46m vs ~1h52m before — same within seed noise.
+
 - The Workshop gets a third tool, **🌿 Graft**. Spend sap to put a species' perk into a part's one
   **graft socket**. A new graft replaces the old one, with a confirm step.
 - Perk strength = f(part item level), shown in the preview. Signature parts can't be grafted (decide in

@@ -10,6 +10,7 @@ import {
   storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, BUILDINGS, BUILD_TIME, buildCost, buildCap,
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
   HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_GO, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
+  hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT, GRAFT_SAP, graftable, graftValue, RUST_STACKS, HASTE_TIME,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -23,9 +24,9 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 // ---- Runtime (not saved) ----
 // `roller`: a scrap roller is fully on screen and untouched (rollers.js sets it; the roller tip waits for it).
-export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false };
+export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false, haste: 0 };
 export function resetRuntime() {
-  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0 });
+  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, haste: 0 });
 }
 
 const log = (html, cls = '') => emit('log', html, cls);
@@ -101,7 +102,7 @@ export function giveStarterKit() {
 //  Stats
 // ============================================================
 // Drone stats from level + parts. Both default to the live state; the simulator passes other gear
-// to ask "what if". `s.perks` sums the perks of equipped signature parts.
+// to ask "what if". `s.perks` sums the perks of equipped signature parts and grafts (plan 5.2).
 export function calcStats(equipped = state.equipped, level = state.level) {
   const L = level;
   const s = {
@@ -115,6 +116,16 @@ export function calcStats(equipped = state.equipped, level = state.level) {
     const st = itemStats(it);
     for (const k in st) s[k] += st[k];
     if (it.sig) { const g = SIGNATURES[it.sig]; perks[g.perk] = (perks[g.perk] || 0) + g.value; }
+  }
+  // Grafts (plan 5.2): two parts with the same plant don't stack — the stronger graft counts.
+  const grafts = {};
+  for (const slot in equipped) {
+    const it = equipped[slot];
+    if (it && it.graft && GRAFT[it.graft]) grafts[it.graft] = Math.max(grafts[it.graft] || 0, graftValue(it, state));
+  }
+  for (const sp in grafts) {
+    const k = GRAFT[sp].perk;
+    if (k === 'find') s.find += grafts[sp]; else perks[k] = (perks[k] || 0) + grafts[sp];
   }
   s.hp *= 1 + (perks.hpPct || 0) / 100;
   s.atk *= 1 + (perks.atkPct || 0) / 100;
@@ -156,6 +167,7 @@ export function hitDamage(s, e) {
   if (s.dmgType === e.weak) { mult = 1.5 * (1 + (p.weakDmg || 0) / 100); tag = 'weak'; }
   else if (s.dmgType === e.resist) { mult = 0.6; tag = 'resist'; }
   if (e.boss && p.bossDmg) mult *= 1 + p.bossDmg / 100;
+  if (p.rust && e.rust) mult *= 1 + p.rust * e.rust / 100;
   return { dmg: Math.max(s.atk * 0.2, s.atk - e.def) * mult, tag };
 }
 export const takenDamage = (s, e) =>
@@ -175,7 +187,12 @@ export function fightEstimate(lvl, s = calcStats()) {
     const e = makeEnemy(lvl, true, foe);
     const hit = hitDamage(s, e).dmg;
     const crit = Math.min(s.crit, 100) / 100;
-    const dps = hit * (1 + crit * (s.critMult - 1)) * (1 + ((s.perks && s.perks.chain) || 0) / 100) / s.interval;
+    const pk = s.perks || {};
+    // Rust builds up over the first hits (count ~70% of full stacks); haste is up for the share of
+    // time that follows a crit within HASTE_TIME.
+    const rust = 1 + (pk.rust || 0) * RUST_STACKS * 0.7 / 100;
+    const haste = 1 + ((pk.critHaste || 0) / 100) * (1 - Math.pow(1 - crit, HASTE_TIME / s.interval));
+    const dps = hit * rust * haste * (1 + crit * (s.critMult - 1)) * (1 + (pk.chain || 0) / 100) / s.interval;
     const ttk = e.maxHp / dps;
     const netIn = takenDamage(s, e) / e.interval - s.regen;
     // A normal stage is KILLS_PER_STAGE fights back to back with little time to regen, so the drone
@@ -214,8 +231,10 @@ export function tick(dt) {
   }
   const e = rt.enemy;
   rt.pTimer += dt;
-  while (rt.pTimer >= s.interval && rt.enemy) {
-    rt.pTimer -= s.interval;
+  if (rt.haste > 0) rt.haste -= dt;
+  const iv = () => s.interval / (rt.haste > 0 && s.perks.critHaste ? 1 + s.perks.critHaste / 100 : 1);
+  while (rt.pTimer >= iv() && rt.enemy) {
+    rt.pTimer -= iv();
     playerAttack(s, e);
   }
   if (!rt.enemy) return;
@@ -245,9 +264,10 @@ export function spawn() {
 function playerAttack(s, e) {
   let { dmg, tag } = hitDamage(s, e);
   const crit = rng() * 100 < s.crit;
-  if (crit) { dmg *= s.critMult; tag = 'crit'; }
+  if (crit) { dmg *= s.critMult; tag = 'crit'; if (s.perks.critHaste) rt.haste = HASTE_TIME; }
   dmg *= rand(0.9, 1.1);
   e.hp -= dmg;
+  if (s.perks.rust) e.rust = Math.min(RUST_STACKS, (e.rust || 0) + 1);
   emit('hit', { type: s.dmgType, dmg, tag });
   if (e.hp > 0 && s.perks.chain && rng() * 100 < s.perks.chain) {
     // Chain strike: a second hit right away (no crit).
@@ -290,6 +310,8 @@ function onKill(s, e) {
   }
   emit('kill', e);
   gainXp(xp);
+  if (s.perks.healKill) rt.hp = Math.min(s.hp, rt.hp + s.hp * s.perks.healKill / 100);
+  if (hydroOpen(state) && rng() < seedChance(e)) dropSeed(seedOfZone(zoneOf(e.lvl)));
 
   const table = lootTable(e.lvl, tier);
   const fixed = TUTORIAL_DROPS[state.tut.drops];
@@ -579,7 +601,7 @@ export function bulkSalvageList(f = state.salvageFilter) {
       if (it && it.sig && (!best[it.sig] || itemScore(it) > itemScore(best[it.sig]))) best[it.sig] = it;
     }
   }
-  return state.inv.filter(it => !keep.has(it.id) && f.rar.includes(it.r)
+  return state.inv.filter(it => !keep.has(it.id) && !it.graft && f.rar.includes(it.r)
     && (it.sig ? f.sig === 'all' || (f.sig === 'extra' && best[it.sig] !== it) : f.plain));
 }
 export function salvageFiltered(f = state.salvageFilter) {
@@ -738,7 +760,31 @@ export function buildTick(dt) {
 // ============================================================
 // Troughs hold { sp, age } (seconds grown). Growth counts in tick() and in offlineProgress, uncapped, like
 // construction. A ripe plant left until SEED_GO × its grow time goes to seed: +1 seed, back to a sprout.
-export const addSeed = (sp, n = 1) => { state.hydro.seeds[sp] = (state.hydro.seeds[sp] || 0) + n; };
+export function addSeed(sp, n = 1) {
+  const h = state.hydro;
+  h.seeds[sp] = (h.seeds[sp] || 0) + n;
+  if (!h.found.includes(sp)) h.found.push(sp);
+}
+// A seed dropped in battle. A species never seen before gets a big line.
+export function dropSeed(sp) {
+  const first = !state.hydro.found.includes(sp), S = SEEDS[sp];
+  addSeed(sp);
+  log(first ? `🌱 A new species: <b>${S.icon} ${S.name}</b> seed! Plant it in the greenhouse.` : `🌱 Found a ${S.icon} <b>${S.name}</b> seed.`, first ? 'big' : '');
+  emit('seed', sp, first);
+}
+// Graft (plan 5.2): spend GRAFT_SAP of a species' sap to put its perk into a part's socket.
+export function graft(id, sp) {
+  const it = ownedPart(id), h = state.hydro;
+  if (!graftable(it) || !GRAFT[sp] || it.graft === sp || (h.sap[sp] || 0) < GRAFT_SAP) return false;
+  h.sap[sp] -= GRAFT_SAP;
+  if (!h.sap[sp]) delete h.sap[sp];
+  const old = it.graft;
+  it.graft = sp;
+  state.workshop.grafts = (state.workshop.grafts || 0) + 1;
+  log(`🌿 Grafted ${SEEDS[sp].icon} <b>${SEEDS[sp].name}</b> into <b>${it.name}</b>${old ? ` (the ${SEEDS[old].name} is gone)` : ''}.`);
+  emit('graft', it, sp);
+  return true;
+}
 // Returns how many plants went to seed (each cycle counts).
 export function hydroTick(dt, quiet = false) {
   let seeded = 0;
@@ -900,6 +946,11 @@ export function offlineProgress(now = Date.now()) {
   const kills = Math.floor(elapsed / (est.ttk + (boss ? BOSS_RESPAWN : TRAVEL_TIME)) * OFFLINE_RATE);
   if (!kills) return null;
   const scrap = kills * killScrap(lvl, boss) * (1 + s.scrap / 100);
+  let seeds = null;
+  if (hydroOpen(state)) {
+    const exp = kills * (boss ? SEED_DROP.boss : SEED_DROP.normal), n = Math.floor(exp) + (rng() < exp % 1 ? 1 : 0);
+    if (n) { seeds = { sp: seedOfZone(zoneOf(lvl)), n }; addSeed(seeds.sp, n); }
+  }
   const xp = kills * killXp(lvl, boss) * (1 + s.xp / 100);
   const lvBefore = state.level;
   state.scrap += scrap;
@@ -953,7 +1004,7 @@ export function offlineProgress(now = Date.now()) {
 
   return {
     elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built, hydro,
+    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built, hydro, seeds,
     boss: boss ? ZONES[z].boss : null,
     sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,

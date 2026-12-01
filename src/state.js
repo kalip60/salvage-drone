@@ -14,7 +14,7 @@ const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
 
-export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0 });
+export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [] });
 
 export function newState() {
   return {
@@ -41,7 +41,7 @@ export function newState() {
     tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
-    workshop: { retunes: 0, reforges: 0, fused: 0 },   // Outpost uses (stats, and the objective)
+    workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
     outpost: { workshop: 0, recycler: 0, depot: 0 },   // Outpost building levels
     build: null,                  // the construction in progress: { b: building key, left: seconds }
@@ -147,10 +147,10 @@ const MIGRATIONS = {
       if (it && it.sig) s.sigsFound[it.sig] = (s.sigsFound[it.sig] || 0) + 1;
   },
   // v16: Hydroponics. Saves that already beat the Tunnel Leviathan get the Sewer Lotus seed its first
-  // kill now drops.
+  // kill now drops. (5.2 added hydro.found and parts' optional `graft`; migrate() fills them in.)
   15: s => {
     s.hydro = newHydro();
-    if (s.mastery && s.mastery[HYDRO_ZONE] > 0) s.hydro.seeds[FIRST_SEED] = 1;
+    if (s.mastery && s.mastery[HYDRO_ZONE] > 0) { s.hydro.seeds[FIRST_SEED] = 1; s.hydro.found = [FIRST_SEED]; }
   },
 };
 
@@ -197,6 +197,11 @@ export function migrate(data) {
     }),
     seeds: counts(hd.seeds), sap: counts(hd.sap), harvests: Math.max(0, Math.floor(+hd.harvests || 0)),
   };
+  // Species ever found (first-find log lines); saves from before 5.2 count what they hold.
+  const h = s.hydro, held = [...Object.keys(h.seeds), ...Object.keys(h.sap), ...h.troughs.filter(Boolean).map(t => t.sp)];
+  h.found = [...new Set([...(Array.isArray(hd.found) ? hd.found : []), ...held])].filter(k => SEEDS[k]);
+  // A graft must name a species, and signature parts have no socket.
+  for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && (!SEEDS[it.graft] || it.sig)) delete it.graft;
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;

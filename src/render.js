@@ -7,7 +7,7 @@ import {
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
-  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress,
+  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress, GRAFT, GRAFT_SAP, GRAFT_MIN, graftable, graftValue, graftPower,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -57,6 +57,7 @@ function statLines(it, compareTo) {
     html += `<div><span class="muted">${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span><span>${fmtStat(k, st[k])}${delta}</span></div>`;
   }
   if (it.sig) html += `<div class="perk">${perkText(it.sig)}</div>`;
+  if (it.graft) html += `<div class="perk graft" style="--gc:${SEEDS[it.graft].color}">${SEEDS[it.graft].icon} ${GRAFT[it.graft].text(graftValue(it, state))}</div>`;
   return html;
 }
 const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
@@ -78,6 +79,7 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
     ${it.up ? `<span class="tup">+${it.up}</span>` : ''}
     ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${dmgSVG(it.dmg)}</span>` : ''}
     ${it.sig ? '<span class="tsig" title="Boss signature part">✦</span>' : ''}
+    ${it.graft ? `<span class="tgraft" style="--gc:${SEEDS[it.graft].color}" title="Grafted: ${SEEDS[it.graft].name}"></span>` : ''}
     ${badge}
   </div>`;
 }
@@ -654,7 +656,7 @@ export function statsModal() {
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
-    ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)]] : []),
+    ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Grafts', fmt(state.workshop.grafts || 0)]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Parts fused', fmt(state.workshop.fused)],
@@ -994,7 +996,7 @@ function ghTrayHTML(sel) {
   return `<h3>${S.icon} ${S.name} <span class="gh-zone">${z.icon} ${z.name}</span></h3>
     <p class="gh-sub">${STAGE_NAMES[st]} · <span id="ghLeft"></span></p>
     <div class="gh-bar"><div class="fill${st >= 4 ? ' ready' : ''}" id="ghFill"></div></div>
-    <p class="gh-perk">Its sap will graft <b>${S.perk}</b> onto a part <span class="muted">· Workshop, coming soon</span></p>
+    <p class="gh-perk">Its sap will graft <b>${S.perk}</b> onto a part <span class="muted">· 🛠️ Workshop → 🌿 Graft</span></p>
     <div class="gh-row">${st >= 4 ? `<button class="primary" data-action="ghHarvest" data-i="${sel}">🌿 Harvest</button>` : ''}
       <button class="ghost mini gh-dig" data-action="ghDig" data-i="${sel}">Dig up (keep the seed)</button></div>`;
 }
@@ -1111,6 +1113,27 @@ function workshopHTML() {
       <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`);
   }
 
+  // Graft (plan 5.2): once the greenhouse is open. One option per species found; sap pays.
+  let graftCard = '';
+  if (hydroOpen(state)) {
+    if (!graftable(sel)) graftCard = act('🌿 Graft', '', '<p class="muted ws-note">Signature parts have no graft socket.</p>', true);
+    else {
+      const found = Object.keys(GRAFT).filter(sp => state.hydro.found.includes(sp));
+      const pct = Math.round(graftPower(sel, state) * 100), cap = reforgeCap(state);
+      const opt = sp => {
+        const have = state.hydro.sap[sp] || 0, cur = sel.graft === sp, short = have < GRAFT_SAP;
+        return `<button class="ws-graft${cur ? ' cur' : ''}" style="--gc:${SEEDS[sp].color}" data-action="wsGraft" data-id="${sel.id}" data-sp="${sp}" ${cur || short ? 'disabled' : ''}>
+          <span class="wg-name">${SEEDS[sp].icon} ${SEEDS[sp].name}${cur ? ' <span class="muted">· grafted</span>' : ''}</span>
+          <span class="wg-perk">${GRAFT[sp].text(graftValue(sel, state, sp))}</span>
+          <span class="wg-cost${short ? ' short' : ''}">🧴 ${GRAFT_SAP} sap · you have ${have}</span></button>`;
+      };
+      graftCard = act('🌿 Graft', '', `${sel.graft ? '' : '<p class="muted ws-note">No graft yet — pick a plant to grow into this part.</p>'}
+        ${found.length ? `<div class="ws-grafts">${found.map(opt).join('')}</div>` : '<p class="muted ws-note">Find seeds and harvest sap in the greenhouse first.</p>'}
+        <p class="muted ws-note">Strength follows item level: <b>${pct}%</b> at L${sel.lvl}${sel.lvl < cap ? ` (full at L${cap} — re-forge it)` : ' (full)'}.
+        One graft per part; a new one replaces it. The same plant on two parts counts once (the stronger).</p>`);
+    }
+  }
+
   return `<div class="ws-layout">
     <section class="ws-pick">
       <div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
@@ -1118,7 +1141,7 @@ function workshopHTML() {
     </section>
     <section class="ws-bench">${wsPartHead(sel)}
       <div class="tt-stats ws-stats">${statLines(sel)}</div>
-      ${retune}${reforge}
+      ${retune}${reforge}${graftCard}
     </section>
   </div>`;
 }
@@ -1156,7 +1179,7 @@ function recyclerHTML() {
   const tiles = inv.map(it => {
     const ok = fusable(it) && !(state.retune && state.retune.id === it.id) && (!lead || (it.slot === lead.slot && it.r === lead.r));
     const badge = inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '';
-    return tileHTML(it, ok ? `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"` : `title="${escapeAttr(it.name)}${it.sig ? ' — signature parts can\'t be fused' : !fusable(it) ? ' — already the top rarity' : ''}"`,
+    return tileHTML(it, ok ? `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"` : `title="${escapeAttr(it.name)}${it.sig ? ' — signature parts can\'t be fused' : it.graft ? ' — grafted parts can\'t be fused' : !fusable(it) ? ' — already the top rarity' : ''}"`,
       (ui.fuseSel.includes(it.id) ? ' on' : '') + (ok ? '' : ' fz-off'), badge);
   }).join('');
 

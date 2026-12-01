@@ -221,7 +221,7 @@ export const BUILDINGS = {
 // Opens with the Tunnel Leviathan's first kill, which always drops a Sewer Lotus seed. Seeds grow in
 // real time (offline too, uncapped) in a 2×2 greenhouse; a harvest gives the species' sap (grafted onto
 // parts in 5.2) and the seed back, maybe a spare. Nothing dies: a ripe plant left for SEED_GO × its
-// grow time goes to seed — a spare seed, and it starts again. `grow` is seconds; `perk` is the 5.2 graft.
+// grow time goes to seed — a spare seed, and it starts again. `grow` is seconds; `perk` names its graft.
 export const HYDRO_ZONE = 1;
 export const hydroOpen = s => (s.mastery[HYDRO_ZONE] || 0) > 0;
 export const TROUGHS = 4;
@@ -229,12 +229,38 @@ export const SEED_GO = 2;
 export const SEED_SPARE = 0.25;
 export const SAP_MIN = 3, SAP_MAX = 5;
 export const SEEDS = {
-  moss:  { name: 'Rust Moss',   icon: '🌿', zone: 0, grow: 20 * 60, color: '#e0904a', perk: 'Corrosive hits shred armor' },
-  lotus: { name: 'Sewer Lotus', icon: '🪷', zone: 1, grow: 40 * 60, color: '#ff9cc8', perk: 'Heal on kill' },
+  moss:  { name: 'Rust Moss',   icon: '🌿', zone: 0, grow: 20 * 60, color: '#e0904a', perk: 'Rust: every hit softens the target' },
+  lotus: { name: 'Sewer Lotus', icon: '🪷', zone: 1, grow: 40 * 60, color: '#ff9cc8', perk: 'Heal on every kill' },
   fern:  { name: 'Mall Fern',   icon: '🌱', zone: 2, grow: 45 * 60, color: '#5fe07a', perk: 'More loot find' },
   ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 50 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
-  bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Thermal and crit burst' },
+  bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Stronger crits' },
 };
+export const seedOfZone = z => Object.keys(SEEDS).find(k => SEEDS[k].zone === z);
+// Seeds drop from their own zone's foes once the greenhouse is open (plan 5.2): rarely from ordinary
+// enemies, more often from the elite and the boss. Offline farming finds them at the same odds.
+export const SEED_DROP = { normal: 0.0005, elite: 0.02, boss: 0.01 };   // ~2 an hour of active play, ~6 an hour farming a boss
+export const seedChance = e => (e.boss ? SEED_DROP.boss : e.elite ? SEED_DROP.elite : SEED_DROP.normal);
+
+// ---- Grafts (plan 5.2): sap puts a plant's perk into a part's one graft socket (it.graft) ----
+// A choice about parts, not raw power: one socket per part, a new graft replaces the old one, and two
+// grafts of one species don't stack (the stronger counts). Strength follows the part's item level
+// against the best you can reach (reforgeCap), from GRAFT_MIN at level 1 to full at the cap, so an old
+// part's graft is weak and re-forging it brings the graft back up. Signature parts have no socket.
+export const GRAFT_SAP = 5;
+export const GRAFT_MIN = 0.5;
+export const RUST_STACKS = 10;   // Rust Moss: stacks per target
+export const HASTE_TIME = 3;     // Server Ivy: seconds of haste after a crit
+export const GRAFT = {
+  moss:  { perk: 'rust',      base: 1.5, text: v => `Hits rust the target: +${v}% damage per hit, up to ${RUST_STACKS} stacks` },
+  lotus: { perk: 'healKill',  base: 5,   text: v => `Heal ${v}% of Max HP on every kill` },
+  fern:  { perk: 'find',      base: 20,  text: v => `+${v}% Loot Find` },
+  ivy:   { perk: 'critHaste', base: 30,  text: v => `After a crit, +${v}% attack speed for ${HASTE_TIME}s` },
+  bloom: { perk: 'critDmg',   base: 40,  text: v => `Crits deal +${v}% damage` },
+};
+export const graftable = it => !!it && !it.sig;
+export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, it.lvl / reforgeCap(s));
+// The perk value this part's graft gives (or would give with species `sp`), rounded for display.
+export const graftValue = (it, s, sp = it.graft) => Math.round(GRAFT[sp].base * graftPower(it, s) * 10) / 10;
 export const FIRST_SEED = 'lotus';
 // Growth stage of a trough: 0 empty, 1 sprout, 2 growing, 3 nearly there, 4 ripe.
 export const plantProgress = t => (t ? t.age / SEEDS[t.sp].grow : 0);
@@ -250,7 +276,7 @@ export function plantStage(t) {
 // Signature and Precursor parts can't be fused. No scrap cost: the inputs' salvage value is the price.
 export const FUSE_COUNT = 3;
 export const FUSE_MAX_R = 4;   // Prototype → Precursor is the last step
-export const fusable = it => !it.sig && it.r <= FUSE_MAX_R;
+export const fusable = it => !it.sig && !it.graft && it.r <= FUSE_MAX_R;
 // Cargo parts that could fuse, grouped by slot + rarity, groups of at least FUSE_COUNT only.
 // `skip` holds ids to leave out (loadout parts, a part with an open retune offer).
 export function fuseGroups(inv, skip = new Set()) {
@@ -368,7 +394,7 @@ export function itemScore(it) {
   const s = itemStats(it);
   let t = 0;
   for (const k in s) t += s[k] * (SCORE_W[k] || 0);
-  return t * (it.sig ? 1 + SIG_SCORE : 1);
+  return t * (it.sig ? 1 + SIG_SCORE : 1) * (it.graft ? 1 + SIG_SCORE / 2 : 1);
 }
 
 // ---- First-run tutorial ----
@@ -473,6 +499,9 @@ export const TIPS = [
     text: 'The <b>Outpost</b> is open! Its Workshop spends scrap on your parts: <b>retune</b> an arm to a new damage type (pick one of 2 random offers), or <b>re-forge</b> an old part up to your best item level.' },
   { id: 'hydro', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('outpost'), ack: true, dim: true, icon: '🌱',
     text: 'The Leviathan was guarding a <b>Sewer Lotus seed</b> — and the Outpost\'s <b>Hydroponics</b> greenhouse is open! Plant it in a trough: it grows in real time, even while you\'re away. Harvest it for <b>sap</b> and the seed back.' },
+  { id: 'graft', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('hydro') && Object.values(s.hydro.sap).some(n => n >= GRAFT_SAP),
+    ack: true, dim: true, icon: '🌿',
+    text: 'You have enough <b>sap to graft</b>! At the Outpost\'s <b>Workshop</b>, pick a part and use <b>🌿 Graft</b>: the plant\'s perk grows into that part. One graft per part, and it\'s strongest on parts at your best item level.' },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
 ];

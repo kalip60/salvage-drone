@@ -158,7 +158,14 @@ about parts, never raw stats.
   tapped trough. Plant a seed; it grows in real time (Lotus 40 min), offline too and uncapped. Plates
   show a bar and READY; the countdown is in the tray. Harvest: 3–5 sap, the seed back, 25% a spare.
   A ripe plant left for 2× its grow time goes to seed: +1 seed and it starts again — nothing dies.
-  Dig up returns the seed. Sap will graft perks onto parts (Workshop, plan 5.2).
+  Dig up returns the seed. Each zone's foes drop that zone's seed once the greenhouse is open (rarely;
+  more from the elite and the boss, and offline too): Rust Moss, Sewer Lotus, Mall Fern, Server Ivy,
+  Glow Bloom.
+- **Graft** (Workshop, plan 5.2): 5 sap puts a plant's perk into a part's one socket — rust (+% damage
+  per hit, stacking), heal on kill, Loot Find, attack speed after a crit, or crit damage. Strength runs
+  from half at item level 1 to full at your best item level (re-forging restores it); the same plant on
+  two parts counts once. A new graft replaces the old; signature parts have no socket; grafted parts
+  can't be fused or bulk-salvaged. The plant grows on the drone where that part sits.
 
 - **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
   level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
@@ -184,7 +191,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Hydroponics:** greenhouse shipped (5.1); next: grafting sap onto parts, zone seed drops, mutations and a seed book (plan Phase 5).
+- **Hydroponics:** greenhouse (5.1) and grafting (5.2) shipped; next: mutations and a seed book, building levels, Vault G (plan Phase 5).
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.

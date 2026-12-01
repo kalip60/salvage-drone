@@ -714,13 +714,15 @@ spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those par
 - **Reboot:** eye flickers out, then "…I'm okay!"
 - **Golden roller smashed:** "Jackpot!"
 - **Idle a long time:** dozes, lid closed, "z z z" bubble; tap to wake.
-- **Greenhouse:** hums while misting, cheers on harvest.
 - **Story beats** (e.g. SD-7 "Scrappy was here before"): a quiet, puzzled "…huh."
 
 ### Open questions
 - Tone: sweet, sarcastic, or chaotic?
 - "Better" = raw stats, or also damage-type matchups vs the current zone?
-- React only in the fight scene, or also at the Drone Dock in the outpost?
+
+### Decisions *(2026-12-01)*
+- ✔️ **Fight scene only.** Scrappy reacts in the fight scene, not in the outpost (no reactions at the
+  Drone Dock or in the greenhouse).
 
 ## Phase 6 — Expeditions & crafting materials
 

@@ -541,7 +541,11 @@ number (principle 3). Graft strength scales with the part's item level, so it ne
   grid: a cracked glass roof with patched panels, flickering grow-lights, drip lines, and planter troughs
   on a scrap-metal floor. Plots are troughs in a **2×2** layout (front row, back row), so neighbours are
   easy to read. Plants draw in visible stages (sprout → growing → ready glow), hand-drawn SVG in the
-  Outpost palette (`src/outpost.js` style). Prototype in `prototypes/greenhouse.html` first.
+  Outpost palette (`src/outpost.js` style). **Prototype:** `prototypes/greenhouse.html` (fake data, a ×60/×600
+  clock; uses the real style.css and droneSVG): troughs made of salvaged steel and rust, a drip line from a rusty
+  water drum, grow-lights that switch on over planted troughs, a sap-jar shelf that fills as you harvest, Scrappy
+  hovering and misting the selected trough, dotted pollen arcs with the cross odds between eligible neighbours,
+  and a new-hybrid reveal. The tray under the scene has the trough details and the building card.
 - **Plant → grow → harvest:** a seed takes 20–60 min (base species) in real time, also while offline at
   full speed, outside the 8 h offline-loot cap. Harvest gives that species' **sap** (a small stack) and
   usually its seed back, plus a chance at a spare.

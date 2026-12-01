@@ -556,19 +556,36 @@ export function salvage(id) {
   state.inv.splice(idx, 1);
   emit('salvage', 2);
 }
-// Bulk salvage every cargo part up to rarity r. Signature parts and parts saved in a loadout are kept.
-export const bulkSalvageable = (it, r, keep) => it.r <= r && !it.sig && !keep.has(it.id);
-export function salvageBelow(r) {
-  let total = 0, n = 0;
-  const keep = loadoutIds();
-  state.inv = state.inv.filter(it => {
-    if (bulkSalvageable(it, r, keep)) { total += salvageValue(it); n++; return false; }
-    return true;
-  });
-  state.scrap += total;
-  state.salvaged += n;
-  if (n) { log(`♻️ Salvaged ${n} parts for ${fmt(total)} 🔩`); emit('salvage', Math.min(6, n)); }
+// Bulk salvage: the cargo Salvage button scraps every part matching a filter (state.salvageFilter):
+//   rar    rarity indices to scrap
+//   plain  scrap ordinary (non-signature) parts
+//   sig    'keep'  never touch ✦ parts
+//          'extra' scrap every ✦ copy except the best one owned of each signature (equipped counts)
+//          'all'   treat ✦ parts like any other part
+// Parts saved in a loadout are always kept.
+export function bulkSalvageList(f = state.salvageFilter) {
+  const keep = loadoutIds(), best = {};
+  if (f.sig === 'extra') {
+    for (const it of [...Object.values(state.equipped), ...state.inv]) {
+      if (it && it.sig && (!best[it.sig] || itemScore(it) > itemScore(best[it.sig]))) best[it.sig] = it;
+    }
+  }
+  return state.inv.filter(it => !keep.has(it.id) && f.rar.includes(it.r)
+    && (it.sig ? f.sig === 'all' || (f.sig === 'extra' && best[it.sig] !== it) : f.plain));
 }
+export function salvageFiltered(f = state.salvageFilter) {
+  const gone = new Set(bulkSalvageList(f));
+  if (!gone.size) return;
+  let total = 0;
+  for (const it of gone) total += salvageValue(it);
+  state.inv = state.inv.filter(it => !gone.has(it));
+  state.scrap += total;
+  state.salvaged += gone.size;
+  log(`♻️ Salvaged ${gone.size} parts for ${fmt(total)} 🔩`);
+  emit('salvage', Math.min(6, gone.size));
+}
+// Ordinary parts up to rarity r (the balance sim's cleanup).
+export const salvageBelow = r => salvageFiltered({ rar: RARITIES.slice(0, r + 1).map((_, i) => i), plain: true, sig: 'keep' });
 export function upgrade(slot) {
   const it = state.equipped[slot];
   if (!it) return;

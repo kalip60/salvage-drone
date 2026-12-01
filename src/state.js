@@ -1,7 +1,7 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS } from './data.js';
+import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
@@ -25,7 +25,7 @@ export function newState() {
     kills: 0,
     autoAdvance: true,
     autoSalvage: 0,  // salvage drops with rarity index below this
-    salvageUpTo: 1,  // the cargo Salvage button scraps parts up to this rarity index (Junk..Prototype)
+    salvageFilter: { rar: [0, 1], plain: true, sig: 'keep' },  // what the cargo Salvage button scraps (sim.bulkSalvageList)
     equipped: emptyParts(),
     inv: [],
     nextId: 1,
@@ -173,7 +173,17 @@ export function migrate(data) {
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
-  s.salvageUpTo = Number.isInteger(s.salvageUpTo) ? Math.max(0, Math.min(4, s.salvageUpTo)) : 1;
+  // Older saves had a single "up to rarity" picker (salvageUpTo); it becomes the rarity list.
+  const up = Number.isInteger(data.salvageUpTo) ? Math.max(0, Math.min(4, data.salvageUpTo)) : 1;
+  const sf = data.salvageFilter || {};
+  s.salvageFilter = {
+    rar: Array.isArray(sf.rar)
+      ? [...new Set(sf.rar.filter(r => Number.isInteger(r) && r >= 0 && r < RARITIES.length))].sort()
+      : Array.from({ length: up + 1 }, (_, i) => i),
+    plain: sf.plain !== false,
+    sig: ['keep', 'extra', 'all'].includes(sf.sig) ? sf.sig : 'keep',
+  };
+  delete s.salvageUpTo;
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   return s;
 }

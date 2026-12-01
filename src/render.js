@@ -12,7 +12,7 @@ import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, bulkSalvageable,
+  ownedPart, chooseRetune, fuseLevel, bulkSalvageList,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
@@ -309,23 +309,72 @@ export function renderPanels() {
   renderBulkSalvage();
 }
 
-// Cargo "♻ Salvage" button + its rarity picker (also drives the CARGO FULL clear button).
+// ---- Cargo "♻ Salvage" split button + its filter popover (also drives the CARGO FULL clear button) ----
+const SIG_MODES = [
+  { id: 'keep',  name: 'Keep',   hint: 'Signature parts are never salvaged.' },
+  { id: 'extra', name: 'Spares', hint: 'Keeps your best copy of each ✦ part (equipped counts) and salvages the other copies.' },
+  { id: 'all',   name: 'All',    hint: 'Signature parts are salvaged like any other part. Careful!' },
+];
+const FUNNEL = '<svg class="sf-ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M1 2h10L7.2 6.6V10L4.8 11V6.6z" fill="currentColor"/></svg>';
+function rarSummary(rar) {
+  if (!rar.length) return 'None';
+  if (rar.length === RARITIES.length) return 'All';
+  if (rar.every((r, i) => r === i)) return rar.length === 1 ? RARITIES[0].name : `≤ ${RARITIES[rar[rar.length - 1]].name}`;
+  if (rar.length === 1) return RARITIES[rar[0]].name;
+  return `${rar.length} rarities`;
+}
 function renderBulkSalvage() {
-  const r = state.salvageUpTo, sel = $('salvageUpTo');
-  if (document.activeElement !== sel) {
-    setHTML(sel, RARITIES.slice(0, 5).map((x, i) =>
-      `<option value="${i}" ${r === i ? 'selected' : ''}>${i ? '≤ ' : ''}${x.name}</option>`).join(''));
-  }
-  const keep = loadoutIds();
-  const n = state.inv.filter(it => bulkSalvageable(it, r, keep)).length;
-  const what = r ? `${RARITIES.slice(0, r + 1).map(x => x.name).join(', ')} parts` : 'Junk parts';
-  const title = `Salvage all ${what} (${n}). Signature parts and parts saved in a set are kept.`;
+  const f = state.salvageFilter, n = bulkSalvageList().length;
+  const kinds = [f.plain && 'ordinary', f.sig === 'extra' && 'spare ✦', f.sig === 'all' && '✦'].filter(Boolean);
+  const rarText = f.rar.length === RARITIES.length ? 'all rarities' : f.rar.map(r => RARITIES[r].name).join(', ') || 'no rarities';
+  const title = `Salvage ${n} part${n === 1 ? '' : 's'}: ${kinds.join(' + ') || 'no'} parts, ${rarText}. Parts saved in a set are kept.`;
   const btn = $('salvageBtn');
   btn.title = title;
   btn.disabled = !n;
   setHTML(btn, `♻ Salvage${n ? `<span class="btn-count">${n}</span>` : ''}`);
+  const sigBadge = f.sig === 'keep' ? '' : `<span class="sf-badge ${f.sig}" title="${f.sig === 'all' ? 'Includes ✦ signature parts' : 'Includes spare ✦ signature parts'}">✦</span>`;
+  setHTML($('salvageFilterBtn'), `${FUNNEL}<span class="sf-sum-txt">${f.plain ? rarSummary(f.rar) : '✦ only'}</span>${sigBadge}`);
+  $('salvageFilterBtn').classList.toggle('open', isFilterOpen());
   $('cargoAlertSalvage').title = title;
-  $('cargoAlertLabel').textContent = ` Clear ${r ? '≤ ' : ''}${RARITIES[r].name}`;
+  $('cargoAlertLabel').textContent = ` Clear ${n}`;
+  if (isFilterOpen()) setHTML($('ctx'), salvageFilterHTML());
+}
+const isFilterOpen = () => !$('ctx').hidden && $('ctx').dataset.kind === 'salvage';
+function salvageFilterHTML() {
+  const f = state.salvageFilter, list = bulkSalvageList();
+  const total = list.reduce((a, it) => a + salvageValue(it), 0);
+  const sigs = list.filter(it => it.sig).length;
+  const count = g => bulkSalvageList({ ...f, ...g }).length;
+  const chips = RARITIES.map((x, i) => {
+    const on = f.rar.includes(i), c = count({ rar: [i] });
+    return `<button class="sf-chip${on ? ' on' : ''}" style="--rc:${x.color}" data-action="sfRar" data-r="${i}" aria-pressed="${on}">
+      <span class="sf-dot"></span>${x.name}<span class="sf-n">${c}</span></button>`;
+  }).join('');
+  const seg = SIG_MODES.map(m => {
+    const c = m.id === 'keep' ? 0 : count({ plain: false, sig: m.id });
+    return `<button class="${f.sig === m.id ? 'on ' : ''}${m.id}" data-action="sfSig" data-m="${m.id}" aria-pressed="${f.sig === m.id}">${m.name}${m.id === 'keep' ? '' : `<span class="sf-n">${c}</span>`}</button>`;
+  }).join('');
+  return `<div class="ctx-title">${FUNNEL} Salvage filter</div>
+    <div class="ctx-label sf-label">Rarity
+      <span class="sf-quick"><button class="ghost" data-action="sfRarSet" data-upto="1">≤ Common</button><button class="ghost" data-action="sfRarSet" data-upto="${RARITIES.length - 1}">All</button><button class="ghost" data-action="sfRarSet" data-upto="-1">None</button></span></div>
+    <div class="sf-chips">${chips}</div>
+    <div class="ctx-label">Parts</div>
+    <button class="sf-row${f.plain ? ' on' : ''}" data-action="sfPlain" aria-pressed="${f.plain}"><span class="sf-check"></span>Ordinary parts<span class="sf-n">${count({ plain: true, sig: 'keep' })}</span></button>
+    <div class="sf-sig"><span class="sf-sig-name">✦ Signature</span><div class="sf-seg">${seg}</div></div>
+    <div class="sf-hint">${SIG_MODES.find(m => m.id === f.sig).hint}</div>
+    <div class="sf-foot">
+      <div class="sf-preview">${list.length ? `<b>${list.length}</b> part${list.length === 1 ? '' : 's'} → <b class="sf-scrap">+🔩${fmt(total)}</b>${sigs ? ` <span class="sf-sigwarn">incl. ✦ ${sigs}</span>` : ''}` : '<span class="muted">Nothing in cargo matches</span>'}</div>
+      <button class="danger wide" data-action="salvageBulk" ${list.length ? '' : 'disabled'}>♻ Salvage${list.length ? ` ${list.length}` : ''}</button>
+      <div class="sf-note">🔖 Parts saved in a loadout set are always kept.</div>
+    </div>`;
+}
+export function toggleSalvageFilter(anchor) {
+  if (isFilterOpen()) return closeMenu();
+  const m = $('ctx');
+  showMenu(salvageFilterHTML(), 0, 0, 'salvage');
+  const r = anchor.getBoundingClientRect();
+  placeFloating(m, Math.max(8, r.right - m.offsetWidth), r.bottom + 6);
+  renderBulkSalvage();
 }
 
 // ============================================================
@@ -515,9 +564,12 @@ export function openMenu(el, x, y) {
   if (outpostOpen(state)) html += `<button data-action="openOutpost" data-id="${it.id}">🛠️ Workshop…</button>`;
   showMenu(html, x, y);
 }
-function showMenu(html, x, y) {
+function showMenu(html, x, y, kind = '') {
   const m = $('ctx');
   m.innerHTML = html;
+  m._html = html;
+  m.dataset.kind = kind;
+  m.classList.toggle('sf-pop', kind === 'salvage');
   m.hidden = false;
   placeFloating(m, x, y);
   hideTip();
@@ -536,7 +588,7 @@ export function openLoadoutMenu(i, x, y) {
   if (!empty) html += `<button class="danger" data-action="loadoutClear" data-i="${i}">🗑 Clear set</button>`;
   showMenu(html, x, y);
 }
-export function closeMenu() { $('ctx').hidden = true; }
+export function closeMenu() { $('ctx').hidden = true; $('salvageFilterBtn').classList.remove('open'); }
 
 // ============================================================
 //  Modals

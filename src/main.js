@@ -3,7 +3,7 @@
 import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
-  rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
+  rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse, startBuild,
@@ -15,7 +15,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, fuseSelection, setFuseSelection, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, fuseSelection, setFuseSelection, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -85,7 +85,21 @@ document.addEventListener('click', ev => {
       location.reload();
       return;
     }
-    case 'salvageBelow': salvageBelow(state.salvageUpTo); break;
+    case 'salvageBulk': {
+      const sigs = bulkSalvageList().filter(it => it.sig);
+      if (state.salvageFilter.sig === 'all' && sigs.length
+        && !confirm(`This includes ${sigs.length} ✦ signature part${sigs.length === 1 ? '' : 's'} (${sigs.map(it => it.name).join(', ')}). Salvage anyway?`)) return;
+      salvageFiltered(); break;
+    }
+    case 'salvageFilterMenu': toggleSalvageFilter(el); return;
+    case 'sfRar': {
+      const f = state.salvageFilter, r = +el.dataset.r;
+      f.rar = f.rar.includes(r) ? f.rar.filter(x => x !== r) : [...f.rar, r].sort();
+      break;
+    }
+    case 'sfRarSet': state.salvageFilter.rar = RARITIES.map((_, i) => i).filter(i => i <= +el.dataset.upto); break;
+    case 'sfPlain': state.salvageFilter.plain = !state.salvageFilter.plain; break;
+    case 'sfSig': state.salvageFilter.sig = el.dataset.m; break;
     case 'skipTutorial': skipTutorial(); break;
     case 'ackTutorial': {
       const last = tutorialStep() === TUTORIAL[TUTORIAL.length - 1];
@@ -177,7 +191,6 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
-  if (ev.target.id === 'salvageUpTo') { state.salvageUpTo = +ev.target.value; renderPanels(); }
   if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
   if (ev.target.id === 'motionSel') {

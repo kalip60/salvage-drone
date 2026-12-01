@@ -2,7 +2,7 @@
 // Headless balance simulator. Runs the real game simulation (src/sim.js) with a bot player.
 //
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
-//                      [--report 60] [--csv out.csv] [--quiet]
+//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost]
 //
 // Policies
 //   active     tab open, player checks in every 30 s (equips, upgrades, sets loadouts, farms, retries)
@@ -18,6 +18,7 @@
 import { writeFileSync } from 'node:fs';
 import {
   TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
+  outpostOpen, reforgeCap,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -32,6 +33,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) =>
 const HOURS = +(args.hours || 48);
 const SEED = +(args.seed || 1);
 const REPORT_MIN = +(args.report || 60);
+const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
 const POLICIES = {
   active:    { check: 30,        online: Infinity, cycle: Infinity },
   idle:      { check: 4 * 3600,  online: Infinity, cycle: Infinity },
@@ -51,14 +53,14 @@ const owned = () => [...state.inv, ...Object.values(state.equipped).filter(Boole
 const RLETTER = 'JCRMPX'; // Junk Common Refurb Military Prototype preXursor
 
 // Best parts per slot by score, then the arm that wins fastest against `lvl` (null = score only).
-function bestGear(lvl) {
+function bestGear(lvl, pool = owned(), level = state.level) {
   const gear = {};
   for (const slot in SLOTS) {
-    gear[slot] = owned().filter(it => it.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0] || null;
+    gear[slot] = pool.filter(it => it.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0] || null;
   }
   if (lvl) {
-    const hardness = arm => { const f = sim.fightEstimate(lvl, sim.calcStats({ ...gear, arm })); return f.ttk / Math.min(f.limit, f.survive); };
-    const arms = owned().filter(it => it.slot === 'arm');
+    const hardness = arm => { const f = sim.fightEstimate(lvl, sim.calcStats({ ...gear, arm }, level)); return f.ttk / Math.min(f.limit, f.survive); };
+    const arms = pool.filter(it => it.slot === 'arm');
     if (arms.length) gear.arm = arms.sort((a, b) => hardness(a) - hardness(b))[0];
   }
   return gear;
@@ -75,7 +77,7 @@ function gateStep(t) {
   const wall = sim.wallStage();
   if (wall && !run.gate) {
     const gear = snapshot(bestGear(wall));
-    run.gate = { stage: wall, from: t, level: state.level, gear, farmed: 0, okAtStart: sim.fightEstimate(wall, sim.calcStats(gear)).ok };
+    run.gate = { stage: wall, from: t, level: state.level, gear, pool: snapshot(owned()), farmed: 0, okAtStart: sim.fightEstimate(wall, sim.calcStats(gear)).ok };
   }
   if (!wall) { run.farmT = null; return; }
   const isReady = ready(wall, bestGear(wall));
@@ -90,6 +92,40 @@ function gateStep(t) {
     run.farmT = t;
     run.gate.farmed++;
   } else if (sim.bossPaused() && t - run.lastRetry >= 300) { sim.travel(wall); run.lastRetry = t; }
+}
+
+// Outpost (plan 4.4): retune the boss arm to the boss's weakness, re-forge it, build, auto-fuse.
+// Runs before upgrades, so gate tools come first and buildings take what's left before upgrades.
+function outpostStep(bossLvl) {
+  if (!OUTPOST || !outpostOpen(state)) return;
+  state.autoFuse = [1, 2, 3, 4];   // Common → Precursor (Junk is auto-salvaged on drop)
+  const boss = ZONES[zoneOf(bossLvl)].boss;
+  const hard = (arm, dmg) => { const f = sim.fightEstimate(bossLvl, sim.calcStats({ ...bestGear(null), arm: { ...arm, dmg } })); return f.ttk / Math.min(f.limit, f.survive); };
+  // Retune: only when no owned arm hits the boss's weakness. Pick the weakness if offered, else the
+  // best offer for this boss (or keep the current type).
+  let arm = bestGear(bossLvl).arm;
+  const s0 = state.scrap;
+  if (arm && !state.retune && !owned().some(it => it.slot === 'arm' && it.dmg === boss.weak) &&
+      sim.retune(arm.id)) {
+    run.scrapSpent.retune += s0 - state.scrap;
+    const { opts } = state.retune;
+    const pickDmg = opts.includes(boss.weak) ? boss.weak : [arm.dmg, ...opts].sort((a, b) => hard(arm, a) - hard(arm, b))[0];
+    sim.chooseRetune(pickDmg);
+    run.retunes++;
+    if (pickDmg === boss.weak) run.retuneHits++;
+    arm = bestGear(bossLvl).arm;
+  }
+  // Re-forge the boss arm up to the cap.
+  if (arm && arm.lvl < reforgeCap(state)) {
+    const s0 = state.scrap;
+    if (sim.reforge(arm.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
+  }
+  // Buildings: lowest level first (Workshop on ties), one at a time.
+  if (!state.build) {
+    const b = ['workshop', 'recycler'].sort((a, c) => state.outpost[a] - state.outpost[c])[0];
+    const s0 = state.scrap;
+    if (sim.startBuild(b)) { run.builds++; run.scrapSpent.build += s0 - state.scrap; }
+  }
 }
 
 function botCheck(t) {
@@ -115,15 +151,18 @@ function botCheck(t) {
     state.loadouts[1].trigger = 'boss';
   } else sim.clearLoadout(1);
 
+  outpostStep(bossLvl);
+
   // Upgrades: cheapest first while affordable.
   for (;;) {
     const eq = Object.values(state.equipped).filter(Boolean).sort((a, b) => upgradeCost(a) - upgradeCost(b))[0];
     if (!eq || upgradeCost(eq) > state.scrap) break;
+    run.scrapSpent.upgrade += upgradeCost(eq);
     sim.upgrade(eq.slot);
   }
 
-  // Cargo hygiene: drop Commons, then the weakest unprotected parts above 24.
-  sim.salvageBelow(1);
+  // Cargo hygiene: drop Commons (unless the Recycler fuses them), then the weakest unprotected parts above 24.
+  if (!state.autoFuse.length) sim.salvageBelow(1);
   const keep = sim.loadoutIds();
   const extra = state.inv.filter(it => !keep.has(it.id)).sort((a, b) => itemScore(a) - itemScore(b));
   while (state.inv.length > 24 && extra.length) sim.salvage(extra.shift().id);
@@ -138,7 +177,7 @@ function simulate(policyName) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0 }, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -160,7 +199,11 @@ function simulate(policyName) {
       const levelsAlone = !g.okAtStart && sim.fightEstimate(g.stage, sim.calcStats(g.gear, state.level)).ok;
       const before = new Set(Object.values(g.gear).filter(Boolean).map(it => it.id));
       const newParts = Object.values(state.equipped).filter(it => it && !before.has(it.id)).length;
-      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, okAtStart: g.okAtStart, farmed: g.farmed });
+      // Counterfactual 2: the parts we owned when stuck, with today's Workshop work (retune / re-forge)
+      // but their old upgrade levels, at the old drone level. If that wins, the Outpost (scrap) broke it.
+      const worked = g.pool.map(old => { const now = sim.ownedPart(old.id); return now ? { ...now, up: old.up } : old; });
+      const outpostAlone = !g.okAtStart && !levelsAlone && sim.fightEstimate(g.stage, sim.calcStats(bestGear(g.stage, worked, g.level), g.level)).ok;
+      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, outpostAlone, okAtStart: g.okAtStart, farmed: g.farmed });
       run.gate = null;
     }
     if (t - lastProgressT > wallAfter) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT });
@@ -192,7 +235,7 @@ function simulate(policyName) {
   if (t - lastProgressT > wallAfter && !run.finished) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT, open: true });
   if (run.gate) run.gates.push({ stage: run.gate.stage, dur: t - run.gate.from, open: true, farmed: run.gate.farmed });
   record();
-  return { policy: policyName, t, ...run };
+  return { policy: policyName, t, ...run, fused: state.workshop.fused, outpost: { ...state.outpost } };
 }
 
 // ---------------- Report ----------------
@@ -219,10 +262,14 @@ for (const r of results) {
   const longest = r.gates.reduce((m, g) => Math.max(m, g.dur), 0);
   const byLevels = r.gates.filter(g => g.levelsAlone).length;
   const luck = r.gates.filter(g => g.okAtStart).length;
-  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
+  const byOutpost = r.gates.filter(g => g.outpostAlone).length;
+  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${byOutpost} by the Outpost alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
+  const sp = r.scrapSpent, all = Object.values(sp).reduce((a, b) => a + b, 0) || 1;
+  console.log(`  outpost: ${r.retunes} retunes (${r.retuneHits} to the weakness) · ${r.reforges} re-forges · ${r.fused} fusions · ${r.builds} builds (W${r.outpost.workshop} R${r.outpost.recycler}) · scrap spent: ` +
+    Object.entries(sp).map(([k, v]) => `${k} ${Math.round(v / all * 100)}%`).join(' '));
   if (args.quiet) continue;
   for (const g of r.gates) {
-    console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
+    console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.outpostAlone ? ' — OUTPOST ALONE would do' : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
   }
 }
 

@@ -1,59 +1,299 @@
 // Procedural art: the drone SVG and the parallax zone backgrounds. Pure string builders.
 
-import { DMG, RARITIES, ZONES } from './data.js';
+import { DMG, RARITIES, ZONES, SLOTS, SIGNATURES } from './data.js';
 import { state } from './state.js';
 import { mulberry32 } from './util.js';
 
+// The drone is built from its equipped parts: every slot swaps in its own piece of hardware, picked
+// by the part's noun (Lens, Lidar, …), arm damage type or boss signature, and tinted by rarity.
+// viewBox 142×132. Body 22..102 × 18..90, visor 34..94 × 34..66, arm wrist ~(112,66), emitter ~(137,65.5).
+const DK = '#14181d', M1 = '#a9b5c1', M2 = '#7d8896', M3 = '#5d6773', M4 = '#3a424c';
+// Outline-then-fill stroke, the drone's chunky look.
+const limb = (d, w, c) => `<path d="${d}" fill="none" stroke="${DK}" stroke-width="${w + 5}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+// ---- Chassis: the hull's shape and trim. `b` = body fill, `a` = rarity trim, `r` = rarity index.
+const strip = a => `<rect x="40" y="72" width="44" height="12" rx="4" fill="${a}" stroke="${DK}" stroke-width="3"/>
+    <path d="M47 72 l6 12 M57 72 l6 12 M67 72 l6 12 M77 72 l5 10" stroke="${DK}" stroke-opacity=".45" stroke-width="3"/>`;
+const shine = `<path d="M32 38 Q62 25 92 38" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+const bolts = `<circle cx="31" cy="31" r="2.5" fill="${DK}" opacity=".55"/><circle cx="93" cy="31" r="2.5" fill="${DK}" opacity=".55"/>`;
+const CHASSIS = {
+  none: {
+    body: b => `<rect x="22" y="18" width="80" height="72" rx="26" fill="${b}" stroke="${DK}" stroke-width="4"/>${shine}`,
+    front: () => `<rect x="40" y="73" width="44" height="10" rx="4" fill="${M4}" stroke="${DK}" stroke-width="3"/>${bolts}`,
+  },
+  Plating: {
+    body: (b, a) => `
+    <path d="M24 40 H15 Q11 40 11 44 V70 Q11 76 17 77 L26 78 Z" fill="${a}" stroke="${DK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M100 40 H109 Q113 40 113 44 V57 L100 59 Z" fill="${a}" stroke="${DK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="22" y="18" width="80" height="72" rx="22" fill="${b}" stroke="${DK}" stroke-width="4"/>${shine}`,
+    front: a => `${strip(a)}
+    <rect x="30" y="22" width="64" height="8" rx="4" fill="${M3}" stroke="${DK}" stroke-width="3"/>
+    <circle cx="38" cy="26" r="1.8" fill="${DK}"/><circle cx="62" cy="26" r="1.8" fill="${DK}"/><circle cx="86" cy="26" r="1.8" fill="${DK}"/>
+    <circle cx="15.5" cy="47" r="1.8" fill="${DK}"/><circle cx="15.5" cy="70" r="1.8" fill="${DK}"/>`,
+  },
+  Frame: {
+    body: b => `<rect x="22" y="18" width="80" height="72" rx="13" fill="${b}" stroke="${DK}" stroke-width="4"/>
+    <path d="M27 36 V68 M97 36 V68" stroke="${DK}" stroke-opacity=".35" stroke-width="3"/>${shine}`,
+    front: a => `${strip(a)}
+    ${limb('M19 34 V21 H33 M91 21 H105 V34 M19 74 V87 H33 M91 87 H105 V74', 3.5, a)}
+    <circle cx="27" cy="27" r="2.5" fill="${DK}"/><circle cx="97" cy="27" r="2.5" fill="${DK}"/>`,
+  },
+  Shell: {
+    body: b => `<rect x="20" y="16" width="84" height="76" rx="38" fill="${b}" stroke="${DK}" stroke-width="4"/>
+    <path d="M30 42 Q38 24 62 21" stroke="#fff" stroke-opacity=".6" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    front: a => `${limb('M24 70 Q62 90 100 70', 5, a)}<circle cx="62" cy="80" r="4" fill="${M1}" stroke="${DK}" stroke-width="2.5"/>`,
+  },
+  Hull: {
+    body: (b, a) => `<path d="M30 86 L38 98 H86 L94 86 Z" fill="${a}" stroke="${DK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="21" y="18" width="82" height="70" rx="8" fill="${b}" stroke="${DK}" stroke-width="4"/>
+    <path d="M25 24 H99" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/>`,
+    front: a => `${strip(a)}
+    <path d="M25.5 40 H31 M25.5 46 H31 M25.5 52 H31 M93 40 H98.5 M93 46 H98.5 M93 52 H98.5" stroke="${DK}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M44 92 H80" stroke="${DK}" stroke-opacity=".45" stroke-width="2.5"/>`,
+  },
+  // Lawnmower Warlord: a gold hull riding on the mower deck.
+  mowerDeck: {
+    body: (b, a) => `<ellipse cx="62" cy="84" rx="52" ry="9" fill="#e0a21f" stroke="${DK}" stroke-width="3.5"/>
+    <path d="M18 90 l3 6 l3 -5 M34 92 l3 6 l3 -5 M50 93 l3 6 l3 -5 M66 93 l3 6 l3 -5 M82 92 l3 6 l3 -5 M98 90 l3 6 l3 -5" fill="${a}" stroke="${DK}" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="22" y="14" width="80" height="72" rx="26" fill="${b}" stroke="${DK}" stroke-width="4"/>${shine}`,
+    front: a => `<rect x="40" y="70" width="44" height="10" rx="4" fill="#3a2a08" stroke="${DK}" stroke-width="3"/>
+    ${limb('M45 75 L79 75', 2.5, '#d9dee5')}<circle cx="62" cy="75" r="3" fill="${a}" stroke="${DK}" stroke-width="2"/>${bolts}`,
+  },
+  // Root Process: a hexagonal shell with a root prompt.
+  rootShell: {
+    body: b => `<path d="M62 12 L106 30 V78 L62 96 L18 78 V30 Z" fill="${b}" stroke="${DK}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M26 33 L60 19" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>`,
+    front: a => `<rect x="44" y="72" width="36" height="14" rx="3" fill="#0a1013" stroke="${DK}" stroke-width="3"/>
+    <path d="M49 75.5 L53 79 L49 82.5 M56 82.5 H63" fill="none" stroke="${a}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+};
+
+// ---- Sensor: what sits on top of the head (wobbles as .d-ant) and the eye inside the visor.
+const eyeDot = (uid, cx = 72, r = 15) => `<circle class="d-eye" cx="${cx}" cy="50" r="${r}" fill="url(#${uid}e)"/><circle cx="${cx}" cy="50" r="5" fill="#fff"/>`;
+const SENSOR = {
+  none: {
+    top: () => `${limb('M62 22 V15', 2, M2)}<circle cx="62" cy="14" r="3.5" fill="${M4}" stroke="${DK}" stroke-width="2"/>`,
+    eye: uid => `<circle class="d-eye" cx="72" cy="50" r="11" fill="url(#${uid}e)" opacity=".6"/><circle cx="72" cy="50" r="3.5" fill="#fff" opacity=".8"/>`,
+  },
+  Antenna: {
+    top: a => `${limb('M62 22 V2', 2, M2)}<rect x="57" y="13" width="10" height="4" rx="2" fill="${a}" stroke="${DK}" stroke-width="1.8"/>
+    <circle class="d-blink" cx="62" cy="1" r="5" fill="#ff4d4d" stroke="${DK}" stroke-width="2"/>`,
+    eye: uid => eyeDot(uid),
+  },
+  Lens: {
+    top: a => `${limb('M62 22 V13', 3, M2)}<path d="M53 13 A9 9 0 0 1 71 13 Z" fill="${a}" fill-opacity=".85" stroke="${DK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M57 10 A5 5 0 0 1 61 7.5" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    eye: (uid, a) => `${eyeDot(uid, 70, 17)}<circle cx="70" cy="50" r="13" fill="none" stroke="${DK}" stroke-width="6"/>
+    <circle cx="70" cy="50" r="13" fill="none" stroke="${a}" stroke-width="2.8"/><circle cx="66" cy="45" r="2.4" fill="#fff" opacity=".75"/>`,
+  },
+  Lidar: {
+    top: a => `<rect x="52" y="17" width="20" height="6" rx="2" fill="${M4}" stroke="${DK}" stroke-width="2.5"/>
+    <path d="M50 18 A12 11 0 0 1 74 18 Z" fill="#0a1013" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <rect class="d-scan" x="52" y="12" width="5" height="5" rx="1.5" fill="${a}"/>
+    <path d="M55 12 A8 7 0 0 1 61 9" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    eye: uid => `<rect class="d-eye" x="50" y="43" width="40" height="14" rx="7" fill="url(#${uid}e)"/><rect x="62" y="47.5" width="16" height="5" rx="2.5" fill="#fff"/>`,
+  },
+  Scanner: {
+    top: a => `${limb('M56 22 L46 6 M68 22 L78 6', 2, M2)}<circle cx="46" cy="6" r="3.5" fill="${a}" stroke="${DK}" stroke-width="2"/><circle cx="78" cy="6" r="3.5" fill="${a}" stroke="${DK}" stroke-width="2"/>`,
+    eye: (uid, a, e) => `<circle class="d-eye" cx="72" cy="50" r="15" fill="url(#${uid}e)" opacity=".7"/>
+    <circle cx="72" cy="50" r="9" fill="none" stroke="${e}" stroke-width="2.5"/>
+    <path d="M72 37 V44 M72 56 V63 M59 50 H66 M78 50 H85" stroke="${e}" stroke-width="2.5" stroke-linecap="round"/><circle cx="72" cy="50" r="2.5" fill="#fff"/>`,
+  },
+  // Tunnel Leviathan: an anglerfish lure dangling over a slit-pupil eye.
+  abyssalLens: {
+    top: (a, e) => `${limb('M62 20 C60 2 86 -6 100 8', 2.5, '#e0a21f')}${limb('M100 8 V14', 1.5, '#8a5a10')}
+    <circle class="d-blink-soft" cx="100" cy="18" r="9" fill="${e}" opacity=".3"/><circle cx="100" cy="18" r="5" fill="${e}" stroke="${DK}" stroke-width="2"/>`,
+    eye: (uid, a, e) => `<circle cx="72" cy="50" r="14" fill="#e0a21f" stroke="${DK}" stroke-width="2.5"/><circle class="d-eye" cx="72" cy="50" r="10.5" fill="${e}"/>
+    <ellipse cx="72" cy="50" rx="2.8" ry="8" fill="#04121c"/><circle cx="68" cy="46" r="2.2" fill="#fff" opacity=".85"/>`,
+  },
+  // The Meltdown: a gold scope on the head, marked with lambda.
+  halfLifeLens: {
+    top: (a, e) => `${limb('M62 22 V15', 3, M2)}<rect x="48" y="4" width="34" height="12" rx="5" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    <path d="M52 7 H74" stroke="#ffe08a" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="82" cy="10" r="7" fill="#06160a" stroke="${DK}" stroke-width="2.5"/><circle class="d-eye" cx="82" cy="10" r="4" fill="${e}"/>`,
+    eye: (uid, a, e) => `${eyeDot(uid)}<path d="M68 43 L77 57 M72.5 50 L67 57" fill="none" stroke="${DK}" stroke-width="2.6" stroke-linecap="round"/>`,
+  },
+};
+
+// ---- Arm: the tool on the right, by damage type (or signature). `c` = damage colour.
+const shoulder = limb('M96 62 L112 66', 6, '#8592a0');
+const wrist = `<rect x="107" y="57" width="20" height="17" rx="4" fill="${M4}" stroke="${DK}" stroke-width="3"/>`;
+const emit = (c, x = 137, r = 6) => `<circle class="d-emit" cx="${x}" cy="65.5" r="${r}" fill="${c}" opacity=".55"/>`;
+const ARM = {
+  none: () => `<circle cx="99" cy="62" r="6" fill="${M4}" stroke="${DK}" stroke-width="3"/><circle cx="99" cy="62" r="2" fill="${DK}"/>`,
+  kinetic: c => `${shoulder}${wrist}<rect x="125" y="59.5" width="11" height="12" rx="2" fill="${c}" stroke="${DK}" stroke-width="2.5"/>
+    <path d="M136 63.5 H142 L145 65.5 L142 67.5 H136 Z" fill="${M1}" stroke="${DK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M111 61 V70 M116 61 V70" stroke="${DK}" stroke-opacity=".5" stroke-width="2"/>${emit(c, 146, 5)}`,
+  thermal: c => `${shoulder}<rect x="100" y="70" width="20" height="11" rx="5.5" fill="${c}" stroke="${DK}" stroke-width="3"/>
+    <path d="M104 72.5 H116" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+    <path d="M108 58 L126 60.5 L133 62 V69 L126 70.5 L108 73 Z" fill="${M1}" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="131" y="60" width="5" height="11" rx="1.5" fill="${c}" stroke="${DK}" stroke-width="2"/>
+    <path d="M136 65.5 C142 61 141 57 146 55 C145 59 149 62 145 67 C143 70 139 69 136 65.5 Z" class="d-emit" fill="${c}" opacity=".7"/>`,
+  electric: c => `${shoulder}${wrist}
+    ${limb('M126 61 L138 55 M126 70 L138 76', 2.5, M1)}
+    <circle cx="138" cy="55" r="3.2" fill="${c}" stroke="${DK}" stroke-width="2"/><circle cx="138" cy="76" r="3.2" fill="${c}" stroke="${DK}" stroke-width="2"/>
+    <path d="M137 59 L134 63 L139 66 L135 72" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M111 59 V72 M115 59 V72 M119 59 V72" stroke="${c}" stroke-opacity=".7" stroke-width="2"/>${emit(c, 137, 5)}`,
+  corrosive: c => `${shoulder}${wrist}
+    <rect x="108" y="42" width="13" height="16" rx="3" fill="#0a1013" fill-opacity=".6" stroke="${DK}" stroke-width="2.5"/>
+    <rect x="110" y="49" width="9" height="7.5" rx="1.5" fill="${c}"/><rect x="110.5" y="38.5" width="8" height="4" rx="1" fill="${M2}" stroke="${DK}" stroke-width="2"/>
+    ${limb('M127 65.5 H136', 3, M2)}<circle cx="137" cy="72" r="2.2" fill="${c}" stroke="${DK}" stroke-width="1.2"/>${emit(c, 138, 5)}`,
+  signal: c => `${shoulder}<rect x="107" y="59" width="13" height="13" rx="3" fill="${M4}" stroke="${DK}" stroke-width="3"/>
+    <ellipse cx="124" cy="65.5" rx="6" ry="17" fill="${M1}" stroke="${DK}" stroke-width="3"/>
+    <ellipse cx="125.5" cy="65.5" rx="3" ry="12" fill="${M3}"/>
+    ${limb('M125 65.5 H134', 1.6, M2)}<circle cx="135" cy="65.5" r="3" fill="${c}" stroke="${DK}" stroke-width="1.8"/>
+    <path d="M140 58 A10 10 0 0 1 140 73" class="d-emit" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`,
+  // Lawnmower Warlord: a mower blade forged into a sword.
+  warlordBlade: c => `${shoulder}
+    <path d="M118 60 L152 59 L162 65.5 L152 72 L118 71 Z" fill="#ffe08a" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M123 63 L130 66 L137 63 L144 66 L151 63" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="112" y="54" width="7" height="23" rx="2.5" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    <circle cx="109" cy="65.5" r="4" fill="${c}" stroke="${DK}" stroke-width="2"/>${emit(c, 158, 4)}`,
+  // Santa-Tron 9000: a sleigh cannon, gold with red bands.
+  sleighCannon: c => `${shoulder}
+    <rect x="104" y="55" width="36" height="21" rx="7" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    <path d="M114 56 V75 M128 56 V75" stroke="#d23a3a" stroke-width="4"/>
+    <path d="M108 59 H136" stroke="#ffe08a" stroke-width="2" stroke-linecap="round"/>
+    <rect x="137" y="53" width="7" height="25" rx="3" fill="#ffe08a" stroke="${DK}" stroke-width="3"/>${emit(c, 147, 6)}`,
+  // Root Process: a crystal spike etched with circuitry.
+  kernelSpike: c => `${shoulder}${wrist}
+    <path d="M124 57 L134 55 L158 65.5 L134 76 L124 74 Z" fill="#e0a21f" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M124 57 L134 55 L158 65.5 L126 66 Z" fill="#ffe08a"/>
+    <path d="M128 70 L134 66 H142 M138 66 L142 61" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="142" cy="61" r="1.5" fill="${c}"/>${emit(c, 156, 4)}`,
+};
+
+// ---- Utility: hardware on the left (drawn behind the hull). `a` = rarity colour.
+const stub = limb('M32 62 L18 72', 5, M3);
+const UTILITY = {
+  none: () => `${stub}<circle cx="18" cy="72" r="3.5" fill="${M4}" stroke="${DK}" stroke-width="2"/>`,
+  Magnet: a => `${stub}${limb('M8 74 V84 A8 8 0 0 0 24 84 V74', 5, a)}
+    <path d="M5.5 72 H10.5 M21.5 72 H26.5" stroke="${DK}" stroke-width="7" stroke-linecap="butt"/><path d="M6 72 H10 M22 72 H26" stroke="${M1}" stroke-width="4"/>
+    <path d="M2 66 Q0 62 3 59 M30 66 Q32 62 29 59" fill="none" stroke="${a}" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/>`,
+  Toolkit: a => `${limb('M22 50 L10 41', 2, M2)}<circle cx="9" cy="40" r="3" fill="none" stroke="${DK}" stroke-width="2.5"/>
+    <path d="M7 47 V43 H19 V47" fill="none" stroke="${DK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="2" y="47" width="24" height="20" rx="3" fill="${a}" stroke="${DK}" stroke-width="3"/>
+    <path d="M2 54 H26" stroke="${DK}" stroke-width="2.5"/><rect x="11" y="52" width="6" height="5" rx="1" fill="#d9dee5" stroke="${DK}" stroke-width="1.6"/>
+    <path d="M5 50 H23" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" stroke-linecap="round"/>`,
+  'Cargo Pod': a => `${limb('M30 70 L22 76', 3, M3)}
+    <rect x="0" y="72" width="30" height="16" rx="8" fill="${a}" stroke="${DK}" stroke-width="3"/>
+    <path d="M9 72 V88 M19 72 V88" stroke="${DK}" stroke-opacity=".5" stroke-width="2.5"/>
+    <path d="M4 76 H26" stroke="#fff" stroke-opacity=".4" stroke-width="1.8" stroke-linecap="round"/>`,
+  Gyro: a => `${stub}<g class="d-gyro"><ellipse cx="14" cy="72" rx="12" ry="4.5" fill="none" stroke="${DK}" stroke-width="4.5"/>
+    <ellipse cx="14" cy="72" rx="12" ry="4.5" fill="none" stroke="${a}" stroke-width="2"/></g>
+    <circle cx="14" cy="72" r="6" fill="${M1}" stroke="${DK}" stroke-width="2.5"/><circle cx="14" cy="72" r="2" fill="${a}"/>`,
+  // Santa-Tron 9000: the list, unrolled from the off hand.
+  naughtyList: a => `${stub}<rect x="4" y="73" width="20" height="26" fill="#f3e6c4" stroke="${DK}" stroke-width="2.5"/>
+    <path d="M8 79 H19 M8 83 H17 M8 87 H19 M8 91 H14" stroke="#6b5a3a" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="1" y="69" width="26" height="5" rx="2.5" fill="#e0a21f" stroke="${DK}" stroke-width="2"/>
+    <rect x="1" y="97" width="26" height="5" rx="2.5" fill="#e0a21f" stroke="${DK}" stroke-width="2"/>
+    ${limb('M15 84 L21 90 M21 84 L15 90', 1.6, a)}`,
+};
+
+// ---- Core: the thruster under the hull and its flame. `a` = rarity colour, `uid` for the flame gradient.
+const flame = (uid, cx = 62, rx = 15, ry = 24) => `<ellipse cx="${cx}" cy="${82 + ry}" rx="${rx}" ry="${ry}" fill="url(#${uid}f)"/>`;
+const CORE = {
+  none: {
+    flame: uid => flame(uid, 62, 9, 15),
+    body: () => `<rect x="54" y="86" width="16" height="8" rx="3" fill="${M4}" stroke="${DK}" stroke-width="3"/>`,
+  },
+  Battery: {
+    flame: uid => flame(uid),
+    body: a => `<rect x="50" y="86" width="24" height="12" rx="3" fill="#2a3038" stroke="${DK}" stroke-width="3"/>
+    <rect x="50" y="89" width="24" height="4" fill="${a}"/><path d="M56 91 H60 M58 89 V93" stroke="${DK}" stroke-width="1.5"/>`,
+  },
+  Capacitor: {
+    flame: uid => flame(uid, 50, 8, 20) + flame(uid, 74, 8, 20),
+    body: a => `<rect x="43" y="85" width="14" height="13" rx="3" fill="#2a3038" stroke="${DK}" stroke-width="3"/>
+    <rect x="67" y="85" width="14" height="13" rx="3" fill="#2a3038" stroke="${DK}" stroke-width="3"/>
+    <path d="M45 89 H55 M45 93 H55 M69 89 H79 M69 93 H79" stroke="${a}" stroke-width="2"/>`,
+  },
+  'Fusion Cell': {
+    flame: uid => flame(uid, 62, 19, 30),
+    body: a => `<path d="M50 85 H74 L82 100 H42 Z" fill="#2a3038" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse class="d-glow" cx="62" cy="99" rx="18" ry="3.5" fill="none" stroke="${a}" stroke-width="3"/>
+    <circle cx="62" cy="91" r="3" fill="${a}"/>`,
+  },
+  Dynamo: {
+    flame: uid => flame(uid, 62, 14, 22),
+    body: a => `<path d="M48 88 L40 96 M76 88 L84 96" stroke="${DK}" stroke-width="5" stroke-linecap="round"/>
+    <rect x="46" y="84" width="32" height="15" rx="7.5" fill="#2a3038" stroke="${DK}" stroke-width="3"/>
+    <path class="d-fan" d="M53 87 V96 M58 87 V96 M62 87 V96 M66 87 V96 M71 87 V96" stroke="${a}" stroke-width="2"/>`,
+  },
+  // Tunnel Leviathan: a canister with the eel coiled round it.
+  leviathanCoil: {
+    flame: uid => flame(uid, 62, 15, 26),
+    body: a => `<rect x="49" y="84" width="26" height="15" rx="4" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    ${limb('M45 88 C53 84 70 92 79 88 M45 95 C53 91 70 99 79 95', 2, a)}
+    <path d="M78 87 L85 84 L83 90 Z" fill="${a}" stroke="${DK}" stroke-width="1.5" stroke-linejoin="round"/>`,
+  },
+  // The Meltdown: a canister with a radiation mark, running hot.
+  meltdownCore: {
+    flame: uid => `<ellipse cx="62" cy="112" rx="26" ry="30" fill="url(#${uid}f)" opacity=".45"/>${flame(uid, 62, 17, 28)}`,
+    body: a => `<rect x="48" y="84" width="28" height="15" rx="4" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    <circle class="d-glow" cx="62" cy="91.5" r="5.5" fill="${a}"/><circle cx="62" cy="91.5" r="1.6" fill="${DK}"/>
+    <path d="M62 91.5 L59 86.5 M62 91.5 L68 91.5 M62 91.5 L59 96.5" stroke="${DK}" stroke-width="1.4"/>`,
+  },
+};
+
+const pickPart = (table, k) => table[k] || table.none;
+
 export function droneSVG(o, uid) {
-  const accent = o.accent || '#ffb020', eye = o.eye || '#5ee7ff', arm = o.arm || DMG.kinetic.color, flame = o.flame || '#ffb347';
+  const accent = o.accent || '#ffb020', eye = o.eye || '#5ee7ff', arm = o.arm || DMG.kinetic.color, flm = o.flame || '#ffb347';
+  const ch = pickPart(CHASSIS, o.chassis), se = pickPart(SENSOR, o.sensor), co = pickPart(CORE, o.core);
+  const sig = k => o[k] && SIGNATURES[o[k]];
+  const body = sig('chassis') ? `url(#${uid}g)` : `url(#${uid}b)`;
+  const armArt = (ARM[o.armKind] || ARM[o.armKind === undefined ? 'kinetic' : 'none'])(arm);
+  // Prototype and Precursor hulls get a glowing seam.
+  const seam = o.chassisR >= 4 ? `<path class="d-glow" d="M28 44 V66 M96 44 V66" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>` : '';
   return `<svg viewBox="0 0 142 132" width="100%" height="100%" overflow="visible" aria-hidden="true">
   <defs>
     <linearGradient id="${uid}b" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f2f5f8"/><stop offset=".3" stop-color="#a9b5c1"/><stop offset="1" stop-color="#46505c"/></linearGradient>
+    <linearGradient id="${uid}g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1c2"/><stop offset=".3" stop-color="#e8b543"/><stop offset="1" stop-color="#7a4f0e"/></linearGradient>
     <radialGradient id="${uid}e"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${eye}"/><stop offset="1" stop-color="${eye}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${uid}f" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="${flame}"/><stop offset="1" stop-color="${flame}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${uid}f" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="${flm}"/><stop offset="1" stop-color="${flm}" stop-opacity="0"/></radialGradient>
   </defs>
-  <g class="d-trail"><circle cx="58" cy="116" r="6" fill="${flame}" style="--i:0"/><circle cx="58" cy="116" r="5" fill="${flame}" style="--i:1"/><circle cx="58" cy="116" r="4" fill="${flame}" style="--i:2"/></g>
-  <g class="d-flame"><ellipse cx="62" cy="106" rx="15" ry="24" fill="url(#${uid}f)"/></g>
-  <rect x="51" y="86" width="22" height="11" rx="3" fill="#2a3038" stroke="#14181d" stroke-width="3"/>
-  <g class="d-ant">
-    <line x1="62" y1="22" x2="62" y2="8" stroke="#14181d" stroke-width="5" stroke-linecap="round"/>
-    <line x1="62" y1="22" x2="62" y2="8" stroke="#7d8896" stroke-width="2"/>
-    <circle class="d-blink" cx="62" cy="7" r="5" fill="#ff4d4d" stroke="#14181d" stroke-width="2"/>
-  </g>
-  <path d="M32 62 L18 72" stroke="#14181d" stroke-width="10" stroke-linecap="round"/>
-  <path d="M32 62 L18 72" stroke="#5d6773" stroke-width="5" stroke-linecap="round"/>
-  <rect x="22" y="18" width="80" height="72" rx="26" fill="url(#${uid}b)" stroke="#14181d" stroke-width="4"/>
-  <path d="M32 38 Q62 25 92 38" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <rect x="34" y="34" width="60" height="32" rx="16" fill="#0a1013" stroke="#14181d" stroke-width="4"/>
-  <g class="d-look">
-    <circle class="d-eye" cx="72" cy="50" r="15" fill="url(#${uid}e)"/>
-    <circle cx="72" cy="50" r="5" fill="#fff"/>
-  </g>
+  <g class="d-trail"><circle cx="58" cy="116" r="6" fill="${flm}" style="--i:0"/><circle cx="58" cy="116" r="5" fill="${flm}" style="--i:1"/><circle cx="58" cy="116" r="4" fill="${flm}" style="--i:2"/></g>
+  <g class="d-flame">${co.flame(uid)}</g>
+  ${co.body(o.coreC || flm)}
+  ${pickPart(UTILITY, o.utility)(o.utilC || '#ffb020')}
+  <g class="d-ant">${se.top(o.sensorC || eye, eye)}</g>
+  ${ch.body(body, accent)}
+  <rect x="34" y="34" width="60" height="32" rx="16" fill="#0a1013" stroke="${DK}" stroke-width="4"/>
+  <g class="d-look">${se.eye(uid, o.sensorC || eye, eye)}</g>
   <rect class="d-alarm" x="36" y="36" width="56" height="28" rx="14" fill="#ff3b30"/>
-  <rect class="d-lid" x="34" y="34" width="60" height="32" rx="16" fill="#5d6773" stroke="#14181d" stroke-width="3"/>
-  <rect x="40" y="72" width="44" height="12" rx="4" fill="${accent}" stroke="#14181d" stroke-width="3"/>
-  <path d="M47 72 l6 12 M57 72 l6 12 M67 72 l6 12 M77 72 l5 10" stroke="#14181d" stroke-opacity=".45" stroke-width="3"/>
-  <circle cx="31" cy="31" r="2.5" fill="#14181d" opacity=".55"/><circle cx="93" cy="31" r="2.5" fill="#14181d" opacity=".55"/>
-  <g class="d-arm">
-    <path d="M96 62 L112 66" stroke="#14181d" stroke-width="11" stroke-linecap="round"/>
-    <path d="M96 62 L112 66" stroke="#8592a0" stroke-width="6" stroke-linecap="round"/>
-    <rect x="107" y="57" width="24" height="17" rx="4" fill="#3a424c" stroke="#14181d" stroke-width="3"/>
-    <rect x="125" y="60" width="10" height="11" rx="2" fill="${arm}" stroke="#14181d" stroke-width="2.5"/>
-    <circle class="d-emit" cx="137" cy="65.5" r="6" fill="${arm}" opacity=".55"/>
-  </g>
+  <rect class="d-lid" x="34" y="34" width="60" height="32" rx="16" fill="#5d6773" stroke="${DK}" stroke-width="3"/>
+  ${ch.front(accent)}${seam}
+  <g class="d-arm">${armArt}</g>
   <g class="d-sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round">
     <path d="M26 40 l-8 -5 M24 46 l-9 2"/><path d="M94 80 l7 6 M98 76 l9 1"/><path d="M48 20 l-4 -8"/>
   </g>
 </svg>`;
 }
+
+// Which piece of hardware a part shows: its signature, else the noun in its name (Lens, Hull, …),
+// else (odd names like tutorial junk) one picked steadily from its id.
+function partKind(it) {
+  if (!it) return null;
+  if (it.sig) return it.sig;
+  const nouns = SLOTS[it.slot].nouns;
+  return nouns.find(n => it.name && (it.name === n || it.name.endsWith(' ' + n))) || nouns[(it.id || 0) % nouns.length];
+}
 export function droneLook() {
   const e = state.equipped;
+  const col = it => it ? (it.sig && SIG_ACCENT[it.sig]) || RARITIES[it.r].color : null;
   return {
     accent: e.chassis ? RARITIES[e.chassis.r].color : '#ffb020',
-    eye: e.sensor ? RARITIES[e.sensor.r].color : '#5ee7ff',
+    eye: col(e.sensor) || '#5ee7ff',
     arm: DMG[e.arm ? e.arm.dmg : 'kinetic'].color,
-    flame: e.core ? RARITIES[e.core.r].color : '#ffb347',
+    flame: col(e.core) || '#ffb347',
+    chassis: partKind(e.chassis), chassisR: e.chassis ? e.chassis.r : -1,
+    sensor: partKind(e.sensor), sensorC: e.sensor ? RARITIES[e.sensor.r].color : null,
+    armKind: e.arm ? (e.arm.sig || e.arm.dmg) : null,
+    utility: partKind(e.utility), utilC: col(e.utility),
+    core: partKind(e.core),
   };
 }
 

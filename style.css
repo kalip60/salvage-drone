@@ -385,6 +385,15 @@ select option { background: #151b20; color: var(--text); }
 .unit.player.down .d-flame, .unit.player.down .d-trail { display: none; }
 .unit.player.down .d-look { animation: none; opacity: .15; }
 .unit.player.down .d-ant, .unit.player.down .d-lid { animation: none; }
+/* Moving bits of equipped parts (gyro ring, lidar sweep, dynamo fan, hot seams). */
+.d-gyro { transform-box: fill-box; transform-origin: center; animation: gyro 1.4s linear infinite; }
+.d-scan { animation: scan 1.8s ease-in-out infinite alternate; }
+.d-fan { animation: fan .25s steps(2) infinite; }
+.d-glow, .d-blink-soft { animation: eyeGlow 1.6s ease-in-out infinite; }
+.unit.player.down .d-gyro, .unit.player.down .d-scan, .unit.player.down .d-fan, .unit.player.down .d-glow { animation: none; opacity: .4; }
+@keyframes gyro { to { transform: rotate(360deg); } }
+@keyframes scan { to { transform: translateX(15px); } }
+@keyframes fan { 50% { transform: translateX(2.5px); } }
 
 /* Smoke wisps on a badly damaged unit (either side). */
 .unit.low::before, .unit.low::after, .unit.player.down::before, .unit.player.down::after {

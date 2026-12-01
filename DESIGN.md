@@ -67,8 +67,8 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
   longer as zones and systems are added.
 - **Planned (Phase 2):** boss signature parts and per-boss mastery to make farming old bosses worth
   it, a farm mode to repeat a cleared stage or boss, and growth curves retuned so levels can't break
-  gates. Draft pacing targets for a full run: 8–12 h of active play, or about a week of checking in
-  every few hours.
+  gates. Pacing target for a full run of today's content: **~2 h of active play** (idle targets
+  still to be set).
 
 ## Loadouts
 

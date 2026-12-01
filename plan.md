@@ -189,28 +189,32 @@ carry you through; a wall only lasts until the next few level-ups. Old bosses dr
 - Report per gate: how long it held the player, and what broke it (levels, upgrades, or new parts).
   **Success = gates are broken by parts, not by levels.**
 
-### Pacing targets (proposal — to confirm)
+### Pacing targets
 
-| Full run (all 5 zones) | Proposal |
-|---|---|
-| Active player (checks every ~30 s while playing) | 8–12 h of play time |
-| Checks in every ~4 h, tab open | 4–7 days |
-| Plays 15 min every ~4 h, tab closed | 5–8 days |
-| Longest single gate | ≤ ~25% of total run time |
+| Full run (all 5 zones) | Target | Measured today |
+|---|---|---|
+| Active player (checks every ~30 s while playing) | **~2 h** *(decided 2026-12-01)* | 2¾ h |
+| Checks in every ~4 h, tab open | to decide | 36 h+ |
+| Plays 15 min every ~4 h, tab closed | to decide | 12–20 h |
+| Longest single gate | ≤ ~25% of total run time | 4 h (idle) |
 
-Measured today: 2¾ h / 36 h / 12–20 h. These targets grow as new zones and systems are added.
+So the **length** of an active run is about right already — Phase 2 changes *how* that time is spent:
+less "level up and walk through", more "hit a gate → farm the right boss → come back stronger".
+Farming loops add time, so the retune has to keep the active total near 2 h. These targets grow as
+new zones and systems are added.
 
 ### Steps
 
 1. Boss signature parts + mastery counter (data + drop logic + tooltip).
 2. Farm mode (repeat stage/boss) + wall hint that names a farm target.
-3. Retune growth curves so levels can't break gates; tune `BOSS_TIME` with the sim.
+3. Retune growth curves so levels can't break gates while keeping the active run near 2 h; tune
+   `BOSS_TIME` with the sim.
 4. Sim: farming bot, gate report; iterate until the targets above are met.
 5. Optional: boss traits, mid-zone elites, set bonuses.
 
 ### Open questions
 
-- Do the pacing targets above feel right?
+- Targets for idle and returning players (active is ~2 h).
 - Signature parts: fixed named items per boss, or random parts with a boss "affix"?
 - Keep signature parts relevant via upgrades only, or add Re-forge with the Outpost?
 

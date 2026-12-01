@@ -4,7 +4,7 @@
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
 //                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
-//                      [--bot optimiser|sig|casual|all] [--no-power]
+//                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //
 // Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
 // parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
@@ -404,6 +404,35 @@ if (args.seeds) {
   const med = xs => { const s = [...xs].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
   const span = xs => xs.length ? `${fmtTime(med(xs))} (${fmtTime(Math.min(...xs))}–${fmtTime(Math.max(...xs))})` : '—';
   console.log(`seeds ${a}–${b} · ${HOURS}h cap · ${OUTPOST ? 'Outpost' : 'no Outpost'} · ${HYDRO ? 'Hydroponics' : 'no Hydroponics'}`);
+  // --knockouts (plan 6.3): the same seeds with one system switched off at a time. Each row compares
+  // seed by seed with the full bot (a run that doesn't finish counts as the whole cap).
+  if (args.knockouts) {
+    const KOS = {
+      upgrades:   { upgrade: 0, stuckUpgrade: 0 },
+      're-forge': { reforge: null },
+      retune:     { retune: false },
+      fusing:     { fuse: false },
+      buildings:  { build: false },
+      greenhouse: { greenhouse: false },
+      'boss loadout': { loadouts: false },
+    };
+    const cap = HOURS * 3600, timeOf = r => (r.finished ? r.t : cap);
+    for (const [bn, p] of botNames.flatMap(bn => chosen.map(p => [bn, p]))) {
+      BOT = BOTS[bn]; botName = bn;
+      const base = seeds.map(s => simulate(p, s)), bt = base.map(timeOf);
+      console.log(`\n${bn} · ${p} knockouts       full run (range)                   not done   vs full bot, per seed (median · worst)`);
+      console.log(`  ${'(full bot)'.padEnd(14)} ${span(base.filter(r => r.finished).map(r => r.t)).padEnd(34)} ${String(base.length - base.filter(r => r.finished).length).padStart(8)}`);
+      for (const [name, ko] of Object.entries(KOS)) {
+        // Skip a system this bot doesn't use anyway.
+        if (Object.entries(ko).every(([k, v]) => BOTS[bn][k] === v || (!BOTS[bn][k] && !v))) continue;
+        BOT = { ...BOTS[bn], ...ko };
+        const rs = seeds.map(s => simulate(p, s)), d = rs.map((r, i) => timeOf(r) - bt[i]);
+        const sd = x => `${x < 0 ? '−' : '+'}${fmtTime(Math.abs(x))}`;
+        console.log(`  ${name.padEnd(14)} ${span(rs.filter(r => r.finished).map(r => r.t)).padEnd(34)} ${String(rs.length - rs.filter(r => r.finished).length).padStart(8)}   ${sd(med(d))} · ${sd(Math.max(...d))}`);
+      }
+    }
+    process.exit(0);
+  }
   for (const [bn, p] of botNames.flatMap(bn => chosen.map(p => [bn, p]))) {
     BOT = BOTS[bn]; botName = bn;
     const rs = seeds.map(s => simulate(p, s));

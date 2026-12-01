@@ -781,9 +781,31 @@ factors per gate; `--seeds` prints each layer's median share of the gain (log te
   DEF makes low-stat layers look small, so "parts" also absorbs the jump past enemy DEF. The medians
   don't sum to 100%.
 
-### 6.3 System knockouts
-One run per system removed (upgrades, fusing, buildings, re-forge, greenhouse), reporting how much
-slower each is. A system worth ~0 isn't pulling its weight. Generalises `--no-outpost` / `--no-hydro`.
+### 6.3 System knockouts ✅
+`--seeds 1-16 --knockouts`: the same seeds with one system switched off at a time (upgrades, re-forge,
+retune, fusing, buildings, greenhouse, boss loadout), compared seed by seed with the full bot. A run
+that doesn't finish counts as the whole cap. Systems a bot doesn't use are skipped.
+
+**Found (seeds 1–16, 48 h cap; change in run time vs the full bot, median per seed):**
+
+| switched off | optimiser, active (2h00m) | sig, active (1h33m) | optimiser, returning (12h) |
+|---|---|---|---|
+| upgrades | **15 of 16 never finish** | 7 of 16 never finish | none finish |
+| re-forge | +2h45m (worst +12h) | **none finish** | +15h47m |
+| boss loadout | +2h35m, 1 never finishes | +56m (worst +7h42m) | +3h50m, 1 never finishes |
+| fusing | +4m | — | +4m |
+| retune | 0 (worst +42m) | — | 0 |
+| greenhouse | −2m | +1m | 0 |
+| buildings | **−15m** (faster) | — | +4m |
+
+- **Required:** re-forge, upgrades and the boss loadout. Switching one off costs hours or the whole run.
+- ⚠️ **Worth ~0 today:** retune, fusing, buildings and the greenhouse. Buildings even slow the active
+  run (their scrap would do more as upgrades); the greenhouse and retune don't move it at all.
+- **Upgrades: small share, still required.** 6.2 says they're ~5% of power, yet without them most runs
+  stall: gates are decided at the margin, and upgrades are the only scrap sink once re-forge is capped
+  (the optimiser only re-forges its arm). They're the "get unstuck" button, not a power source.
+- For 6.6: the "worth ~0" systems need a job (buildings that pay back, retune that's needed for
+  weakness bosses, grafts on parts people use), or a slower curve will still leave them optional.
 
 ### 6.4 Unlock → payoff
 For each system, the time from unlock to its first real effect (first re-forge, first graft, first

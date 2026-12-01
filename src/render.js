@@ -431,7 +431,7 @@ function findItem(el) {
   if (el.dataset.slot) return { it: state.equipped[el.dataset.slot], equipped: true };
   return {};
 }
-function tooltipHTML(it, equipped) {
+function tooltipHTML(it, equipped, noFoot) {
   const rar = RARITIES[it.r];
   const cmp = equipped ? undefined : state.equipped[it.slot];
   const foot = equipped
@@ -445,7 +445,7 @@ function tooltipHTML(it, equipped) {
     ${!equipped && !cmp ? '<div class="tt-note up">Empty slot — free upgrade!</div>' : ''}
     ${!equipped && cmp ? scoreNote(it, cmp) : ''}
     ${loadoutsUsing(it.id).length ? `<div class="tt-note muted">🔖 In ${loadoutsUsing(it.id).map(l => escapeHTML(l.name)).join(', ')}</div>` : ''}
-    <div class="tt-foot">${foot}</div>`;
+    ${noFoot ? '' : `<div class="tt-foot">${foot}</div>`}`;
 }
 // "Overall" verdict from the same weights as the green ▲ (data.js SCORE_W).
 function scoreNote(it, cmp) {
@@ -461,8 +461,10 @@ export function showTip(el, x, y) {
   const { it, equipped } = findItem(el);
   if (!it) return hideTip();
   const tip = $('tooltip');
-  tip.style.setProperty('--rc', RARITIES[it.r].color);
-  tip.innerHTML = tooltipHTML(it, equipped);
+  const card = (item, eq, extra = '') =>
+    `<div class="tt-card${extra}" style="--rc:${RARITIES[item.r].color}">${extra ? '<span class="tt-tag">EQUIPPED</span>' : ''}${tooltipHTML(item, eq, !!extra)}</div>`;
+  const cur = !equipped && state.equipped[it.slot];
+  tip.innerHTML = card(it, equipped) + (cur ? card(cur, true, ' cur') : '');
   tip.hidden = false;
   placeFloating(tip, x + 16, y + 16);
 }

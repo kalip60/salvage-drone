@@ -616,10 +616,16 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .log .bad { color: var(--bad); }
 
 /* ===== Tooltip & menu ===== */
-.tooltip {
-  position: fixed; z-index: 50; width: 250px; pointer-events: none; padding: 10px 12px; border-radius: 9px;
+.tooltip { position: fixed; z-index: 50; pointer-events: none; display: flex; gap: 8px; align-items: flex-start; }
+.tt-card {
+  position: relative; width: 250px; padding: 10px 12px; border-radius: 9px;
   background: linear-gradient(#1f262d, #13171b); border: 2px solid var(--rc, var(--edge-hi));
   box-shadow: 0 10px 30px #000c, 0 0 18px color-mix(in srgb, var(--rc, #000) 30%, transparent);
+}
+.tt-card.cur { opacity: .92; }
+.tt-tag {
+  position: absolute; top: -9px; left: 10px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+  letter-spacing: .05em; color: #13171b; background: var(--rc, var(--edge-hi));
 }
 .tt-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .tt-icon { font-size: 28px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 8px; background: radial-gradient(color-mix(in srgb, var(--rc) 40%, transparent), transparent 70%), #0d1114; border: 1px solid var(--rc); }

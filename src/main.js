@@ -6,7 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  coachStep, unlockStory,
+  coachStep, unlockStory, retune, chooseRetune, reforge,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -15,7 +15,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, outpostModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -107,6 +107,11 @@ document.addEventListener('click', ev => {
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;
     case 'openWiki': wikiModal(); return;
+    case 'openOutpost': closeMenu(); hideTip(); outpostModal(el.dataset.id); return;
+    case 'wsPick': outpostModal(el.dataset.id); return;
+    case 'wsRetune': retune(+el.dataset.id); break;
+    case 'wsChoose': chooseRetune(el.dataset.dmg || null); break;
+    case 'wsReforge': reforge(+el.dataset.id); break;
     case 'openStats': statsModal(); return;
     case 'openSettings': settingsModal(); return;
     case 'resetSave': if (confirm('Wipe your save and start over? This cannot be undone.')) resetGame(); return;

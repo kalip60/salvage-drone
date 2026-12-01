@@ -126,6 +126,17 @@ of scrap at the current stage (Scrap Gain applies). 8% are **golden**: 25 kills'
 and the balance simulator ignore them. With reduced motion it fades in partway across and stays still.
 Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Statistics counts them.
 
+## Outpost: Workshop
+
+Opens after the first boss (🏚️ in the sidebar, or 🛠️ Workshop… in a part's menu). Scrap buys choices
+about parts, never raw stats.
+
+- **Retune** (arms only): pay, then pick one of 2 random damage types (never the current one) or keep
+  the current type. Each retune of the same part costs ×1.5 more. Offers show matchups in the
+  frontier zone. A paid offer waits (and survives reloads) until picked.
+- **Re-forge:** raise a part's item level to the best one already reachable (furthest stage, or a
+  beaten boss's drop level). Rarity, upgrades and perks stay.
+
 ## Offline & saves
 
 Offline time (8 h cap) farms at 50% efficiency: a beaten boss in farm mode (if the drone beats it
@@ -143,7 +154,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Outpost:** spend scrap on the Workshop (retune an arm's damage type, re-forge item level) and Recycler (fuse 3 → 1). No stat buildings.
+- **Outpost Recycler:** fuse 3 parts into 1 of the next rarity, and timed Workshop/Recycler upgrades (plan 4.2–4.3). No stat buildings.
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).

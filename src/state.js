@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 10;
+export const CURRENT_V = 11;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -37,6 +37,8 @@ export function newState() {
     tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
+    workshop: { retunes: 0, reforges: 0 },   // Outpost Workshop uses (stats, and the objective)
+    retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -112,6 +114,14 @@ const MIGRATIONS = {
     if (s.tut.drops >= 2 || (s.tut.drops === 1 && (s.maxLvl || 1) > 3)) s.tut.drops = Math.min(s.tut.drops + 1, TUTORIAL_DROPS.length);
     if (s.tut.step >= 3) s.tut.step = Math.min(s.tut.step + 1, TUTORIAL.length);
   },
+  // v11: Outpost Workshop. A "use the Workshop" goal went in at objective index 5; as in step 8, only
+  // saves that were already v7+ shift (older ones ran step 6 against the current list). Saves past it
+  // skip the goal; the Outpost tip still introduces the panel.
+  10: (s, from) => {
+    s.workshop = { retunes: 0, reforges: 0 };
+    s.retune = null;
+    if (s.obj && from >= 7 && s.obj.i >= 5) s.obj.i++;
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -141,6 +151,9 @@ export function migrate(data) {
   s.obj.unlocks = Array.isArray(s.obj.unlocks) ? s.obj.unlocks.filter(u => OBJ_UNLOCKS.includes(u)) : [];
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
   s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
+  s.workshop = Object.assign(newState().workshop, data.workshop);
+  const r = data.retune;
+  s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
   return s;
 }

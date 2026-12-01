@@ -417,16 +417,23 @@ which sets up Hydroponics (Phase 5).
 saved-up scrap break gates (principle 6) and adds bigger numbers instead of decisions (principle 3).
 So the Outpost turns scrap into **better choices about parts**, never into flat stats.
 
-### 4.1 Outpost screen + Workshop
-- New **🏚️ Outpost** panel in the sidebar, unlocked after the first boss (objectives strip points to it).
-- **Retune:** pay scrap to reroll an Arm's damage type. The Workshop offers **2 random types** (never
-  the part's current one) and the player **picks one** or cancels (scrap is spent either way). Fixes
-  "I'm holding the wrong damage type" without removing the puzzle.
-  - Cost scales with item level and rarity; each further retune of the same part costs more.
-  - Signature arms can be retuned too (their perk stays).
-- **Re-forge:** pay scrap to raise a part's item level up to the **frontier** (highest stage reached,
-  incl. `BOSS_ILVL` if the frontier boss is beaten). Keeps signature parts and lucky high-rarity drops
-  useful; capped at the frontier, so it never skips a gate. Upgrade levels are kept.
+### 4.1 Outpost screen + Workshop ✅ (save v11)
+- **🏚️ Outpost** in the sidebar, shown once the first boss is beaten (battle-log line + a one-off tip).
+  A **🛠️ Workshop…** button in every part's menu opens it on that part. Pick any part, equipped or in cargo.
+- **Retune** (arms): pay `retuneCost` (25 × 1.13^(L−1) × (rarity+1), ×1.5 per earlier retune of
+  that part), then pick one of **2 random types** (never the current one) or keep the current type
+  (still counts, scrap stays spent). Each offer shows what it does in the frontier zone: the boss's
+  weakness, ×1.5 and ×0.6 foes. The open offer is saved (`state.retune`) and shows a "!" on the
+  sidebar until picked, so closing the panel or reloading never loses it. Ordinary arms swap their
+  noun ("Rivet Gun" → "Arc Welder"); signature arms keep their name and perk.
+- **Re-forge:** raise a part to `reforgeCap` = max(furthest stage reached, any beaten boss's drop
+  level), so it never beats what farming already gives. Stats scale like a fresh drop of that level;
+  rarity, roll, upgrades and perks stay. Cost `12 × 1.13^(cap−1) × (rarity+1) × √(levels gained)`.
+  The panel previews the stat gain.
+- New objective after Auto-salvage: **Retune or re-forge a part**. Statistics count both.
+- **Save v10 → v11** adds `workshop: { retunes, reforges }` and `retune`; saves already past
+  objective 5 skip the new goal (the tip still introduces the Outpost).
+- Costs are first guesses; the sim bot doesn't use the Workshop yet — tune in 4.4.
 
 ### 4.2 Recycler: fusing
 - Fuse **3 parts of the same slot and rarity → 1 random part of the next rarity** in that slot, at the

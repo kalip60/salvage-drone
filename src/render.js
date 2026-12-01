@@ -5,11 +5,13 @@ import {
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, RETUNE_OFFERS, RETUNE_GROWTH,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
+  ownedPart, chooseRetune,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -294,6 +296,9 @@ export function renderPanels() {
   renderStageNav();
   renderScene();
   renderLogsBadge();
+  $('outpostBtn').hidden = !outpostOpen(state);
+  $('outpostBadge').hidden = !state.retune;
+  if (ui.outpost && !$('modal').hidden) refreshOutpost();
   const sel = $('autoSalvage');
   if (document.activeElement !== sel) {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
@@ -338,6 +343,7 @@ function coachTarget(step) {
     }
     case 'bossPip': return { el: q('#pips .pip.boss') };
     case 'loadouts': return { el: $('loadouts') };
+    case 'outpost': return { el: $('outpostBtn') };
     case 'elite':   // the elite itself while it's on screen, else its pip
       return rt.enemy && rt.enemy.elite ? { el: $('enemyUnit'), clip: $('scene') } : { el: q('#pips .pip.elite') };
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
@@ -481,6 +487,7 @@ export function openMenu(el, x, y) {
     html += `<button class="primary" data-action="equip" data-id="${it.id}">⬆ Equip</button>`;
     html += `<button data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
   }
+  if (outpostOpen(state)) html += `<button data-action="openOutpost" data-id="${it.id}">🛠️ Workshop…</button>`;
   showMenu(html, x, y);
 }
 function showMenu(html, x, y) {
@@ -511,7 +518,9 @@ export function closeMenu() { $('ctx').hidden = true; }
 // ============================================================
 // `cls` is an extra class for the box (e.g. 'wide-box'); every call resets it.
 export function showModal(html, cls = '') {
+  ui.outpost = false;
   $('modalBody').innerHTML = html;
+  $('modalBody')._html = html;   // keeps setHTML (refreshOutpost) in sync
   $('modalBody').parentElement.className = 'modalbox' + (cls ? ' ' + cls : '');
   $('modal').hidden = false;
 }
@@ -566,6 +575,8 @@ export function statsModal() {
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
+    ['Parts retuned', fmt(state.workshop.retunes)],
+    ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Time played', fmtTime(state.playTime)],
   ];
   const mastery = ZONES.map((z, i) => state.mastery[i]
@@ -612,6 +623,91 @@ export function lootModal(lvl = state.lvl) {
     <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>
     ${farmBtn}`);
 }
+// ---- Outpost: Workshop (plan 4.1). Pick a part, then Retune (arms) or Re-forge. A paid retune
+// waiting for its pick takes over the panel until the player chooses. ----
+export function outpostModal(id) {
+  if (id != null) ui.wsSel = +id;
+  if (!ui.outpost || $('modal').hidden) showModal('', 'wide-box outpost-box');   // already open: keep the scroll position
+  ui.outpost = true;
+  refreshOutpost();
+}
+// Re-rendered from renderPanels while open; the scrap count is set separately so the HTML (and the
+// buttons under the cursor) only changes when something that matters does.
+function refreshOutpost() {
+  setHTML($('modalBody'), outpostHTML());
+  const sc = $('wsScrap');
+  if (sc) sc.textContent = fmt(state.scrap);
+}
+// What the offered type does in the frontier zone: who's weak to it, who resists it.
+function retuneMatch(dmg) {
+  const z = zoneOf(state.maxLvl), boss = ZONES[z].boss;
+  const foes = [...ZONES[z].enemies, eliteOf(z), boss];
+  const weak = foes.filter(e => e.weak === dmg), res = foes.filter(e => e.resist === dmg);
+  const icons = list => list.map(e => `<span title="${escapeAttr(e.name)}">${e.icon}</span>`).join(' ');
+  return `<div class="ws-match">${ZONES[z].icon} ${ZONES[z].name}:</div>
+    ${boss.weak === dmg ? `<div class="ws-match good">👑 ${boss.name} is weak to it</div>` : ''}
+    ${weak.length ? `<div class="ws-match good">×1.5 vs ${icons(weak)}</div>` : '<div class="ws-match muted">No weak spots here</div>'}
+    ${res.length ? `<div class="ws-match bad">×0.6 vs ${icons(res)}</div>` : ''}`;
+}
+function wsPartHead(it) {
+  const rar = RARITIES[it.r], on = Object.values(state.equipped).includes(it);
+  return `<div class="ws-head">${tileHTML(it, '', ' still')}
+    <div><div class="ws-name" style="color:${rar.color}">${escapeHTML(it.name)}${it.up ? ' +' + it.up : ''}</div>
+    <div class="muted ws-sub">${rar.name} ${SLOTS[it.slot].name} · L${it.lvl}${on ? ' · <b>Equipped</b>' : ''}${it.rt ? ` · retuned ${it.rt}×` : ''}</div></div></div>`;
+}
+function outpostHTML() {
+  if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
+  const head = `<h2>🏚️ Outpost <span class="muted" style="font-size:13px">Workshop</span></h2>
+    <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level</p>`;
+
+  const r = state.retune;
+  if (r) {
+    const it = ownedPart(r.id);
+    const card = d => `<button class="ws-offer" data-action="wsChoose" data-dmg="${d}" style="--dc:${DMG[d].color}">
+        <span class="ws-oicon">${dmgSVG(d)}</span><b>${DMG[d].name}</b>${retuneMatch(d)}</button>`;
+    return `${head}${wsPartHead(it)}
+      <h3>🎲 Pick a damage type</h3>
+      <div class="ws-offers">${r.opts.map(card).join('')}</div>
+      <button class="wide" data-action="wsChoose" data-dmg="">Keep ${DMG[it.dmg].icon} ${DMG[it.dmg].name}</button>
+      <p class="muted ws-note">The scrap is already spent — keeping the current type is still a retune.</p>`;
+  }
+
+  const eq = Object.keys(SLOTS).map(k => state.equipped[k]).filter(Boolean);
+  const inv = [...state.inv].sort((a, b) => !!b.dmg - !!a.dmg || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
+  const sel = ownedPart(ui.wsSel) || state.equipped.arm || eq[0] || inv[0];
+  if (!sel) return `${head}<p class="muted">No parts to work on yet.</p>`;
+  ui.wsSel = sel.id;
+  const tiles = list => list.map(it => tileHTML(it, `data-action="wsPick" data-id="${it.id}" title="${escapeAttr(it.name)}"`, it === sel ? ' on' : '')).join('');
+
+  let retune;
+  if (sel.dmg) {
+    const c = retuneCost(sel);
+    retune = `<button class="primary wide" data-action="wsRetune" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🎲 Retune (🔩${fmt(c)})</button>
+      <p class="muted ws-note">Pay, then pick one of ${RETUNE_OFFERS} random damage types — or keep ${DMG[sel.dmg].icon} ${DMG[sel.dmg].name}.
+      Each retune of this part costs ×${RETUNE_GROWTH} more.${sel.sig ? ' Its ✦ perk stays.' : ''}</p>`;
+  } else retune = '<p class="muted ws-note">Only arms have a damage type to retune.</p>';
+
+  const cap = reforgeCap(state);
+  let reforge;
+  if (sel.lvl >= cap) reforge = `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or beat the next boss to raise the limit.</p>`;
+  else {
+    const c = reforgeCost(sel, cap), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
+    const after = { ...sel, dmg: undefined, lvl: cap, stats: Object.fromEntries(Object.entries(sel.stats).map(([k, v]) => [k, from[k] ? v * to[k] / from[k] : v])) };
+    reforge = `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
+      <button class="primary wide" data-action="wsReforge" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🔨 Re-forge L${sel.lvl} → L${cap} (🔩${fmt(c)})</button>
+      <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`;
+  }
+
+  return `${head}
+    <div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
+    ${inv.length ? `<div class="ws-label">Cargo</div><div class="ws-grid">${tiles(inv)}</div>` : ''}
+    <div class="ws-detail">${wsPartHead(sel)}
+      <div class="tt-stats ws-stats">${statLines(sel)}</div>
+      <h3>🎲 Retune</h3>${retune}
+      <h3>🔨 Re-forge</h3>${reforge}
+    </div>`;
+}
+
 export function motionNote() {
   return 'Reduced keeps hit flashes and recoil but stops idle loops, screen shake, scrolling and flying loot.' +
     (state.motion === 'system' ? ` Your system currently asks for <b>${systemReducesMotion() ? 'reduced' : 'full'}</b> motion.` : '');

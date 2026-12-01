@@ -170,6 +170,23 @@ export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
 
+// ---- Outpost: Workshop (plan 4.1) ----
+// Scrap buys better choices about parts, never raw stats. Opens with the first boss kill.
+export const outpostOpen = s => (s.mastery[0] || 0) > 0;
+// Retune: reroll an arm's damage type. Pays up front, then offers RETUNE_OFFERS random types (never the
+// current one); the player picks one or keeps the current type. Each retune of the same part costs more.
+export const RETUNE_OFFERS = 2;
+export const RETUNE_GROWTH = 1.5;
+export const retuneCost = it => 25 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(RETUNE_GROWTH, it.rt || 0);
+// Re-forge: raise a part's item level to the best one the player can already get: the furthest stage
+// reached, or a beaten boss's drop level (BOSS_ILVL above its stage). Never past it, so no gate skips.
+export function reforgeCap(s) {
+  let cap = s.maxLvl;
+  for (let z = 0; z < ZONES.length; z++) if ((s.mastery[z] || 0) > 0) cap = Math.max(cap, partLevel(z * 10 + 10));
+  return cap;
+}
+export const reforgeCost = (it, cap) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl));
+
 // ---- Scrap rollers (active bonus) ----
 // Every so often the zone's junk (ZONES[z].roller) rolls toward the drone; tap it before it arrives
 // for scrap. A missed one just bounces off. Online only — offline progress and tools/sim ignore them.
@@ -356,6 +373,9 @@ export const OBJECTIVES = [
   { id: 'autoSalvage', lvl: 13, icon: '♻️', unlocks: 'autoSalvage', text: 'Turn on Auto-salvage',
     hint: 'In Cargo, set Auto to scrap weak drops the moment they land.',
     done: s => s.autoSalvage > 0 },
+  { id: 'workshop', lvl: 14, icon: '🛠️', text: 'Retune or re-forge a part',
+    hint: 'Open 🏚️ Outpost in the sidebar: retune an arm to a new damage type, or re-forge an old part to your best item level.',
+    done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },
   ...ZONES.slice(1).map((_, i) => bossGoal(i + 1)),
 ];
 // Every piece of progressive UI (render.js). 'loadouts' is earned by fullKit rather than by a goal.
@@ -365,6 +385,8 @@ export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlo
 // One-off coach bubbles for UI that appears after the tutorial: shown once `ready(state)` is true and
 // the tutorial is over (or skipped), dismissed with "Got it". Seen ids live in state.tut.tips.
 export const TIPS = [
+  { id: 'outpost', target: 'outpost', ready: s => outpostOpen(s), ack: true, dim: true, icon: '🏚️',
+    text: 'The <b>Outpost</b> is open! Its Workshop spends scrap on your parts: <b>retune</b> an arm to a new damage type (pick one of 2 random offers), or <b>re-forge</b> an old part up to your best item level.' },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
 ];

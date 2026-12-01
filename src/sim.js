@@ -7,7 +7,7 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf, TIPS, fullKit,
+  storyOf, TIPS, fullKit, RETUNE_OFFERS, retuneCost, reforgeCap, reforgeCost,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -261,6 +261,7 @@ function onKill(s, e) {
     const nt = masteryTier(state.mastery[z]);
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
     if (first) unlockStory('boss' + z);
+    if (first && z === 0) log('🏚️ <b>Outpost</b> unlocked — its Workshop retunes and re-forges parts.', 'big');
   }
   let firstElite = false;
   if (e.elite) {
@@ -565,6 +566,63 @@ export function upgrade(slot) {
 }
 
 // ============================================================
+//  Outpost: Workshop (plan 4.1)
+// ============================================================
+// Any part the player owns, in cargo or on the drone.
+export const ownedPart = id =>
+  state.inv.find(it => it.id === id) || Object.values(state.equipped).find(it => it && it.id === id) || null;
+
+// Retune, step 1: pay and roll the offers. The offer is saved (state.retune) until the player picks,
+// so closing the panel or reloading never loses paid-for scrap. One open offer at a time.
+export function retune(id) {
+  const it = ownedPart(id);
+  if (!it || !it.dmg || state.retune) return false;
+  const c = retuneCost(it);
+  if (state.scrap < c) return false;
+  state.scrap -= c;
+  const pool = Object.keys(DMG).filter(t => t !== it.dmg), opts = [];
+  while (opts.length < RETUNE_OFFERS && pool.length) opts.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  state.retune = { id, opts };
+  return true;
+}
+// Retune, step 2: take one of the offered types, or anything else (null) to keep the current one.
+export function chooseRetune(dmg) {
+  const r = state.retune;
+  if (!r) return;
+  state.retune = null;
+  const it = ownedPart(r.id);
+  if (!it) return;
+  it.rt = (it.rt || 0) + 1;
+  state.workshop.retunes++;
+  if (!r.opts.includes(dmg)) { log(`🛠️ ${it.name} keeps ${DMG[it.dmg].icon} ${DMG[it.dmg].name}`); return; }
+  if (!it.sig) {   // ordinary arms are named after their type: swap the noun ("Rusty Nail Driver" → "Rusty Flamer")
+    const noun = ARM_NAMES[it.dmg].find(n => it.name === n || it.name.endsWith(' ' + n));
+    if (noun) it.name = it.name.slice(0, it.name.length - noun.length) + pick(ARM_NAMES[dmg]);
+  }
+  it.dmg = dmg;
+  log(`🛠️ Retuned to ${DMG[dmg].icon} <b>${DMG[dmg].name}</b>: ${it.name}`);
+  emit('retune', it);
+}
+
+// Re-forge: raise the item level to reforgeCap, scaling every stat like a fresh drop of that level.
+// Rarity, roll quality, upgrades and perks stay.
+export function reforge(id) {
+  const it = ownedPart(id), cap = reforgeCap(state);
+  if (!it || it.lvl >= cap) return false;
+  const c = reforgeCost(it, cap);
+  if (state.scrap < c) return false;
+  state.scrap -= c;
+  const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap);
+  for (const k in it.stats) if (from[k]) it.stats[k] *= to[k] / from[k];
+  const old = it.lvl;
+  it.lvl = cap;
+  state.workshop.reforges++;
+  log(`🛠️ Re-forged ${it.name}: L${old} → <b>L${cap}</b>`);
+  emit('reforge', it);
+  return true;
+}
+
+// ============================================================
 //  Loadouts
 // ============================================================
 // A loadout stores item ids per slot (null = "leave whatever is equipped").
@@ -576,8 +634,7 @@ export function loadoutIds() {
 export const loadoutsUsing = id => state.loadouts.filter(l => Object.values(l.parts).includes(id));
 export const loadoutEmpty = i => Object.values(state.loadouts[i].parts).every(id => id == null);
 
-const findOwned = id =>
-  state.inv.find(it => it.id === id) || Object.values(state.equipped).find(it => it && it.id === id) || null;
+const findOwned = ownedPart;
 
 // Slots whose saved part no longer exists (salvaged since the set was saved).
 export function loadoutMissing(i) {

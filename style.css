@@ -809,6 +809,23 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .modal[hidden] { display: none; }
 .modalbox.wide-box { width: min(480px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
 
+/* ===== Confirm / prompt dialog (src/dialog.js): above the modal and the update bar ===== */
+.dialog { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #000a; backdrop-filter: blur(2px); }
+.dialog[hidden] { display: none; }
+.dialog-box { width: min(360px, calc(100% - 32px)); box-sizing: border-box; animation: dialogIn .14s ease-out; }
+.dialog-box h2 { font-size: 18px; }
+.dialog-box p { line-height: 1.45; overflow-wrap: anywhere; }
+.dialog-box [hidden] { display: none; }
+.dialog-input {
+  width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 10px; border-radius: 7px;
+  font: inherit; color: var(--text); background: #0b0e11; border: 1px solid var(--edge-hi);
+}
+.dialog-input:focus { outline: 2px solid #ffb020aa; outline-offset: 1px; border-color: var(--amber); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dialog-actions button { min-width: 88px; }
+@keyframes dialogIn { from { transform: scale(.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dialog-box { animation: none; } }
+
 /* ===== Wiki (damage matchups) ===== */
 .wk-note { font-size: 12px; margin: 0 0 10px; }
 .wk-weak-t { color: #6bff9a; } .wk-res-t { color: #ff8a6a; }

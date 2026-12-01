@@ -20,6 +20,7 @@ import {
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
+import { askConfirm, askText } from './dialog.js';
 
 let saveTimer = null;
 
@@ -40,9 +41,12 @@ document.addEventListener('click', ev => {
     case 'equip': equip(+el.dataset.id); closeMenu(); break;
     case 'unequip': unequip(el.dataset.slot); closeMenu(); break;
     case 'salvage': {
-      const sets = loadoutsUsing(+el.dataset.id);
-      if (sets.length && !confirm(`This part is used in ${sets.map(l => l.name).join(', ')}. Salvage it anyway?`)) return;
-      salvage(+el.dataset.id); closeMenu(); break;
+      const id = +el.dataset.id, sets = loadoutsUsing(id);
+      guarded(sets.length && {
+        title: 'Salvage this part?', ok: '♻ Salvage', danger: true,
+        text: `It's used in ${sets.map(l => l.name).join(', ')}. Salvage it anyway?`,
+      }, () => { salvage(id); closeMenu(); });
+      return;
     }
     case 'retryBoss': travel(state.maxLvl); break;
     case 'toggleFarm': if (state.farm && state.farm === state.lvl) stopFarm(); else startFarm(); break;
@@ -63,9 +67,10 @@ document.addEventListener('click', ev => {
     }
     case 'loadoutRename': {
       const l = state.loadouts[+el.dataset.i];
-      const name = prompt('Name this loadout', l.name);
-      if (name && name.trim()) l.name = name.trim().slice(0, 16);
-      closeMenu(); break;
+      closeMenu();
+      askText({ title: 'Rename loadout', ok: 'Rename', input: { value: l.name, maxLength: 16, placeholder: 'Loadout name' } })
+        .then(name => { if (name && name.trim()) { l.name = name.trim().slice(0, 16); renderPanels(); } });
+      return;
     }
     case 'loadoutClear': clearLoadout(+el.dataset.i); closeMenu(); break;
     case 'exportSave': $('saveText').value = exportSave(); $('saveText').select(); $('saveMsg').textContent = 'Copy this string somewhere safe.'; return;
@@ -80,17 +85,19 @@ document.addEventListener('click', ev => {
     case 'importSave': {
       let s;
       try { s = parseImport($('saveText').value); } catch (err) { $('saveMsg').textContent = '✖ ' + err.message; return; }
-      if (!confirm(`Replace your current save with this one (drone LV ${s.level}, ${s.inv.length} parts in cargo)?`)) return;
-      setState(s);
-      save();
-      location.reload();
+      askConfirm({
+        title: 'Import this save?', ok: 'Import', danger: true,
+        text: `Your current save will be replaced with this one (drone LV ${s.level}, ${s.inv.length} parts in cargo).`,
+      }).then(ok => { if (ok) { setState(s); save(); location.reload(); } });
       return;
     }
     case 'salvageBulk': {
       const sigs = bulkSalvageList().filter(it => it.sig);
-      if (state.salvageFilter.sig === 'all' && sigs.length
-        && !confirm(`This includes ${sigs.length} ✦ signature part${sigs.length === 1 ? '' : 's'} (${sigs.map(it => it.name).join(', ')}). Salvage anyway?`)) return;
-      salvageFiltered(); break;
+      guarded(state.salvageFilter.sig === 'all' && sigs.length && {
+        title: 'Salvage signature parts?', ok: '♻ Salvage', danger: true,
+        text: `This includes ${sigs.length} ✦ signature part${sigs.length === 1 ? '' : 's'} (${sigs.map(it => it.name).join(', ')}). Salvage anyway?`,
+      }, salvageFiltered);
+      return;
     }
     case 'salvageFilterMenu': toggleSalvageFilter(el); return;
     case 'sfRar': {
@@ -134,10 +141,12 @@ document.addEventListener('click', ev => {
     case 'ghPlant': plantSeed(+el.dataset.i, el.dataset.sp); break;
     case 'ghHarvest': harvest(+el.dataset.i); break;
     case 'ghDig': {
-      const t = state.hydro.troughs[+el.dataset.i];
-      if (t && t.age > 60 && !confirm(`Dig up the ${SEEDS[t.sp].name}? You keep the seed, but its growth is lost.`)) return;
-      digUp(+el.dataset.i);
-      break;
+      const i = +el.dataset.i, t = state.hydro.troughs[i];
+      guarded(t && t.age > 60 && {
+        title: `Dig up the ${SEEDS[t.sp].name}?`, ok: 'Dig up', danger: true,
+        text: 'You keep the seed, but its growth is lost.',
+      }, () => digUp(i));
+      return;
     }
     case 'fzToggle': {
       const id = +el.dataset.id, sel = fuseSelection();
@@ -149,27 +158,40 @@ document.addEventListener('click', ev => {
     case 'fzDone': dismissFuseResult(); showOutpost(); return;
     case 'fzFuse': {
       const ids = fuseSelection(), sets = [...new Set(ids.flatMap(id => loadoutsUsing(id).map(l => l.name)))];
-      if (sets.length && !confirm(`Some of these parts are used in ${sets.join(', ')}. Fuse them anyway?`)) return;
-      if (fuse(ids)) setFuseSelection([]);
-      break;
+      guarded(sets.length && {
+        title: 'Fuse these parts?', ok: 'Fuse', danger: true,
+        text: `Some of them are used in ${sets.join(', ')}. Fuse them anyway?`,
+      }, () => { if (fuse(ids)) setFuseSelection([]); });
+      return;
     }
     case 'wsPick': showOutpost(el.dataset.id); return;
     case 'wsRetune': retune(+el.dataset.id); break;
     case 'wsChoose': chooseRetune(el.dataset.dmg || null); break;
     case 'wsReforge': reforge(+el.dataset.id); break;
     case 'wsGraft': {
-      const it = ownedPart(+el.dataset.id);
-      if (it && it.graft && !confirm(`Replace the ${SEEDS[it.graft].name} graft on ${it.name}? It will be gone.`)) return;
-      graft(+el.dataset.id, el.dataset.sp);
-      break;
+      const id = +el.dataset.id, sp = el.dataset.sp, it = ownedPart(id);
+      guarded(it && it.graft && {
+        title: 'Replace graft?', ok: 'Replace', danger: true,
+        text: `The ${SEEDS[it.graft].name} graft on ${it.name} will be gone.`,
+      }, () => graft(id, sp));
+      return;
     }
     case 'openStats': statsModal(); return;
     case 'openSettings': settingsModal(); return;
-    case 'resetSave': if (confirm('Wipe your save and start over? This cannot be undone.')) resetGame(); return;
+    case 'resetSave':
+      askConfirm({ title: 'Wipe your save?', text: 'You will start over from scratch. This cannot be undone.', ok: 'Wipe save', danger: true })
+        .then(ok => { if (ok) resetGame(); });
+      return;
     case 'closeModal': $('modal').hidden = true; return;
   }
   renderPanels(); renderHUD();
 });
+// Run `fn` (then refresh), asking first when `ask` is a dialog spec; a falsy `ask` runs it straight away.
+function guarded(ask, fn) {
+  const go = () => { fn(); renderPanels(); renderHUD(); };
+  if (!ask) return go();
+  askConfirm(ask).then(ok => { if (ok) go(); });
+}
 document.addEventListener('dblclick', ev => {
   const el = ev.target.closest('[data-action="itemMenu"]');
   if (!el) return;

@@ -35,7 +35,7 @@ document.addEventListener('click', ev => {
     case 'next': if (state.lvl < state.maxLvl) travel(state.lvl + 1); break;
     case 'goto': travel(+el.dataset.lvl); break;
     case 'zone': travel(+el.dataset.z * 10 + 1); break;
-    case 'itemMenu': case 'eqMenu': openMenu(el, ev.clientX + 4, ev.clientY + 4); return;
+    case 'itemMenu': case 'eqMenu': if (el.classList.contains('unseen')) markSeen(el); openMenu(el, ev.clientX + 4, ev.clientY + 4); return;
     case 'equip': equip(+el.dataset.id); closeMenu(); break;
     case 'unequip': unequip(el.dataset.slot); closeMenu(); break;
     case 'salvage': {
@@ -158,9 +158,16 @@ document.addEventListener('dblclick', ev => {
   equip(+el.dataset.id); closeMenu(); hideTip(); renderPanels();
 });
 const TIP_SEL = '[data-action="itemMenu"],[data-action="eqMenu"]';
+// Hovering (or tapping) a new part counts as looking at it: its shine stops.
+function markSeen(el) {
+  const it = state.inv.find(i => i.id === +el.dataset.id);
+  if (it) delete it.unseen;
+  el.classList.remove('unseen');
+}
 let tipEl = null;   // the part the tooltip is showing
 document.addEventListener('mouseover', ev => {
   const el = ev.target.closest(TIP_SEL);
+  if (el?.classList.contains('unseen')) markSeen(el);
   if (el && $('ctx').hidden) { tipEl = el; showTip(el, ev.clientX, ev.clientY); }
   else { tipEl = null; hideTip(); }
 });

@@ -30,8 +30,9 @@ on('log', (html, cls = '') => {
   ui.log.length = Math.min(ui.log.length, 60);
   ui.logDirty = true;
 });
-on('loot', it => ui.newIds.add(it.id));
-on('newItem', it => ui.newIds.add(it.id));
+// New parts are flagged unseen (saved with the part) and shine in Cargo until looked at.
+on('loot', it => { ui.newIds.add(it.id); it.unseen = 1; });
+on('newItem', it => { ui.newIds.add(it.id); it.unseen = 1; });
 
 // Touch screens have no hover, so the context menu carries the tooltip's stats.
 const noHover = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
@@ -88,7 +89,7 @@ function renderCargo() {
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : ''), badges);
   }
   for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);

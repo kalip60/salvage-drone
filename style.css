@@ -687,7 +687,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 }
 .tile .tset { position: absolute; right: 2px; top: 1px; font-size: 10px; filter: drop-shadow(0 0 2px #000); }
 .tile:has(.tup) .tset { top: 13px; }
-.tile.precursor::after, .tile.prototype::after {
+.tile.unseen::after {   /* a part not looked at yet: shines until hovered or tapped */
   content: ''; position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, #ffffff40 45%, transparent 60%) 0 0 / 300% 100%;
   animation: shimmer 2.4s linear infinite;

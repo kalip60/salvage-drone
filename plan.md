@@ -389,7 +389,20 @@ Precursor parts.
      corrodeOnHit burnOnCrit statusDur shockPulse thorns repairPulse firstBlock lastStand allWeak thirdCrit`.
      New hooks: `incoming` (block) and `lethal` (last stand); fight state on the enemy (`age`, `fight`).
    - Not used by the game yet — step 3 swaps drops over.
-3. Drops: one table per enemy/boss, first-drop reveal, stars, bad-luck protection; remove cargo and salvage.
+3. ✅ Drops: one table per enemy/boss, first-drop reveal, stars, bad-luck protection; remove cargo and salvage.
+   - Save **v4**, hard reset: older saves are backed up and ignored (no migration). `state.parts`
+     (id → stars, copies, up), `state.equipped` / loadouts hold part ids, `state.dry`, `state.pity`.
+   - Drops (parts.js): normal 1.5% × Loot Find, guaranteed after 120 dry kills (Salvaged 3 : Mil-Spec 1);
+     bosses 12% × Loot Find (Mil-Spec 2 : Prototype 1) + Precursor 1–3% by mastery, guaranteed by kill 40.
+   - Stars: +15% effect per star; copies past ★5 → 3× kill scrap.
+   - **Level curve moved up from step 7** — with rare drops the run took 5½ h+ or didn't finish:
+     drone HP/ATK growth `1.05` → `1.10`, `xpNeeded` ×1.2 → ×1.12.
+   - Measured (seed 1, 48 h cap): active **2h31m** (seeds 2–3: 2h05m, 1h52m), one drop per 2½–4 min,
+     31–43 drops, 14–20 of 45 parts found; idle **9h51m** (was: not in 48 h); returning **12h08m**
+     (was 16–20 h). 1–3 gates per run are now broken by levels alone — revisit in step 7.
+   - UI: Parts panel (owned parts, ✔ equipped, ★), reveal card for first drops (queued; offline finds
+     go to the welcome-back list), loot table per enemy with ??? for unfound parts and both
+     bad-luck counters, farm hint names the arm to hunt. `npm test`: 45 checks.
 4. Affixes with roll quality, crates shelf and swap card, offline crate handling.
 5. Collection screen with silhouettes and bonuses; tier presentation (beams, stings, frames, drone art).
 6. Re-forge and lock/reroll.

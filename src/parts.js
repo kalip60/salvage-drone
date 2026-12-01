@@ -1,16 +1,16 @@
-// Phase 3 named parts: the catalog. Pure data — drops, stars, affixes and crates are wired up in
-// later build steps (see plan.md, Phase 3). Draft by Claude; edit freely.
+// Named parts: the catalog, drop rules and stars. Pure data and formulas — sim.js rolls the drops.
+// Affixes and crates come in a later build step (see plan.md, Phase 3). Draft by Claude; edit freely.
 //
 // A part is the same item every time it drops, except for its rolled affixes:
 //   name, flavor     fixed text
-//   from             where it drops: an enemy name, or 'boss'
+//   from             where it drops: an enemy name, 'boss', or 'starter' (the kit you begin with)
 //   zone             zone index (ZONES)
 //   slot             equipment slot (SLOTS); arms also have a damage type `dmg`
 //   tier             index into TIERS (fixed — there is no rarity roll)
 //   fx               signature effect(s): [{ id, v }] from EFFECTS (data.js); stars will raise `v`
 // Base stats come from the slot formula at the part's item level × the tier's multiplier.
 
-import { ZONES, BOSS_ILVL, EFFECTS } from './data.js';
+import { ZONES, SLOTS, BOSS_ILVL, EFFECTS, killScrap } from './data.js';
 
 export const TIERS = [
   { id: 'salvaged',  name: 'Salvaged',  color: '#9aa0a8', mult: 1.2, affixCap: 1 },
@@ -22,9 +22,12 @@ const [SAL, MIL, PRO, PRE] = [0, 1, 2, 3];
 
 // Item level is fixed by the source: stage 8 of the zone for enemy parts, the boss stage + BOSS_ILVL
 // for boss parts. Re-forge (later) raises it.
-export const partIlvl = p => p.from === 'boss' ? p.zone * 10 + 10 + BOSS_ILVL : p.zone * 10 + 8;
+export const partIlvl = p => p.from === 'starter' ? 1 : p.from === 'boss' ? p.zone * 10 + 10 + BOSS_ILVL : p.zone * 10 + 8;
 
 export const PARTS = {
+  nailDriver:     { zone: 0, from: 'starter', slot: 'arm', dmg: 'kinetic', tier: SAL, name: 'Bent Nail Driver',
+                    flavor: 'Found it in a drawer. It mostly works.', fx: [] },
+
   // ---------------- 🏚️ Suburb Ruins ----------------
   nestTorch:      { zone: 0, from: 'Rust Rat', slot: 'arm', dmg: 'thermal', tier: SAL, name: 'Nest Torch',
                     flavor: 'Lined with stolen insulation. It burns fast.', fx: [{ id: 'burnOnHit', v: 15 }] },
@@ -128,6 +131,50 @@ export const PARTS = {
 for (const k in PARTS) PARTS[k].id = k;
 
 export const partsFrom = (zone, from) => Object.values(PARTS).filter(p => p.zone === zone && p.from === from);
+export const isPrecursor = p => p.tier === PRE;
+
+// ---------------- Drops ----------------
+// Normal enemies: DROP_CHANCE per kill (× Loot Find), guaranteed after DRY_MAX kills without one.
+// Bosses: BOSS_DROP per kill (× Loot Find) for one of their non-Precursor parts, plus a separate
+// Precursor roll that grows with mastery and is guaranteed by the PRE_PITY-th kill since the last one.
+export const DROP_CHANCE = 0.015;
+export const DRY_MAX = 120;
+export const BOSS_DROP = 0.12;
+export const PRE_CHANCE = [0.01, 0.012, 0.015, 0.02, 0.03];   // by mastery tier
+export const PRE_PITY = 40;
+// Which part drops, given that one does: Salvaged 3 : Mil-Spec 1 from enemies; Mil-Spec 2 : Prototype 1 from bosses.
+export const dropWeight = p => p.from === 'boss' ? [0, 2, 1, 0][p.tier] : [3, 1, 0, 0][p.tier];
+// What a kill can drop: [{ part, chance }] given that a part drops (sums to 1).
+export function dropPool(zone, from) {
+  const ps = partsFrom(zone, from).filter(p => dropWeight(p) > 0);
+  const tot = ps.reduce((a, p) => a + dropWeight(p), 0);
+  return ps.map(p => ({ part: p, chance: dropWeight(p) / tot }));
+}
+export const precursorOf = zone => partsFrom(zone, 'boss').find(isPrecursor);
+
+// ---------------- Stars ----------------
+// A copy of a part you own adds toward its next star. ★2/★3/★4/★5 take 1/2/3/4 copies (Precursor:
+// half, rounded up). Each star past ★1 raises its effects by STAR_FX. Copies past ★5 become scrap.
+export const MAX_STARS = 5;
+const STAR_COPIES = [1, 2, 3, 4];
+export const starCopies = (p, stars) => Math.ceil(STAR_COPIES[stars - 1] / (isPrecursor(p) ? 2 : 1));
+export const STAR_FX = 0.15;
+export const starMult = stars => 1 + STAR_FX * (stars - 1);
+export const copyScrap = p => 3 * killScrap(partIlvl(p), p.from === 'boss');
+
+// The item a game system works with: catalog part + what the player has done to it.
+//   { id, slot, dmg, tier, name, lvl (item level), up (upgrades), stars, copies, stats, fx }
+// Effect values with fractional parts are kept to one decimal.
+export function partItem(id, own = { stars: 1, copies: 0, up: 0 }) {
+  const p = PARTS[id], lvl = partIlvl(p), m = TIERS[p.tier].mult;
+  const base = SLOTS[p.slot].stats(lvl), stats = {};
+  for (const k in base) stats[k] = base[k] * m;
+  const sm = starMult(own.stars);
+  return {
+    id, slot: p.slot, dmg: p.dmg, tier: p.tier, name: p.name, lvl, up: own.up, stars: own.stars, copies: own.copies,
+    stats, fx: p.fx.map(f => ({ id: f.id, v: Math.round(f.v * sm * 10) / 10 })),
+  };
+}
 
 // ---------------- Affixes ----------------
 // Rolled on each copy, all different on one part. `v` is rolled uniformly in [lo, hi] (rounded to
@@ -180,7 +227,7 @@ export const affixPool = zone => ({ ...AFFIX_POOLS.any, ...Object.fromEntries(
 // Sanity: every effect and source exists (thrown at load so typos show up at once).
 for (const p of Object.values(PARTS)) {
   for (const f of p.fx) if (!EFFECTS[f.id]) throw new Error(`Part ${p.id}: unknown effect ${f.id}`);
-  if (p.from !== 'boss' && !ZONES[p.zone].enemies.some(e => e.name === p.from)) throw new Error(`Part ${p.id}: no enemy ${p.from} in zone ${p.zone}`);
+  if (p.from !== 'boss' && p.from !== 'starter' && !ZONES[p.zone].enemies.some(e => e.name === p.from)) throw new Error(`Part ${p.id}: no enemy ${p.from} in zone ${p.zone}`);
 }
 for (const a of [...Object.values(AFFIXES), ...Object.values(ELITE_AFFIXES)]) {
   if (!EFFECTS[a.effect]) throw new Error(`Affix: unknown effect ${a.effect}`);

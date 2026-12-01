@@ -1,6 +1,7 @@
 // Combat visuals. Subscribes to simulation events; never changes game state.
 
-import { DMG, RARITIES, SLOTS, STATUSES } from './data.js';
+import { DMG, SLOTS, STATUSES } from './data.js';
+import { TIERS } from './parts.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { $, fmt } from './util.js';
@@ -137,7 +138,7 @@ function flyTo(el, fromRect, toRect, duration, delay = 0) {
 }
 export function fxCoins(fromEl, n) {
   if (!fxOn()) return;
-  const from = (fromEl || $('cargoGrid')).getBoundingClientRect();
+  const from = (fromEl || $('partsGrid')).getBoundingClientRect();
   const target = $('scrapIcon');
   for (let i = 0; i < n; i++) {
     const c = document.createElement('div');
@@ -152,13 +153,13 @@ export function fxCoins(fromEl, n) {
 }
 function fxLoot(it) {
   if (!fxOn()) return;
-  const rar = RARITIES[it.r];
+  const t = TIERS[it.tier];
   const el = document.createElement('div');
-  el.className = `flyer tile ${rar.id}`;
-  el.style.setProperty('--rc', rar.color);
+  el.className = `flyer tile ${t.id}`;
+  el.style.setProperty('--rc', t.color);
   el.innerHTML = `<span class="ticon">${SLOTS[it.slot].icon}</span>`;
   const from = $('enemyUnit').querySelector('.sprite').getBoundingClientRect();
-  flyTo(el, from, $('cargoCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
+  flyTo(el, from, $('partsCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
 }
 
 on('hit', ({ type, dmg, tag }) => fxPlayerHit(type, dmg, tag));

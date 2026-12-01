@@ -17,8 +17,9 @@
 
 import { writeFileSync } from 'node:fs';
 import {
-  TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
+  TICK, SLOTS, ZONES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemStats,
 } from '../src/data.js';
+import { PARTS } from '../src/parts.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
 import { on } from '../src/events.js';
@@ -44,11 +45,24 @@ for (const p of chosen) if (!POLICIES[p]) { console.error(`Unknown policy "${p}"
 let run = null;
 on('kill', e => { if (run && e.boss && e.lvl === MAX_LVL) run.finished = true; });
 on('escape', () => { if (run) run.escapes++; });
-on('loot', it => { if (run && it.sig) run.sigs++; });
+on('loot', (it, kind) => {
+  if (!run) return;
+  run.drops++;
+  if (kind === 'new') run.newParts++;
+  if (kind === 'new' && it.tier === 3) run.precursors.push({ id: it.id, t: run.now });
+});
 
 // ---------------- The bot ----------------
-const owned = () => [...state.inv, ...Object.values(state.equipped).filter(Boolean)];
-const RLETTER = 'JCRMPX'; // Junk Common Refurb Military Prototype preXursor
+const owned = () => sim.ownedItems();
+const TLETTER = 'SMPX'; // Salvaged Mil-Spec Prototype preXursor
+// Rough "how good is this part" for the bot: weighted stats, +25% per effect.
+const SCORE_W = { atk: 1, hp: 0.2, def: 3, regen: 3, spd: 1, crit: 1, find: 0.5, scrap: 0.5, xp: 0.5 };
+function itemScore(it) {
+  const st = itemStats(it);
+  let t = 0;
+  for (const k in st) t += st[k] * (SCORE_W[k] || 0);
+  return t * (1 + 0.25 * it.fx.length);
+}
 
 // Best parts per slot by score, then the arm that wins fastest against `lvl` (null = score only).
 function bestGear(lvl) {
@@ -94,14 +108,13 @@ function gateStep(t) {
 
 function botCheck(t) {
   gateStep(t);
-  state.autoSalvage = 1; // auto-salvage Junk
   const onBoss = stageOf(state.lvl) === 10;
   const frontier = state.maxLvl;
 
   if (!onBoss) {
     // Farm set: best part per slot by score.
     const farm = bestGear(null);
-    for (const slot in SLOTS) if (farm[slot] && state.equipped[slot] !== farm[slot]) sim.equip(farm[slot].id);
+    for (const slot in SLOTS) if (farm[slot] && state.equipped[slot] !== farm[slot].id) sim.equip(farm[slot].id);
     sim.saveLoadout(0);
     state.loadouts[0].name = 'Farm';
     state.loadouts[0].trigger = 'normal';
@@ -117,16 +130,10 @@ function botCheck(t) {
 
   // Upgrades: cheapest first while affordable.
   for (;;) {
-    const eq = Object.values(state.equipped).filter(Boolean).sort((a, b) => upgradeCost(a) - upgradeCost(b))[0];
+    const eq = Object.values(sim.equippedItems()).filter(Boolean).sort((a, b) => upgradeCost(a) - upgradeCost(b))[0];
     if (!eq || upgradeCost(eq) > state.scrap) break;
     sim.upgrade(eq.slot);
   }
-
-  // Cargo hygiene: drop Commons, then the weakest unprotected parts above 24.
-  sim.salvageBelow(1);
-  const keep = sim.loadoutIds();
-  const extra = state.inv.filter(it => !keep.has(it.id)).sort((a, b) => itemScore(a) - itemScore(b));
-  while (state.inv.length > 24 && extra.length) sim.salvage(extra.shift().id);
 
 }
 
@@ -138,7 +145,7 @@ function simulate(policyName) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { escapes: 0, drops: 0, newParts: 0, precursors: [], now: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -150,7 +157,8 @@ function simulate(policyName) {
     policy: policyName, hours: +(t / 3600).toFixed(2), maxStage: state.maxLvl,
     where: `${zoneOf(state.maxLvl) + 1}-${stageOf(state.maxLvl)}`, level: state.level,
     scrap: Math.round(state.scrap), deaths: state.deaths, escapes: run.escapes,
-    gear: Object.keys(SLOTS).map(k => state.equipped[k] ? RLETTER[state.equipped[k].r] + '+' + state.equipped[k].up : '-').join(' '),
+    gear: Object.keys(SLOTS).map(k => { const it = sim.item(state.equipped[k]); return it ? `${TLETTER[it.tier]}${it.stars}+${it.up}` : '-'; }).join(' '),
+    parts: Object.keys(state.parts).length, drops: run.drops,
   });
   const progress = () => {
     if (state.maxLvl === lastMax && !run.finished) return;
@@ -159,7 +167,7 @@ function simulate(policyName) {
       // Counterfactual: the gear we had when we got stuck, at today's drone level.
       const levelsAlone = !g.okAtStart && sim.fightEstimate(g.stage, sim.calcStats(g.gear, state.level)).ok;
       const before = new Set(Object.values(g.gear).filter(Boolean).map(it => it.id));
-      const newParts = Object.values(state.equipped).filter(it => it && !before.has(it.id)).length;
+      const newParts = Object.values(state.equipped).filter(id => id && !before.has(id)).length;
       run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, okAtStart: g.okAtStart, farmed: g.farmed });
       run.gate = null;
     }
@@ -182,6 +190,7 @@ function simulate(policyName) {
       while (nextReport <= t) { record(); nextReport += REPORT_MIN * 60; }
       continue;
     }
+    run.now = t;
     if (t >= nextCheck) { botCheck(t); nextCheck = t + pol.check; }
     sim.tick(TICK);
     t += TICK;
@@ -205,9 +214,9 @@ for (const p of chosen) {
   results.push(r);
   if (!args.quiet) {
     console.log(`\n=== ${p} · ${HOURS}h · seed ${SEED} · ${r.ms} ms ===`);
-    console.log('hours  stage  lvl     scrap  deaths esc  gear (chassis arm core sensor utility)');
+    console.log('hours  stage  lvl     scrap  deaths esc  parts drops  gear (chassis arm core sensor utility: tier★+up)');
     for (const row of r.rows) {
-      console.log(`${String(row.hours).padStart(5)}  ${row.where.padEnd(5)}  ${String(row.level).padStart(3)}  ${fmt(row.scrap).padStart(8)}  ${String(row.deaths).padStart(6)} ${String(row.escapes).padStart(3)}  ${row.gear}`);
+      console.log(`${String(row.hours).padStart(5)}  ${row.where.padEnd(5)}  ${String(row.level).padStart(3)}  ${fmt(row.scrap).padStart(8)}  ${String(row.deaths).padStart(6)} ${String(row.escapes).padStart(3)}  ${String(row.parts).padStart(5)} ${String(row.drops).padStart(5)}  ${row.gear}`);
     }
     for (const w of r.walls) console.log(`  🧱 wall at ${stageName(w.stage)}: ${fmtTime(w.dur)}${w.open ? ' (still stuck at end)' : ''} from ${fmtTime(w.from)}`);
   }
@@ -219,7 +228,9 @@ for (const r of results) {
   const longest = r.gates.reduce((m, g) => Math.max(m, g.dur), 0);
   const byLevels = r.gates.filter(g => g.levelsAlone).length;
   const luck = r.gates.filter(g => g.okAtStart).length;
-  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
+  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes`);
+  const tEnd = r.finished ? r.t : HOURS * 3600;
+  console.log(`  parts: ${r.drops} drops (one per ${fmtTime(tEnd / Math.max(1, r.drops))}), ${r.newParts} of ${Object.keys(PARTS).length - 1} found · Precursors: ${r.precursors.map(x => `${PARTS[x.id].name} @${fmtTime(x.t)}`).join(', ') || 'none'}`);
   if (args.quiet) continue;
   for (const g of r.gates) {
     console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);

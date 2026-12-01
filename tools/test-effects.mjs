@@ -7,6 +7,17 @@ import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
 import { on } from '../src/events.js';
 import { mulberry32 } from '../src/util.js';
+import { PARTS } from '../src/parts.js';
+
+// Test parts live in the real catalog (the game only equips catalog parts) under '__test…' ids.
+let testN = 0;
+function testPart(slot, fx, extra = {}) {
+  const id = `__test${testN++}`;
+  PARTS[id] = { id, zone: 0, from: 'starter', slot, tier: 0, name: 'Test ' + slot, flavor: '', fx, ...(slot === 'arm' ? { dmg: 'kinetic' } : {}), ...extra };
+  state.parts[id] = { stars: 1, copies: 0, up: 0 };
+  state.equipped[slot] = id;
+  return id;
+}
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -19,18 +30,17 @@ const events = [];
 for (const ev of ['hit', 'dot', 'status', 'statusEnd', 'hurt']) on(ev, x => events.push({ ev, ...(typeof x === 'object' ? x : { v: x }) }));
 
 // A fresh game at `lvl` with one arm carrying `fx`, a huge HP pool, and a fixed enemy.
-function setup(fx = [], { lvl = 5, crit = 0 } = {}) {
+function setup(fx = [], { lvl = 5 } = {}) {
   setState(newState());
   sim.setRng(mulberry32(7));
   state.lvl = state.maxLvl = lvl;
-  state.equipped.arm = { id: 1, slot: 'arm', r: 0, lvl: 1, up: 0, dmg: 'kinetic', name: 'Test Arm', stats: { atk: 3 }, fx };
+  testPart('arm', fx);
   sim.resetRuntime();
   sim.spawn();
   const e = sim.rt.enemy;
   e.hp = e.maxHp = 1e12;               // never dies
   sim.rt.hp = 1e12;
   events.length = 0;
-  if (!crit) state.equipped.sensor = null;
   return e;
 }
 const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK); };
@@ -96,7 +106,7 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
   check('onHit: burnOnHit 100% burns, scaled from the hit', events.some(x => x.ev === 'dot'));
 
   const e = setup([{ id: 'stunOnCrit', v: 1 }]);
-  state.equipped.sensor = { id: 2, slot: 'sensor', r: 0, lvl: 1, up: 0, name: 'Test Lens', stats: { crit: 100 } };
+  testPart('sensor', [{ id: 'critAdd', v: 100 }]);
   run(6);              // crit is capped at 75%, so allow a few attacks
   check('onCrit: stunOnCrit stuns on a crit', events.some(x => x.ev === 'status' && x.id === 'stun'));
 
@@ -119,7 +129,7 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
 {
   setup([{ id: 'atkPct', v: 20 }]);
   const one = sim.calcStats().atk;
-  state.equipped.core = { id: 3, slot: 'core', r: 0, lvl: 1, up: 0, name: 'Test Core', stats: {}, fx: [{ id: 'atkPct', v: 25 }] };
+  testPart('core', [{ id: 'atkPct', v: 25 }]);
   const s = sim.calcStats();
   check('Stacking: values add (+20% and +25% = +45%)', near(s.atk / (one / 1.2), 1.45, 1e-9) && s.fx.length === 1);
 }
@@ -130,7 +140,7 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
   const lvl = 15;
   const base = sim.fightEstimate(lvl, sim.calcStats()).ttk;
   for (const id of ['shockOnHit', 'burnOnHit', 'discharge']) {
-    state.equipped.arm.fx = [{ id, v: id === 'discharge' ? 150 : 25 }];
+    testPart('arm', [{ id, v: id === 'discharge' ? 150 : 25 }]);
     const t = sim.fightEstimate(lvl, sim.calcStats()).ttk;
     check(`Estimate: ${id} shortens the expected fight`, t < base, `${base.toFixed(1)}s → ${t.toFixed(1)}s`);
   }
@@ -186,7 +196,7 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
 {
   const { PARTS, TIERS, AFFIXES, ELITE_AFFIXES, affixPool } = await import('../src/parts.js');
   const { ZONES, EFFECTS } = await import('../src/data.js');
-  const parts = Object.values(PARTS);
+  const parts = Object.values(PARTS).filter(p => !p.id.startsWith('__test') && p.from !== 'starter');
   const byTier = TIERS.map((_, i) => parts.filter(p => p.tier === i).length);
   check('Catalog: ~40 parts', parts.length >= 38 && parts.length <= 48, `${parts.length} parts, by tier ${byTier.join('/')}`);
   check('Catalog: one Precursor per boss', ZONES.every((_, z) => parts.filter(p => p.zone === z && p.tier === 3 && p.from === 'boss').length === 1) && byTier[3] === ZONES.length);
@@ -199,6 +209,31 @@ const run = secs => { for (let t = 0; t < secs - 1e-9; t += TICK) sim.tick(TICK)
   check('Catalog: every boss weakness has an earlier, non-Precursor arm', gateOk.every(Boolean), gateOk.map((ok, i) => `${ZONES[i].boss.name} ${ok ? '✔' : '✖'}`).join(', '));
   check('Affixes: every pool entry exists', ZONES.every((_, z) => Object.keys(affixPool(z)).every(k => AFFIXES[k])));
   check('Affixes: all effects exist', [...Object.values(AFFIXES), ...Object.values(ELITE_AFFIXES)].every(a => EFFECTS[a.effect]));
+}
+
+// ---- Drops and stars ----
+{
+  const { MAX_STARS, starCopies, DRY_MAX, PRE_PITY, precursorOf } = await import('../src/parts.js');
+  setState(newState());
+  sim.setRng(mulberry32(3));
+  const kinds = [];
+  for (let i = 0; i < 12; i++) kinds.push(sim.grantPart('dustBin', true));
+  check('Stars: first drop is new, then copies fill stars', kinds[0] === 'new' && kinds.filter(k => k === 'star').length === 4 && state.parts.dustBin.stars === MAX_STARS,
+    kinds.join(' '));
+  check('Stars: ★2–★5 take 1+2+3+4 copies', kinds.slice(1, 11).join(' ') === 'star copy star copy copy star copy copy copy star');
+  check('Stars: copies after ★5 become scrap', kinds[11] === 'scrap' && state.scrap > 0);
+  check('Stars: Precursors need half the copies', starCopies(PARTS.leviathanCoil, 4) === 2 && starCopies(PARTS.dustBin, 4) === 4);
+  const lo = sim.item('dustBin');
+  check('Stars: ★5 raises the effect by 60%', lo.fx[0].v === Math.round(PARTS.dustBin.fx[0].v * 1.6 * 10) / 10);
+
+  setState(newState());
+  sim.setRng(() => 0.999);                          // never lucky
+  let got = [];
+  for (let i = 0; i < DRY_MAX; i++) got.push(...sim.rollDrops({ lvl: 3, boss: false, name: 'Rust Rat' }));
+  check('Bad luck: a normal drop is guaranteed by kill DRY_MAX', got.length === 1 && PARTS[got[0]].from === 'Rust Rat', `${got.length} drop(s) in ${DRY_MAX} kills`);
+  got = [];
+  for (let i = 0; i < PRE_PITY; i++) got.push(...sim.rollDrops({ lvl: 20, boss: true, name: 'Tunnel Leviathan' }));
+  check('Pity: the Precursor is guaranteed by boss kill PRE_PITY', got.length === 1 && got[0] === precursorOf(1).id, got.join(', '));
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');

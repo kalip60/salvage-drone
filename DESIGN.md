@@ -7,23 +7,23 @@ Inspiration: Super Turtle Idle (single hero, auto-combat, loot rarities, garden,
 
 ## MVP scope
 
-Only the core loop: **auto-fight → loot parts → equip or salvage → spend scrap upgrading parts → push deeper stages.**
+Only the core loop: **auto-fight → find named parts → equip, collect stars → spend scrap upgrading parts → push deeper stages.**
 No garden or outpost in the MVP — those live under "Later ideas". No prestige/reset at all for now
 (see *Progression*).
 
 ```
-fight (auto) ──► scrap + XP + parts ──► equip best parts / salvage the rest
-     ▲                                              │
-     └──── stronger drone pushes deeper ◄── upgrade equipped parts with scrap
+fight (auto) ──► scrap + XP + rare named parts ──► equip / copies add stars
+     ▲                                                  │
+     └──── stronger drone pushes deeper ◄──── upgrade equipped parts with scrap
 ```
 
 ## Resources
 
 | Resource | Icon | Source | Spent on |
 |---|---|---|---|
-| Scrap | 🔩 | kills, salvaging parts | upgrading equipped parts (+10% stats per level) |
-| XP | — | kills | drone level (base stat growth) |
-| Parts | — | loot drops | equipment |
+| Scrap | 🔩 | kills, copies of ★5 parts | upgrading equipped parts (+10% stats per level) |
+| XP | — | kills | drone level (base stat growth, +10% HP/ATK per level) |
+| Parts | — | rare drops (one every few minutes) | equipment; copies add stars |
 
 ## Drone
 
@@ -44,10 +44,23 @@ Swapping arms for a tough stage or boss is the main tactical decision.
 
 ⚙️ Kinetic · 🔥 Thermal · ⚡ Electric · 🧪 Corrosive · 📡 Signal
 
-### Rarity
+### Named parts (`src/parts.js`)
 
-Junk → Common → Refurbished → Military → Prototype → Precursor (stat multiplier ×1 … ×4.5).
-Higher tiers drop more often in later zones and from bosses.
+45 hand-made parts plus the starter arm. Each is the same item every time it drops: fixed name,
+flavor line, slot, tier, item level (its source's stage 8, or boss stage + 6) and **effect** (see
+`EFFECTS` in data.js — statuses, procs, pulses, blocks, rule-breakers). Each enemy drops 2 parts, each
+boss 3 (one Precursor).
+
+**Tiers** (fixed per part, no rarity roll): Salvaged ×1.2 · Mil-Spec ×1.8 · Prototype ×2.5 ·
+Precursor ×3.4 stats. Prototype and Precursor parts only come from bosses.
+
+**Drops:** 1.5% per normal kill (× Loot Find), guaranteed after 120 dry kills; bosses 12% (× Loot
+Find) for a Mil-Spec/Prototype part plus a separate Precursor roll (1% → 3% with mastery, guaranteed
+by the 40th kill since the last one). The first drop of a part shows a **reveal card**.
+
+**Stars:** a copy adds toward the next star — ★2/★3/★4/★5 take 1/2/3/4 copies (Precursor: half).
+Each star past ★1 adds +15% to the part's effect. Copies past ★5 become scrap. No cargo hold, no
+salvage: you own one of each part. Affixes, crates and re-forge are Phase 3 build steps 4–6.
 
 ## World
 
@@ -65,27 +78,29 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
   damage type, upgrade. There is no prestige/reset loop for now.
 - **Full run = all current content.** The goal is clearing every zone that exists; that run gets
   longer as zones and systems are added.
-- **Boss signature parts:** each boss can drop two named parts with a perk (e.g. *Warlord's Blade* —
-  ⚡ arm, +25% damage vs bosses). They're an extra drop (10–33% per kill), at least Military.
-- **Mastery:** kills per boss; tiers at 1/5/10/25 kills raise boss rarity odds and signature chance.
-- **Boss drops are +6 item levels** above the boss stage, so the previous boss is the place to gear
-  up for the next gate. Drone levels add little (+5% HP/ATK per level); parts carry the power.
+- **Boss parts** are +6 item levels above the boss stage. Every boss's weakness is on an earlier,
+  non-Precursor arm, so there is always a way through a gate.
+- **Mastery:** kills per boss; tiers at 1/5/10/25 kills raise that boss's Precursor chance.
+- **Levels carry steady progress** (+10% HP/ATK per level, XP curve ×1.12); parts come rarely and
+  make the big jumps.
 - **🔁 Farm mode:** repeat any cleared stage or beaten boss (3 s boss respawn, no retreat on escape).
-  The wall hint names a farm target (the boss that drops the arm type the wall is weak to).
-- Pacing: a full run of today's content is **~2 h of active play** (idle targets still to be set).
+  At a boss wall without an arm of its weakness, the hint names where to farm one.
+- Pacing: a full run of today's content is **~2–2½ h of active play** (sim, seeds 1–3), ~10 h for a
+  tab-open idle player and ~12 h for a 15-min-every-4-h player.
 
 ## Loadouts
 
 Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can
 auto-switch on *normal* or *boss* stages, so a "Boss" set with the right arm swaps in by itself.
-Parts used by a set are protected from bulk salvage.
+Sets store part ids.
 
 ## Offline & saves
 
 Offline time (8 h cap) farms at 50% efficiency: a beaten boss in farm mode (if the drone beats it
-inside the timer — incl. signature parts and mastery), otherwise the current stage or the one before a boss:
-scrap, XP and parts (best ones kept, the rest salvaged). No stage progress offline.
-Saves are versioned (`v`) with migrations, and can be exported/imported as an `SD1:…` string.
+inside the timer — incl. Precursor rolls and mastery), otherwise the current stage or the one before a boss:
+scrap, XP and parts (every kill rolls drops; new parts, stars and copies are listed on return). No
+stage progress offline. Saves are versioned (`v`) and can be exported/imported as an `SD1:…` string.
+Saves from before named parts (v < 4) are not migrated: the game starts fresh.
 
 | # | Zone | Enemies | Boss |
 |---|---|---|---|
@@ -101,7 +116,6 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
 - **Set bonuses, boss traits, mid-zone elites** (Phase 2 step 6).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
-- **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.
 - **Story logs:** short terminal entries found in each zone about what happened to the city.
 - **Endless zones** after the Reactor, scaling forever.

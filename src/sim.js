@@ -1,13 +1,16 @@
-// The simulation: combat, loot, inventory, progression. Pure logic — no DOM.
+// The simulation: combat, loot, parts, progression. Pure logic — no DOM.
 // Side effects the player should see are announced with emit(); see events.js.
 
 import {
-  DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, OFFLINE_CAP,
+  DMG, ZONES, MAX_LVL, KILLS_PER_STAGE, OFFLINE_CAP,
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
-  killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
+  killScrap, xpNeeded, upgradeCost, itemStats, droneHp, droneAtk, MASTERY_NAMES, masteryTier,
   EFFECTS, STATUSES, DOT_TICK, STUN_BOSS_MULT,
 } from './data.js';
+import {
+  PARTS, TIERS, partItem, isPrecursor, dropPool, precursorOf, starCopies, copyScrap, MAX_STARS,
+  DROP_CHANCE, DRY_MAX, BOSS_DROP, PRE_CHANCE, PRE_PITY,
+} from './parts.js';
 import { state } from './state.js';
 import { emit } from './events.js';
 import { fmt } from './util.js';
@@ -37,45 +40,19 @@ function rollIndex(chances) {
   return chances.length - 1;
 }
 
-// Roll one part from the stage's loot table. `slot` forces the slot (arm type still follows the table).
-// `tier` is the boss mastery tier for boss stages.
-export function makeItem(lvl, slot, tier = 0) {
-  const table = lootTable(lvl, tier);
-  const pool = slot ? table.parts.filter(p => p.slot === slot) : table.parts;
-  const tot = pool.reduce((a, p) => a + p.chance, 0);
-  const kind = pool[rollIndex(pool.map(p => p.chance / tot))];
-  const r = rollIndex(table.rarities);
-  const rar = RARITIES[r];
-  const il = partLevel(lvl);
-  const base = SLOTS[kind.slot].stats(il);
-  const stats = {};
-  for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
-  const item = { id: state.nextId++, slot: kind.slot, r, lvl: il, up: 0, stats };
-  let noun;
-  if (kind.dmg) {
-    item.dmg = kind.dmg;
-    noun = pick(ARM_NAMES[item.dmg]);
-  } else noun = pick(SLOTS[kind.slot].nouns);
-  item.name = `${pick(rar.prefix)} ${noun}`;
-  return item;
-}
-
-// A boss signature part: fixed name, slot and perk; stats like a boss drop, at least Military.
-export function makeSignature(key, lvl, tier = 0) {
-  const sig = SIGNATURES[key];
-  const r = Math.max(SIG_MIN_RARITY, rollIndex(lootTable(lvl, tier).rarities));
-  const il = partLevel(lvl);
-  const base = SLOTS[sig.slot].stats(il);
-  const stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[r].mult * SIG_STAT_MULT * rand(0.9, 1.1);
-  const item = { id: state.nextId++, slot: sig.slot, r, lvl: il, up: 0, stats, sig: key, name: sig.name };
-  if (sig.dmg) item.dmg = sig.dmg;
-  return item;
+// Owned parts as items (see parts.js partItem). `item(id)` is null for parts you don't own.
+export const item = id => (id && state.parts[id] ? partItem(id, state.parts[id]) : null);
+export const ownedItems = () => Object.keys(state.parts).map(item);
+export function equippedItems() {
+  const out = {};
+  for (const slot in state.equipped) out[slot] = item(state.equipped[slot]);
+  return out;
 }
 
 // Starting kit: a junk arm so the first fights feel snappy.
 export function giveStarterKit() {
-  state.equipped.arm = { id: state.nextId++, slot: 'arm', r: 0, lvl: 1, up: 0, dmg: 'kinetic', name: 'Bent Nail Driver', stats: { atk: 3 } };
+  state.parts.nailDriver = { stars: 1, copies: 0, up: 0 };
+  state.equipped.arm = 'nailDriver';
 }
 
 // ============================================================
@@ -84,7 +61,7 @@ export function giveStarterKit() {
 // Drone stats from level + parts. Both default to the live state; the simulator passes other gear
 // to ask "what if". `s.fx` lists the active effects: [{ id, def, v }], one entry per effect with the
 // values of every equipped part that has it added together.
-export function calcStats(equipped = state.equipped, level = state.level) {
+export function calcStats(equipped = equippedItems(), level = state.level) {
   const L = level;
   const s = {
     hp: droneHp(L), atk: droneAtk(L), def: 1 + (L - 1) * 0.5,
@@ -111,13 +88,8 @@ export function calcStats(equipped = state.equipped, level = state.level) {
   return s;
 }
 
-// The effects a part brings: [{ id, v }] — its own `fx` list (Phase 3 named parts) plus a boss
-// signature's effect.
-export function itemEffects(it) {
-  const out = it.fx ? [...it.fx] : [];
-  if (it.sig) { const g = SIGNATURES[it.sig]; out.push({ id: g.effect, v: g.value }); }
-  return out;
-}
+// The effects a part brings: [{ id, v }] (already scaled by its stars).
+export const itemEffects = it => it.fx || [];
 
 // ============================================================
 //  Enemies & combat
@@ -354,14 +326,12 @@ function onKill(s, e) {
     state.mastery[z] = (state.mastery[z] || 0) + 1;
     log(`${e.icon} <b>${e.name}</b> destroyed! +${fmt(scrap)} 🔩`, 'big');
     const nt = masteryTier(state.mastery[z]);
-    if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
+    if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better Precursor odds`, 'big'); emit('mastery', z, nt); }
   }
   emit('kill', e);
   gainXp(xp);
 
-  const table = lootTable(e.lvl, tier);
-  if (rng() < dropChanceWith(table, s.find)) addLoot(makeItem(e.lvl, undefined, tier));
-  if (table.sigChance && rng() < table.sigChance) addLoot(makeSignature(pick(table.sigs), e.lvl, tier));
+  for (const id of rollDrops(e, tier, s.find)) grantPart(id);
 
   state.kills++;
   if (state.kills >= (e.boss ? 1 : KILLS_PER_STAGE)) stageCleared(e);
@@ -472,99 +442,108 @@ export function stopFarm() {
   log('🔁 Farming stopped');
 }
 
-// Where to farm to get past a wall at `lvl`: the most recent beaten boss that drops arms of the type
-// the wall boss is weak to (≥ 10% of its drops), else the most recent beaten boss, else stage 9 of
-// the wall's zone. Returns { lvl, dmg, armChance, sig } or null.
+// Where to farm to get past a wall at `lvl`. If the wall is a boss and you don't own an arm of the
+// type it's weak to, the latest cleared source of such an arm (a beaten boss, or a cleared stage of
+// that enemy's zone). Otherwise the most recent beaten boss, else stage 9 of the wall's zone.
+// Returns { lvl, dmg, part } (part = the arm to hunt, or null) or null.
 export function farmTarget(lvl) {
   if (!lvl) return null;
   const z = zoneOf(lvl);
   const weak = stageOf(lvl) === 10 ? ZONES[z].boss.weak : null;
-  const armChance = l => weak ? (lootTable(l).parts.find(p => p.slot === 'arm' && p.dmg === weak) || { chance: 0 }).chance : 0;
-  const bosses = [];
+  const sourceLvl = p => {
+    if (p.from === 'boss') { const bl = p.zone * 10 + 10; return bl !== lvl && isCleared(bl) ? bl : 0; }
+    for (let st = Math.min(lvl - 1, p.zone * 10 + 9); st > p.zone * 10; st--) if (isCleared(st)) return st;
+    return 0;
+  };
+  if (weak && !ownedItems().some(it => it.dmg === weak)) {
+    const arms = Object.values(PARTS).filter(p => p.slot === 'arm' && p.dmg === weak && !isPrecursor(p) && sourceLvl(p))
+      .sort((a, b) => sourceLvl(b) - sourceLvl(a));
+    if (arms.length) return { lvl: sourceLvl(arms[0]), dmg: weak, part: arms[0].id };
+  }
   for (let zz = z; zz >= 0; zz--) {
     const bl = zz * 10 + 10;
-    if (bl !== lvl && isCleared(bl)) bosses.push(bl);
+    if (bl !== lvl && isCleared(bl)) return { lvl: bl, dmg: null, part: null };
   }
-  const sigArm = l => Object.keys(SIGNATURES).find(k => SIGNATURES[k].zone === zoneOf(l) && SIGNATURES[k].dmg === weak) || null;
-  const good = weak && bosses.find(l => armChance(l) >= 0.1);
-  if (good) return { lvl: good, dmg: weak, armChance: armChance(good), sig: sigArm(good) };
-  if (bosses.length) return { lvl: bosses[0], dmg: null, armChance: 0, sig: null };
   const st9 = z * 10 + 9;
-  if (st9 !== lvl && isCleared(st9)) return { lvl: st9, dmg: weak, armChance: armChance(st9), sig: null };
+  if (st9 !== lvl && isCleared(st9)) return { lvl: st9, dmg: null, part: null };
   return null;
 }
 
 // ============================================================
-//  Inventory actions
+//  Parts: drops, stars, equip, upgrade
 // ============================================================
-function addLoot(it) {
-  const rar = RARITIES[it.r];
-  if (it.r < state.autoSalvage && !it.sig) {
-    state.scrap += salvageValue(it); state.salvaged++;
-    return;
+// Roll what a kill drops: a list of part ids (usually empty). Updates bad-luck counters.
+// `e` needs { lvl, boss, name }; `tier` is the boss's mastery tier at the time of the kill.
+export function rollDrops(e, tier = 0, find = 0) {
+  const z = zoneOf(e.lvl), out = [];
+  const pickFrom = pool => pool.length ? pool[rollIndex(pool.map(x => x.chance))].part.id : null;
+  if (e.boss) {
+    const pre = precursorOf(z);
+    state.pity[z] = (state.pity[z] || 0) + 1;
+    if (pre && (state.pity[z] >= PRE_PITY || rng() < PRE_CHANCE[tier])) { out.push(pre.id); state.pity[z] = 0; }
+    if (rng() < Math.min(1, BOSS_DROP * (1 + find / 100))) out.push(pickFrom(dropPool(z, 'boss')));
+  } else {
+    state.dry++;
+    if (state.dry >= DRY_MAX || rng() < Math.min(1, DROP_CHANCE * (1 + find / 100))) {
+      state.dry = 0;
+      out.push(pickFrom(dropPool(z, e.name)));
+    }
   }
-  if (state.inv.length >= INV_MAX && it.sig) {
-    // Never lose a signature part to a full cargo hold: salvage the weakest ordinary part instead.
-    const keep = loadoutIds();
-    const victim = state.inv.filter(x => !x.sig && !keep.has(x.id)).sort((a, b) => a.r - b.r || itemScore(a) - itemScore(b))[0];
-    if (victim) { log(`Cargo full — salvaged ${victim.name} to make room`, 'bad'); salvage(victim.id); }
+  return out.filter(Boolean);
+}
+
+// Add one drop of a part. Returns what happened: 'new' | 'copy' | 'star' | 'scrap'.
+// `quiet` skips the log (offline progress summarises instead).
+export function grantPart(id, quiet = false) {
+  const p = PARTS[id], tier = TIERS[p.tier];
+  const name = `<span style="color:${tier.color}">${p.name}</span>`;
+  state.partDrops++;
+  let own = state.parts[id], kind;
+  if (!own) {
+    own = state.parts[id] = { stars: 1, copies: 0, up: 0 };
+    kind = 'new';
+    if (!quiet) log(`✨ New part: ${name} <span class="muted">${tier.name} ${p.slot}</span>`, 'big');
+  } else if (own.stars >= MAX_STARS) {
+    const v = copyScrap(p);
+    state.scrap += v;
+    kind = 'scrap';
+    if (!quiet) emit('salvage', 2);
+    if (!quiet) log(`📦 ${name} copy — already ★${MAX_STARS}, recycled for +${fmt(v)} 🔩`, 'loot');
+  } else {
+    own.copies++;
+    if (own.copies >= starCopies(p, own.stars)) {
+      own.stars++; own.copies = 0; kind = 'star';
+      if (!quiet) log(`⭐ ${name} reached <b>★${own.stars}</b>`, 'big');
+    } else {
+      kind = 'copy';
+      if (!quiet) log(`📦 ${name} copy · ★${own.stars} (${own.copies}/${starCopies(p, own.stars)} to next star)`, 'loot');
+    }
   }
-  if (state.inv.length >= INV_MAX) {
-    const v = salvageValue(it); state.scrap += v; state.salvaged++;
-    log(`Cargo full — auto-salvaged ${it.name} (+${fmt(v)} 🔩)`, 'bad');
-    return;
-  }
-  state.inv.push(it);
-  emit('loot', it);
-  if (it.sig) log(`✦ Signature part: <span style="color:${rar.color}">${it.name}</span> <span class="muted">${rar.name} · L${it.lvl}</span>`, 'big');
-  else log(`📦 <span style="color:${rar.color}">${it.name}</span> <span class="muted">${rar.name} · L${it.lvl}</span>`, 'loot');
+  emit('loot', item(id), kind);
+  if (kind === 'new') emit('newPart', id);
+  return kind;
 }
 
 const clampHp = () => { rt.hp = Math.min(rt.hp, calcStats().hp); };
 
 export function equip(id) {
-  const idx = state.inv.findIndex(i => i.id === id);
-  if (idx < 0) return;
-  const it = state.inv[idx];
-  const old = state.equipped[it.slot];
-  state.equipped[it.slot] = it;
-  if (old) state.inv[idx] = old; else state.inv.splice(idx, 1);
+  if (!state.parts[id]) return;
+  state.equipped[PARTS[id].slot] = id;
   clampHp();
 }
 export function unequip(slot) {
-  const it = state.equipped[slot];
-  if (!it || state.inv.length >= INV_MAX) return;
+  if (!state.equipped[slot]) return;
   state.equipped[slot] = null;
-  state.inv.push(it);
   clampHp();
 }
-export function salvage(id) {
-  const idx = state.inv.findIndex(i => i.id === id);
-  if (idx < 0) return;
-  state.scrap += salvageValue(state.inv[idx]);
-  state.salvaged++;
-  state.inv.splice(idx, 1);
-  emit('salvage', 2);
-}
-export function salvageBelow(r) {
-  let total = 0, n = 0;
-  const keep = loadoutIds();
-  state.inv = state.inv.filter(it => {
-    if (it.r <= r && !keep.has(it.id)) { total += salvageValue(it); n++; return false; }
-    return true;
-  });
-  state.scrap += total;
-  state.salvaged += n;
-  if (n) { log(`♻️ Salvaged ${n} parts for ${fmt(total)} 🔩`); emit('salvage', Math.min(6, n)); }
-}
 export function upgrade(slot) {
-  const it = state.equipped[slot];
+  const it = item(state.equipped[slot]);
   if (!it) return;
   const c = upgradeCost(it);
   if (state.scrap < c) return;
   state.scrap -= c;
-  it.up++;
-  log(`🔧 ${it.name} upgraded to <b>+${it.up}</b>`);
+  state.parts[it.id].up++;
+  log(`🔧 ${it.name} upgraded to <b>+${it.up + 1}</b>`);
 }
 
 // ============================================================
@@ -579,10 +558,9 @@ export function loadoutIds() {
 export const loadoutsUsing = id => state.loadouts.filter(l => Object.values(l.parts).includes(id));
 export const loadoutEmpty = i => Object.values(state.loadouts[i].parts).every(id => id == null);
 
-const findOwned = id =>
-  state.inv.find(it => it.id === id) || Object.values(state.equipped).find(it => it && it.id === id) || null;
+const findOwned = id => state.parts[id] || null;
 
-// Slots whose saved part no longer exists (salvaged since the set was saved).
+// Slots whose saved part isn't owned (only possible with hand-edited saves).
 export function loadoutMissing(i) {
   const l = state.loadouts[i];
   return Object.keys(l.parts).filter(k => l.parts[k] != null && !findOwned(l.parts[k]));
@@ -590,7 +568,7 @@ export function loadoutMissing(i) {
 
 export function saveLoadout(i) {
   const l = state.loadouts[i];
-  for (const k in l.parts) l.parts[k] = state.equipped[k] ? state.equipped[k].id : null;
+  for (const k in l.parts) l.parts[k] = state.equipped[k] || null;
   state.activeLoadout = i;
   log(`💾 Saved current parts to <b>${l.name}</b>`);
 }
@@ -599,8 +577,8 @@ export function applyLoadout(i, quiet = false) {
   const l = state.loadouts[i];
   for (const k in l.parts) {
     const id = l.parts[k];
-    if (id == null || (state.equipped[k] && state.equipped[k].id === id)) continue;
-    if (state.inv.some(it => it.id === id)) equip(id);
+    if (id == null || state.equipped[k] === id) continue;
+    if (state.parts[id]) equip(id);
   }
   state.activeLoadout = i;
   if (!quiet) log(`🔁 Switched to <b>${l.name}</b>`);
@@ -627,11 +605,12 @@ function autoSwitchLoadout() {
 // ============================================================
 // Offline time farms at 50% efficiency: scrap, XP and parts, no stage progress. What it farms:
 //  - a beaten boss in farm mode, if the drone would beat it inside the boss timer (incl. mastery
-//    and signature parts);
+//    and Precursor rolls);
 //  - otherwise the current stage, or the one before it on a boss stage.
+// Every kill rolls drops like online (up to OFFLINE_MAX_ROLLS kills; the rest give scrap and XP only).
 // Returns a summary for the welcome-back screen, or null if nothing happened.
 export const OFFLINE_RATE = 0.5;
-const OFFLINE_MAX_DROPS = 1000;
+const OFFLINE_MAX_ROLLS = 20000;
 
 export function offlineProgress(now = Date.now()) {
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
@@ -645,61 +624,34 @@ export function offlineProgress(now = Date.now()) {
   if (!est.ok) return null;
   const kills = Math.floor(elapsed / (est.ttk + (boss ? BOSS_RESPAWN : TRAVEL_TIME)) * OFFLINE_RATE);
   if (!kills) return null;
-  const scrap = kills * killScrap(lvl, boss) * (1 + s.scrap / 100);
+  const scrapBefore = state.scrap;
+  state.scrap += kills * killScrap(lvl, boss) * (1 + s.scrap / 100);
   const xp = kills * killXp(lvl, boss) * (1 + s.xp / 100);
   const lvBefore = state.level;
-  state.scrap += scrap;
   state.totalKills += kills;
   gainXp(xp);
 
-  // Parts: roll the drops (bosses: per kill, with mastery growing as we go), keep the best that fit
-  // in cargo — signature parts first — and salvage the rest.
-  const rolled = [];
   const z = zoneOf(lvl);
   const tierBefore = boss ? masteryTier(state.mastery[z] || 0) : 0;
-  if (boss) {
-    const n = Math.min(kills, OFFLINE_MAX_DROPS);
-    for (let i = 0; i < n; i++) {
-      const tier = masteryTier(state.mastery[z] || 0);
-      const table = lootTable(lvl, tier);
-      if (rng() < dropChanceWith(table, s.find)) rolled.push(makeItem(lvl, undefined, tier));
-      if (rng() < table.sigChance) rolled.push(makeSignature(pick(table.sigs), lvl, tier));
-      state.mastery[z] = (state.mastery[z] || 0) + 1;
+  const got = { new: [], star: [], copy: 0, scrap: 0 };
+  const rolls = Math.min(kills, OFFLINE_MAX_ROLLS);
+  for (let i = 0; i < rolls; i++) {
+    const e = boss ? { lvl, boss: true, name: ZONES[z].boss.name } : { lvl, boss: false, name: pick(ZONES[z].enemies).name };
+    const tier = boss ? masteryTier(state.mastery[z] || 0) : 0;
+    if (boss) state.mastery[z] = (state.mastery[z] || 0) + 1;
+    for (const id of rollDrops(e, tier, s.find)) {
+      const k = grantPart(id, true);
+      if (k === 'new') got.new.push(id);
+      else if (k === 'star') got.star.push(id);
+      else got[k]++;
     }
-    state.mastery[z] += kills - n;
-    state.bossKills += kills;
-  } else {
-    const expected = kills * dropChanceWith(lootTable(lvl), s.find);
-    const drops = Math.min(OFFLINE_MAX_DROPS, Math.floor(expected) + (rng() < expected % 1 ? 1 : 0));
-    for (let i = 0; i < drops; i++) rolled.push(makeItem(lvl));
   }
-  const candidates = [];
-  let salvagedScrap = 0, salvagedN = 0;
-  for (const it of rolled) {
-    if (it.r < state.autoSalvage && !it.sig) { salvagedScrap += salvageValue(it); salvagedN++; } else candidates.push(it);
-  }
-  candidates.sort((a, b) => !!b.sig - !!a.sig || b.r - a.r || itemScore(b) - itemScore(a));
-  // Signature parts that don't fit replace the weakest ordinary parts in cargo.
-  const sigCount = candidates.filter(it => it.sig).length;
-  if (sigCount > INV_MAX - state.inv.length) {
-    const keep = loadoutIds();
-    const victims = state.inv.filter(x => !x.sig && !keep.has(x.id)).sort((a, b) => a.r - b.r || itemScore(a) - itemScore(b))
-      .slice(0, sigCount - Math.max(0, INV_MAX - state.inv.length));
-    for (const v of victims) { salvagedScrap += salvageValue(v); salvagedN++; state.inv.splice(state.inv.indexOf(v), 1); }
-  }
-  const room = Math.max(0, INV_MAX - state.inv.length);
-  const kept = candidates.slice(0, room);
-  for (const it of candidates.slice(room)) { salvagedScrap += salvageValue(it); salvagedN++; }
-  state.inv.push(...kept);
-  for (const it of kept) emit('newItem', it);
-  state.scrap += salvagedScrap;
-  state.salvaged += salvagedN;
+  if (boss) { state.mastery[z] += kills - rolls; state.bossKills += kills; }
 
   return {
-    elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null,
+    elapsed, kills, scrap: state.scrap - scrapBefore, levels: state.level - lvBefore,
+    newParts: got.new, stars: [...new Set(got.star)], copies: got.copy, recycled: got.scrap,
     boss: boss ? ZONES[z].boss : null,
-    sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,
     farmFailed: !!(f && stageOf(f) === 10 && !boss),
   };

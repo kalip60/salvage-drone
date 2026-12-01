@@ -1,6 +1,7 @@
 // Procedural art: the drone SVG and the parallax zone backgrounds. Pure string builders.
 
-import { DMG, RARITIES, ZONES } from './data.js';
+import { DMG, ZONES } from './data.js';
+import { PARTS, TIERS } from './parts.js';
 import { state } from './state.js';
 import { mulberry32 } from './util.js';
 
@@ -38,12 +39,13 @@ export function droneSVG(o, uid) {
 </svg>`;
 }
 export function droneLook() {
-  const e = state.equipped;
+  const e = state.equipped, part = slot => (e[slot] && PARTS[e[slot]]) || null;
+  const color = (slot, dflt) => part(slot) ? TIERS[part(slot).tier].color : dflt;
   return {
-    accent: e.chassis ? RARITIES[e.chassis.r].color : '#ffb020',
-    eye: e.sensor ? RARITIES[e.sensor.r].color : '#5ee7ff',
-    arm: DMG[e.arm ? e.arm.dmg : 'kinetic'].color,
-    flame: e.core ? RARITIES[e.core.r].color : '#ffb347',
+    accent: color('chassis', '#ffb020'),
+    eye: color('sensor', '#5ee7ff'),
+    arm: DMG[part('arm') ? part('arm').dmg : 'kinetic'].color,
+    flame: color('core', '#ffb347'),
   };
 }
 

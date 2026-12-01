@@ -176,7 +176,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
+- **Hydroponics:** grow the last plants on Earth in a greenhouse; harvest sap to graft living perks onto parts; mutations (plan Phase 5).
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.

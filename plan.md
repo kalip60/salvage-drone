@@ -512,20 +512,84 @@ made outliers worse.
 ### Decisions
 - ✔️ **No stat buildings.** Weapon Bench, Armor Bay, Generator and Scrap Magnet are dropped. *(2026-12-01)*
 - ✔️ **Retune offers 2 random damage types; the player picks one.** *(2026-12-01)*
-- Comms Tower moves to Phase 6 (it unlocks Expeditions). Power/Generator is reconsidered with Phase 5
-  if plants need it.
+- Comms Tower moves to Phase 6 (it unlocks Expeditions). ~~Power/Generator is reconsidered with Phase 5
+  if plants need it.~~ Dropped: plants need no water/power resource (see Phase 5 decisions).
 
-## Phase 5 — Hydroponics (the heart of the theme)
+## Phase 5 — Hydroponics: grafts (the heart of the theme)
 
-"Keep the last plants on Earth alive." Slow, permanent progress — the long-term emotional anchor.
+"Keep the last plants on Earth alive." Real-time growth is the long-term emotional anchor and the
+"check back in a few hours" loop.
 
-- A small grid of plots (start 2×2, expand with scrap or rare drops). Plant seeds, they grow in real time (minutes →
-  hours), harvest for permanent % bonuses.
-- Seeds drop rarely from enemies; each zone drops its own species (Rust Moss, Sewer Lotus, Mall Fern,
-  Server Ivy, Glow Bloom…).
-- **Mutations:** adjacent plots of different species have a chance to cross into a hybrid seed.
-  Collectible "seed book" with silhouettes for undiscovered ones — great completionist hook.
-- Plants may need **water/power** from a new outpost building → ties Phase 4 and 5 together.
+**Why grafts, not flat %:** the old idea (harvests give permanent % bonuses) breaks principle 6, since
+waiting would break gates, and repeats the stat buildings Phase 4 dropped. Instead, a harvest gives
+**sap** that grafts a **living perk** onto a part: a choice about parts, like Retune, not a bigger
+number (principle 3). Graft strength scales with the part's item level, so it never outruns farming.
+
+### 5.1 Greenhouse + first seed
+- **Unlocks after boss 2 (Tunnel Leviathan).** The Hydroponics plot on the Outpost city view opens,
+  and the Leviathan's first kill **always drops a Sewer Lotus seed**. That way every player's first seed
+  arrives at unlock (the first boss kill already gives a log; this gives a seed). A battle-log line and
+  a one-off tip point at the greenhouse.
+- **Greenhouse interior screen:** tapping the building opens a side-on greenhouse instead of a flat
+  grid: a cracked glass roof with patched panels, flickering grow-lights, drip lines, and planter troughs
+  on a scrap-metal floor. Plots are troughs in a **2×2** layout (front row, back row), so neighbours are
+  easy to read. Plants draw in visible stages (sprout → growing → ready glow), hand-drawn SVG in the
+  Outpost palette (`src/outpost.js` style). Prototype in `prototypes/greenhouse.html` first.
+- **Plant → grow → harvest:** a seed takes 20–60 min (base species) in real time, also while offline at
+  full speed, outside the 8 h offline-loot cap. Harvest gives that species' **sap** (a small stack) and
+  usually its seed back, plus a chance at a spare.
+- **No death:** a plant left ready for 2× its grow time **goes to seed**. It drops a spare seed and resets
+  to a sprout. Neglecting it never punishes you (principle 4).
+
+### 5.2 Grafting (Workshop)
+- The Workshop gets a third tool, **🌿 Graft**. Spend sap to put a species' perk into a part's one
+  **graft socket**. A new graft replaces the old one, with a confirm step.
+- Perk strength = f(part item level), shown in the preview. Signature parts can't be grafted (decide in
+  tuning whether late-game opens this).
+- Grafted parts **show the plant on the drone** (moss on the chassis, ivy on the arm…), building on the
+  gear-built drone art.
+- Species and starting perks (numbers are first guesses, tune in 5.5):
+
+| Seed | Drops in | Perk idea |
+|---|---|---|
+| 🌿 Rust Moss | Suburb Ruins | Corrosive hits shred the target's armor (stacking −DEF) |
+| 🪷 Sewer Lotus | Flooded Metro | Heal a % of max HP on kill |
+| 🌱 Mall Fern | Dead Mall ("the plastic one was real") | + loot find or scrap gain |
+| 🍃 Server Ivy | Server Farm | Attack-speed burst after a crit |
+| 🌸 Glow Bloom | Reactor Zone | Thermal and crit damage burst |
+
+- Seeds besides the guaranteed Lotus drop rarely from their zone's enemies (more from elites and
+  bosses). Earlier zones' seeds are farmable after the unlock (Rust Moss from the Suburb).
+
+### 5.3 Mutations + seed book
+- When a plant is harvested, each **adjacent plot with a different species** has a chance to cross into
+  a **hybrid seed**. Hybrids grow slower (2–6 h) and their perk mixes both parents (e.g. Rust Lotus:
+  Corrosive kills heal). On a 2×2 grid each plot has 2 neighbours, so the layout is a small puzzle.
+- **📗 Seed book:** a page in the greenhouse with every species and hybrid, undiscovered ones as
+  silhouettes with a hint ("cross something from the water with something that rusts"). Each discovery
+  gives a tiny, **capped** reward: cosmetic (vines on the Outpost wall, a plant on the dock) or a story
+  line, and at most a few % of scrap gain over the whole book, not combat stats.
+
+### 5.4 Building levels, nutrients, Vault G
+- **Hydroponics building levels (1–5)** like the Workshop/Recycler (scrap + build time, capped by bosses
+  beaten): more troughs (2×2 → 2×3 → 3×3), faster grow-lights, better mutation odds. No separate
+  water/power building.
+- **Nutrient packs** (scrap): speed up one plant, or raise one harvest's mutation odds. This is a scrap
+  sink that buys time and odds, never power (buildings take only ~1–2% of scrap today).
+- **Vault G** (beating The Meltdown, where the story already ends on "time to grow something"): unlocks
+  **Precursor seeds**, a late payoff with stronger perks and their own hybrids, instead of being the start.
+
+### 5.5 Sim pass
+- Bot plants what it owns, grafts its boss arm and chassis, and fills hybrids when it can.
+- Gate report adds "broken by Hydroponics alone" (as 4.4 did for the Outpost). Target: 0.
+- Check that grafts tighten the idle/returning gap rather than widen the active one.
+
+### Decisions *(2026-12-01)*
+- ✔️ **Payoff = grafts (option B),** not flat % bonuses or timed buffs. The seed book reward stays small
+  and capped.
+- ✔️ **Boss 2's first kill always drops a Sewer Lotus seed;** Hydroponics unlocks there.
+- ✔️ **The greenhouse is an interior screen** (troughs under glass), not a flat grid on the map.
+- ✔️ Plants never die (they go to seed). No water/power resource or building.
 
 ## Phase 6 — Expeditions & crafting materials
 
@@ -581,7 +645,7 @@ become normal unlocks instead.
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
-5. Phase 5: Hydroponics
+5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
 6. Re-balance with the sim after each phase, then Phase 6/7 content
 
 ## Open questions for us

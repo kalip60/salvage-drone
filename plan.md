@@ -239,17 +239,35 @@ so a new player meets the first wall holding the wrong damage type and nothing e
 no chassis until ~16 min. Clearing Zone 1 takes 9–26 min depending on the seed, so the early game is
 where luck swings pacing the most.
 
-### 3.1 Tutorial with fixed first drops
+### 3.1 Tutorial with fixed first drops ✅ (save v4)
 
 The first minutes are scripted instead of rolled. They teach the core loop in order and remove early luck.
 
-- **Fixed first drops** (first run only, tracked in the save): a chassis in the first few stages, then
-  an ⚡ **Electric arm** before 1-10. The first boss then teaches arm swapping for a weakness instead of
-  being a grind wall.
-- Each fixed drop comes with one short tutorial prompt pointing at what to do: equip it, upgrade it,
-  check the boss's weakness, swap arms (later: save a Boss loadout).
-- Prompts are skippable and never block combat. After the tutorial, drops are random as usual.
-- Check with the sim: Zone 1 should clear in a narrow range across seeds (target to set, ~8–12 min).
+- **Fixed first drops** (`TUTORIAL_DROPS` in data.js, new games only): the first clear of stage 1-2
+  drops a **Refurbished Plating** (chassis), and the first clear of 1-6 drops a **Mil-Spec Arc Welder**
+  (⚡ Electric arm). They replace that kill's random roll, have average stats for their stage (no
+  roll), and are never auto-salvaged.
+- **Prompts** (`TUTORIAL`): a strip under the stage bar, one at a time: equip the chassis → upgrade a
+  part → equip the Electric arm (the Warlord resists ⚙️ Kinetic) → beat the Warlord. The part to act on
+  glows. A step you already did out of order completes instantly; salvaging the tutorial part also
+  completes its step. "Tutorial complete" is logged at the end.
+- **Skip tutorial** hides the prompts; the fixed drops still happen.
+- Save v3 → v4 adds `tut: { drops, step, skipped }`. Existing saves are marked done (no drops, no prompts).
+- Saving a Boss loadout is left for the objectives strip (3.3).
+
+**Measured (active, seeds 1–8):** the drop rarities were picked with the sim.
+
+| | Zone 1 cleared | spread |
+|---|---|---|
+| Before | 9m 27s – 26m 28s (median ~12 min) | 17 min |
+| Common chassis + Refurbished arm | 6m 55s – 17m 25s | 10 min |
+| Common chassis + Military arm | 5m 0s – 13m 0s | 8 min |
+| **Refurbished chassis + Military arm (shipped)** | **5m 0s – 11m 25s** (median ~7 min) | **6 min** |
+
+- Full active runs are 1h 8m – 2h 34m (one seed in eight not done in 4 h); before, 1h 18m – 2h 58m
+  (one in eight not done). The late-game spread comes from the long Root Process / Meltdown gates,
+  not from this change.
+- Returning policy (seed 1): Zone 1 in 6 min instead of 4 h, full run 12 h instead of 16 h.
 
 ### 3.2 Mid-zone elites (stage 5)
 

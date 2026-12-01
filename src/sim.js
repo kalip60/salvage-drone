@@ -6,6 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
+  TUTORIAL, TUTORIAL_DROPS,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -55,6 +56,17 @@ export function makeItem(lvl, slot, tier = 0) {
     noun = pick(ARM_NAMES[item.dmg]);
   } else noun = pick(SLOTS[kind.slot].nouns);
   item.name = `${pick(rar.prefix)} ${noun}`;
+  return item;
+}
+
+// A tutorial part: fixed slot, type, rarity and name; average stats (no roll) for its stage.
+function makeFixedItem(def, lvl) {
+  const il = partLevel(lvl);
+  const base = SLOTS[def.slot].stats(il);
+  const stats = {};
+  for (const k in base) stats[k] = base[k] * RARITIES[def.r].mult;
+  const item = { id: state.nextId++, slot: def.slot, r: def.r, lvl: il, up: 0, stats, name: def.name };
+  if (def.dmg) item.dmg = def.dmg;
   return item;
 }
 
@@ -165,6 +177,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 
 export function tick(dt) {
   state.playTime += dt;
+  tutorialStep();
   const s = calcStats();
   if (rt.rebootT > 0) {
     rt.rebootT -= dt;
@@ -242,7 +255,12 @@ function onKill(s, e) {
   gainXp(xp);
 
   const table = lootTable(e.lvl, tier);
-  if (rng() < dropChanceWith(table, s.find)) addLoot(makeItem(e.lvl, undefined, tier));
+  const fixed = TUTORIAL_DROPS[state.tut.drops];
+  if (fixed && e.lvl === state.maxLvl && e.lvl >= fixed.lvl) {
+    // First clear of a tutorial stage: this exact part instead of the random roll.
+    state.tut.drops++;
+    addLoot(makeFixedItem(fixed, e.lvl), true);
+  } else if (rng() < dropChanceWith(table, s.find)) addLoot(makeItem(e.lvl, undefined, tier));
   if (table.sigChance && rng() < table.sigChance) addLoot(makeSignature(pick(table.sigs), e.lvl, tier));
 
   state.kills++;
@@ -325,6 +343,19 @@ function gainXp(x) {
   }
 }
 
+// ---- Tutorial ----
+// The prompt to show now, or null. Advances past steps that are already done.
+export function tutorialStep() {
+  const t = state.tut;
+  while (t.step < TUTORIAL.length && t.drops >= TUTORIAL[t.step].drops && TUTORIAL[t.step].done(state)) {
+    t.step++;
+    if (t.step === TUTORIAL.length && !t.skipped) log('🎓 Tutorial complete. The city is yours to strip.', 'big');
+  }
+  if (t.skipped || t.step >= TUTORIAL.length || t.drops < TUTORIAL[t.step].drops) return null;
+  return TUTORIAL[t.step];
+}
+export function skipTutorial() { state.tut.skipped = true; }
+
 export function travel(lvl) {
   if (lvl < 1 || lvl > state.maxLvl || lvl === state.lvl) return;
   if (state.farm && state.farm !== lvl) state.farm = 0;
@@ -379,9 +410,9 @@ export function farmTarget(lvl) {
 // ============================================================
 //  Inventory actions
 // ============================================================
-function addLoot(it) {
+function addLoot(it, keep = false) {
   const rar = RARITIES[it.r];
-  if (it.r < state.autoSalvage && !it.sig) {
+  if (it.r < state.autoSalvage && !it.sig && !keep) {
     state.scrap += salvageValue(it); state.salvaged++;
     return;
   }

@@ -236,3 +236,24 @@ export function itemScore(it) {
   for (const k in s) t += s[k] * (SCORE_W[k] || 0);
   return t * (it.sig ? 1 + SIG_SCORE : 1);
 }
+
+// ---- First-run tutorial ----
+// Fixed drops: the first clear of each of these stages drops this exact part instead of a random roll
+// (new games only). The Warlord resists Kinetic — the starter arm's type — so the Electric arm turns
+// the first boss into a lesson about weaknesses instead of a grind wall.
+export const TUTORIAL_DROPS = [
+  { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating' },
+  { lvl: 6, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
+];
+// Prompts, in order. A step shows once `drops` fixed drops have happened, and completes when
+// `done(state)` is true. Steps the player already did out of order complete instantly.
+export const TUTORIAL = [
+  { drops: 1, icon: '🛡️', text: 'You found a <b>chassis</b>! Double-click it in Cargo (or tap it → Equip) to bolt it on.',
+    done: s => !!s.equipped.chassis || !s.inv.some(it => it.slot === 'chassis') },
+  { drops: 1, icon: '🔧', text: 'Scrap upgrades equipped parts (+10% each). When a 🔧 cost under your drone turns green, click that part → <b>Upgrade</b>.',
+    done: s => Object.values(s.equipped).some(it => it && it.up > 0) },
+  { drops: 2, icon: '⚡', text: 'The <b>Lawnmower Warlord</b> (stage 10) resists ⚙️ Kinetic but is weak to ⚡ Electric. Equip the <b>Electric arm</b> you just found.',
+    done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
+  { drops: 2, icon: '👑', text: 'Beat the <b>Lawnmower Warlord</b> within 30 s. Every enemy shows its weakness at the top of the scene — match it with your arm.',
+    done: s => (s.mastery[0] || 0) > 0 },
+];

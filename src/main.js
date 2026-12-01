@@ -5,7 +5,7 @@ import { state, setState, save, load, clearSave, exportSave, parseImport } from 
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
-  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm,
+  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -82,6 +82,7 @@ document.addEventListener('click', ev => {
       return;
     }
     case 'salvageBelow': salvageBelow(+el.dataset.r); break;
+    case 'skipTutorial': skipTutorial(); break;
     case 'upgrade': {
       // Keep the menu open so repeated upgrades are quick.
       const m = $('ctx'), x = parseFloat(m.style.left), y = parseFloat(m.style.top);

@@ -74,6 +74,14 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
   The wall hint names a farm target (the boss that drops the arm type the wall is weak to).
 - Pacing: a full run of today's content is **~2 h of active play** (idle targets still to be set).
 
+## Tutorial
+
+New games get two fixed drops instead of random rolls: a Refurbished chassis on the first clear of
+stage 1-2 and a Military ⚡ Electric arm on the first clear of 1-6 (the Lawnmower Warlord resists the
+Kinetic starter arm). A strip under the stage bar walks through four steps, one at a time: equip the
+chassis, upgrade a part, equip the Electric arm, beat the Warlord. The part to act on glows. Prompts can
+be skipped; the drops still happen. Saves from before the tutorial skip it.
+
 ## Loadouts
 
 Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can

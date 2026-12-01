@@ -272,6 +272,21 @@ select {
 .killbar { margin-top: 8px; height: 14px; }
 .killbar .bar-text { line-height: 13px; }
 
+/* ===== Tutorial prompt ===== */
+.tut-tip {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 12px;
+  border-radius: 9px; background: #1c1606; border: 1px solid #ffb02088; color: #ffe3a8; font-size: 13px;
+  box-shadow: 0 0 12px #ffb02026; animation: pop .35s ease-out;
+}
+.tut-tip[hidden] { display: none; }
+.tut-tip .tut-icon { font-size: 20px; }
+.tut-tip .tut-text { flex: 1; line-height: 1.35; }
+.tut-tip .tut-text b { color: var(--amber); }
+.tut-tip .tut-skip { white-space: nowrap; opacity: .75; }
+.tut-tip .tut-skip:hover { opacity: 1; }
+.tile.tut { animation: tutGlow 1.2s ease-in-out infinite; z-index: 1; }
+@keyframes tutGlow { 50% { box-shadow: 0 0 0 3px var(--amber), 0 0 18px #ffb020aa; } }
+
 /* ===== Cargo-full alert ===== */
 .cargo-alert {
   position: absolute; top: 46px; right: 10px; z-index: 6; display: flex; align-items: center; gap: 8px;
@@ -563,6 +578,9 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .doll-drone { width: 110px; height: 104px; }
   .loadouts { padding: 8px 8px 0; }
   .tooltip { display: none; }
+  .tut-tip { flex-wrap: wrap; font-size: 12px; gap: 6px 8px; }
+  .tut-tip .tut-text { flex-basis: calc(100% - 34px); }
+  .tut-tip .tut-skip { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }

@@ -1,12 +1,12 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT } from './data.js';
+import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 3;
+export const CURRENT_V = 4;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -33,6 +33,7 @@ export function newState() {
     wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
     farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
     mastery: {},                  // zone index → kills of that zone's boss
+    tut: { drops: 0, step: 0, skipped: false },   // first-run tutorial: fixed drops given, prompt step
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -63,6 +64,8 @@ const MIGRATIONS = {
     s.mastery = {};
     for (let z = 0; z < 5; z++) if ((s.maxLvl || 1) > (z + 1) * 10) s.mastery[z] = 1;
   },
+  // v4: first-run tutorial. Existing saves are past it: no fixed drops, no prompts.
+  3: s => { s.tut = { drops: TUTORIAL_DROPS.length, step: TUTORIAL.length, skipped: false }; },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -84,6 +87,7 @@ export function migrate(data) {
   });
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
   s.mastery = Object.assign({}, data.mastery);
+  s.tut = Object.assign(newState().tut, data.tut);
   return s;
 }
 

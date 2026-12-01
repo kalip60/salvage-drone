@@ -3,12 +3,12 @@
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget,
+  isCleared, farmTarget, tutorialStep,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt } from './art.js';
 import { on } from './events.js';
@@ -70,7 +70,12 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
   </div>`;
 }
 
+// Which tutorial step is showing (index into TUTORIAL), or -1. Used to make its targets glow.
+const tutIndex = () => TUTORIAL.indexOf(tutorialStep());
+
 function renderCargo() {
+  const ti = tutIndex();
+  const tutTarget = it => (ti === 0 && it.slot === 'chassis') || (ti === 2 && it.slot === 'arm' && it.dmg === 'electric');
   const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const inSet = loadoutIds();
   let html = '';
@@ -79,7 +84,7 @@ function renderCargo() {
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (ui.newIds.has(it.id) ? ' new' : '') + (tutTarget(it) ? ' tut' : ''), badges);
   }
   for (let i = state.inv.length; i < INV_MAX; i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);
@@ -88,10 +93,11 @@ function renderCargo() {
 }
 
 function renderDoll() {
+  const upgradeTut = tutIndex() === 1;
   const slotHTML = slot => {
     const it = state.equipped[slot];
     const tile = it
-      ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`)
+      ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`, upgradeTut && state.scrap >= upgradeCost(it) ? ' tut' : '')
       : `<div class="tile ghost"><span class="ticon">${SLOTS[slot].icon}</span></div>`;
     const cost = it ? upgradeCost(it) : 0;
     const costHTML = it
@@ -254,6 +260,11 @@ export function renderHUD() {
     }
     setHTML($('matchup'), m);
   }
+
+  // Tutorial prompt
+  const step = tutorialStep();
+  $('tutTip').hidden = !step;
+  if (step) { $('tutIcon').textContent = step.icon; setHTML($('tutText'), step.text); }
 
   // Sidebar objective
   const pct = (state.maxLvl - 1) / (MAX_LVL - 1) * 100;

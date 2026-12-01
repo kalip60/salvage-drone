@@ -511,7 +511,8 @@ made outliers worse.
 - ✔️ Active run ≈ 2 h; gates are still broken by parts (one gate in each run, the first boss, falls
   to levels alone, as before).
 - ⚠️ **The Outpost is now required:** without re-forge, boss drops at +5 can't keep up with the tougher
-  bosses. Decided: accept it, the Outpost is a core system. *(2026-12-01)*
+  bosses. ~~Decided: accept it, the Outpost is a core system. *(2026-12-01)*~~ Reversed in 6.6: every playstyle,
+  including one that skips the Outpost, should finish at about the same time. *(2026-12-02)*
 - ⚠️ Late gates (Server Farm, Reactor boss) run 50–75 min on some seeds, over the 25% target.
 - ⚠️ The idle/returning gap did not shrink (everyone got slower). Upgrades still take 83–98% of scrap;
   buildings ~1–2%, so they are a weak scrap sink. The active bot almost never retunes (it usually owns
@@ -817,9 +818,12 @@ Each zone's share of the run, so a slower curve spreads out instead of piling on
 sim already prints time per zone; 6.6 turns it into a share and checks it while tuning.
 
 ### 6.6 Retune to 3–4 h (proposal)
-**Goal: no playstyle is behind.** Going for signature parts and re-forge, or playing with random drops and
-upgrades, should finish at about the same time. Neither strategy should be the "right" one; they should
-just feel different. Today the signature playstyle is ~25–30% faster (1h33m vs 2h00m).
+**Goal: no playstyle is behind.** Going for signature parts and re-forge, playing with random drops and
+upgrades, or ignoring the Outpost and just equipping drops should all finish at about the same time. No
+strategy should be the "right" one; they should just feel different. Signature parts may stay **a bit
+stronger** (they're boss drops and you farm for them), but not by much. Today the signature playstyle
+is ~30% faster than the optimiser (1h33m vs 2h00m), and a player who skips the Outpost doesn't finish
+(~20 h, most seeds not in 48 h).
 
 **Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
 it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
@@ -830,6 +834,12 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
    (0–5), instead of the boss drop level. A real boss drop (stage + 5) is then ahead of re-forge, so
    farming signature parts still pays, and the Workshop becomes a building you need. Slows the sig
    playstyle most (the one that's too fast). Fused parts (Recycler +ilvl) matter more as a side effect.
+   - **Lower signature drop rates** (`SIG_CHANCE`, now 10–33% per boss kill by tier) so a full
+     signature set takes real farming; sig stays a bit stronger per part, but costs time to collect.
+   - **Without the Outpost, the run must still finish** (the casual playstyle). Today re-forge is
+     required (6.3: off = +2h45m or never). With a lagging cap, ordinary drops + upgrades have to carry a
+     player who never opens the Workshop. ⚠️ This reverses the 4.4 decision "the Outpost is required";
+     the Outpost becomes a faster/different route, not a gate.
 2. **Greenhouse:**
    - **Graft socket on signature parts** (maybe at reduced strength), so a signature-gear player can
      use sap at all.
@@ -854,17 +864,17 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
 - Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts).
 
 **Targets:**
-- **Playstyle parity:** the optimiser (random drops + upgrades) and the sig bot (signature parts +
-  re-forge) finish within **~10%** of each other (median, active and returning). `--seeds … --bot all`
-  prints the gap. Today (seeds 1–16): active **30% apart ✘** (2h00m vs 1h33m), returning 1% apart ✔
-  (both ~12 h; its 4 h cycles hide the gap).
-- Both finish the active run in **3–4 h** (median; 3 h is the proposal, 4 h the ceiling).
+- **Playstyle parity:** all three bots — optimiser (random drops + upgrades + Outpost), sig (signature
+  parts + re-forge) and casual (drops + a few upgrades, no Outpost or greenhouse) — finish within
+  **~15%** of each other (median, active and returning); sig may be the fastest. `--seeds … --bot all`
+  prints the spread. Today (seeds 1–16): active **✘** (sig 1h33m, optimiser +30%, casual not done),
+  returning ✘ (sig/optimiser ~12 h, casual not done).
+- All finish the active run in **3–4 h** (median; 3 h is the proposal, 4 h the ceiling).
 - No system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still 0 gates
   broken by Hydroponics alone.
 
 ### Open
-- The casual bot skips the Outpost entirely; it stays out of the parity target, since the Outpost is a
-  core system (decided in 4.4).
+- How far signature drop rates go down, and how much stronger sig may stay (the ~15% band).
 - Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
 - Signature sockets: full or reduced graft strength?
 

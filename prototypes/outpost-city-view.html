@@ -67,7 +67,11 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 .bld { cursor: pointer; }
 .bld .lift { transition: transform .15s ease, filter .15s ease; }
 .bld:hover .lift, .bld:focus-visible .lift { transform: translateY(-4px); filter: drop-shadow(0 0 1.5px #ffd27a) drop-shadow(0 0 10px #ffb02088); }
-.bld.locked:hover .lift { filter: drop-shadow(0 0 1.5px #8b97a4) drop-shadow(0 0 8px #8b97a466); }
+.bld.locked .lift { filter: saturate(.3) brightness(.82); }
+.bld.locked:hover .lift { filter: saturate(.3) brightness(.9) drop-shadow(0 0 1.5px #8b97a4); }
+.tag { opacity: 0; transition: opacity .15s; pointer-events: none; }
+.bld:hover .tag, .bld:focus-visible .tag { opacity: 1; }
+.turn { animation: turn 14s ease-in-out infinite; } @keyframes turn { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(16deg); } }
 .bld:focus { outline: none; }
 .tag rect { fill: #0b0e11cc; stroke: #ffffff26; }
 .tag text { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 13px; fill: #e8ebef; text-anchor: middle; dominant-baseline: central; }
@@ -86,8 +90,8 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 .sparks { animation: sparks .9s steps(1) infinite; } @keyframes sparks { 0% { opacity: 1; } 30% { opacity: 0; } 60% { opacity: .8; } 80% { opacity: 0; } }
 .swing { animation: swing 5s ease-in-out infinite; } @keyframes swing { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-5deg); } }
 .hover { animation: hov 2.4s ease-in-out infinite; } @keyframes hov { 50% { transform: translateY(-7px); } }
-.belt-item { animation: belt 4s linear infinite; } .belt-item.i2 { animation-delay: -1.33s; } .belt-item.i3 { animation-delay: -2.66s; }
-@keyframes belt { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } to { transform: translateX(150px); opacity: 0; } }
+.belt-item { animation: belt 3s linear infinite; } .belt-item.i2 { animation-delay: -1.5s; } .belt-item.i3 { animation-delay: -2.66s; }
+@keyframes belt { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } to { transform: translateX(72px); opacity: 0; } }
 .beam { animation: beam 7s ease-in-out infinite; } @keyframes beam { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
 /* game drone classes (from style.css) */
 .d-flame { animation: flame .12s ease-in-out infinite alternate; transform-origin: 62px 90px; } @keyframes flame { to { transform: scaleY(1.15); } }
@@ -298,328 +302,224 @@ const DEFS = `
   <radialGradient id="gSun"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>`;
 
 // ======================================================================
-// Building sprites. Local coords: ground contact at y = 0, centred on x = 0.
+// Building sprites, high-angle top-down: big roofs, short front faces.
+// Local coords: front edge of the footprint on y = 0, centred on x = 0.
+// Calm palette: rust / steel / concrete / wood; amber only for lights and
+// signs, green only for status.
 // ======================================================================
+const C = {
+  rustT: '#a8653e', rustF: '#74401f', steelT: '#8d969f', steelF: '#5a626b', darkT: '#414850', darkF: '#2c3239',
+  concT: '#7e8388', concF: '#53585e', wood: '#9a6d42', woodF: '#6a4728', amberM: '#c99634', ground: '#4d4337',
+};
+// box: front face (w × h) under a roof (w × d). Roof drawn last so its edge outlines the seam.
+const box = (x, w, h, d, top, front, r = 3) =>
+  `<rect x="${x}" y="${-h}" width="${w}" height="${h}" fill="${front}" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>` +
+  `<rect x="${x}" y="${-h - d}" width="${w}" height="${d}" rx="${r}" fill="${top}" stroke="${OL}" stroke-width="3.5"/>` +
+  `<path d="M${x + 5} ${-h - d + 3.5} H${x + w - 5}" stroke="#fff" stroke-opacity=".28" stroke-width="2.5" stroke-linecap="round"/>`;
+const shadow = (x, w, h, d) => `<rect x="${x + 9}" y="${-h - d + 10}" width="${w}" height="${h + d}" rx="8" fill="#000" opacity=".28"/>`;
+const at = (x, y, str) => `<g transform="translate(${x} ${y})">${str}</g>`;
+const pool = (x, y, r, o = .3) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .75}" fill="url(#gGlowA)" opacity="${o}"/>`;
+
 const SPR = {};
 
 SPR.workshop = () => {
-  let s = `<ellipse cx="0" cy="3" rx="150" ry="16" fill="#000" opacity=".4"/>`;
-  // lean-to annex (left)
-  s += `<path d="M-132 0 V-72 L-62 -96 V0 Z" fill="url(#gRustD)" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>`;
-  for (let x = -124; x < -66; x += 8) s += `<line x1="${x}" y1="-4" x2="${x}" y2="${f(-72 + (x + 132) * (-24 / 70) + 4)}" stroke="#000" stroke-opacity=".25" stroke-width="3"/>`;
-  s += `<path d="M-142 -66 L-58 -100 L-56 -92 L-138 -58 Z" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`;
-  s += `<rect x="-116" y="-62" width="34" height="22" rx="2" fill="#ffcf6a" stroke="${OL}" stroke-width="3"/><path d="M-99 -62 V-40 M-116 -51 H-82" stroke="${OL}" stroke-width="2.5"/>${glow(-99, -51, 30, 'gGlowA', .7)}`;
-  s += crate(-128, -30, 32, 30) + crate(-120, -52, 22, 22);
-  // main container
-  s += `<rect x="-62" y="-124" width="176" height="124" rx="4" fill="url(#gRust)" stroke="${OL}" stroke-width="4"/>`;
-  for (let x = -54; x < 110; x += 9) s += `<line x1="${x}" y1="-118" x2="${x}" y2="-5" stroke="#000" stroke-opacity=".22" stroke-width="3"/><line x1="${x + 2.5}" y1="-118" x2="${x + 2.5}" y2="-5" stroke="#fff" stroke-opacity=".1" stroke-width="1.5"/>`;
-  s += `<path d="M90 -60 q6 20 2 50" stroke="#5a1f08" stroke-opacity=".6" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  s += `<rect x="-68" y="-134" width="188" height="14" rx="3" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>${hi('M-60 -130 H112')}`;
-  // open door + warm interior
-  s += `<rect x="-36" y="-98" width="114" height="98" fill="#1a0e07" stroke="${OL}" stroke-width="3.5"/>`;
-  s += `<ellipse cx="44" cy="-30" rx="70" ry="56" fill="url(#gFire)" opacity=".55" class="flicker"/>`;
-  s += `<path d="M-30 -74 H72" stroke="#3a424c" stroke-width="4"/>`;
-  s += `<g transform="translate(-16 -84)" opacity=".9"><g class="spin">${gear(8, 8, '#5d6773')}</g></g><rect x="0" y="-86" width="12" height="12" rx="2" fill="#4ea8ff" stroke="${OL}" stroke-width="2"/><rect x="18" y="-84" width="16" height="10" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="2"/>`;
-  // forge
-  s += `<path d="M36 -48 L80 -48 L70 -68 L46 -68 Z" fill="#5d6773" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><rect x="52" y="-98" width="12" height="30" fill="#3a424c" stroke="${OL}" stroke-width="3"/>`;
-  s += `<rect x="40" y="-48" width="36" height="48" rx="3" fill="#3a424c" stroke="${OL}" stroke-width="3"/><rect x="46" y="-38" width="24" height="16" rx="5" fill="#ffb347" stroke="${OL}" stroke-width="2.5" class="flicker"/>${glow(58, -30, 26, 'gGlowA')}`;
-  // anvil + hanging robot arm + sparks
-  s += `<path d="M-14 -24 H24 L18 -16 H10 V-6 H18 V0 H-8 V-6 H0 V-16 H-8 Z" fill="#5d6773" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>${hi('M-10 -21 H18')}`;
-  s += ostroke('M-34 -90 H76', '#7d8896', 2.5) + `<rect x="0" y="-94" width="14" height="8" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/>`;
-  s += `<line x1="7" y1="-86" x2="7" y2="-66" stroke="${OL}" stroke-width="2"/>` + ostroke('M7 -66 L-2 -50 L10 -38', '#a9b5c1', 4) + ostroke('M10 -38 L16 -31 M10 -38 L4 -30', '#ffb020', 2.5);
-  s += `<g class="sparks" stroke="#ffe14d" stroke-width="2.4" stroke-linecap="round"><path d="M6 -28 l-10 -8 M8 -30 l2 -12 M12 -28 l11 -6 M4 -26 l-12 2"/></g>`;
-  // roll-up door
-  s += `<rect x="-40" y="-108" width="122" height="15" rx="7" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/><path d="M-34 -100 H76" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>`;
-  // wall lamp
-  s += `<path d="M-54 -96 h12 l-3 6 h-6 z" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/><circle cx="-48" cy="-88" r="3.5" fill="#fff3c4"/>${glow(-48, -86, 26, 'gGlowA', .8)}`;
-  // chimney + smoke
-  s += `<rect x="92" y="-182" width="16" height="50" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><rect x="87" y="-190" width="26" height="9" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="3"/>`;
-  s += `<g transform="translate(100 -194)"><circle r="9" fill="#9aa3ad" class="smoke"/><circle r="8" fill="#9aa3ad" class="smoke s2"/><circle r="7" fill="#9aa3ad" class="smoke s3"/></g>`;
-  // sign
-  s += `<path d="M-4 -134 L0 -150 M70 -134 L66 -150" stroke="${OL}" stroke-width="2.5"/><rect x="-16" y="-170" width="98" height="26" rx="5" fill="#241a10" stroke="${OL}" stroke-width="3"/>`;
-  s += `<rect x="-14" y="-168" width="94" height="22" rx="4" fill="#ffb020" opacity=".08"/><text x="40" y="-152" text-anchor="middle" font-family="Russo One" font-size="13" fill="#ffb020">WORKSHOP</text>${glow(33, -157, 50, 'gGlowA', .25)}`;
-  // workbench right
-  s += `<rect x="118" y="-32" width="40" height="7" rx="2" fill="url(#gWood)" stroke="${OL}" stroke-width="2.5"/><path d="M122 -25 V0 M154 -25 V0" stroke="${OL}" stroke-width="4"/><path d="M122 -25 V0 M154 -25 V0" stroke="#7a4a22" stroke-width="1.5"/>`;
-  s += `<rect x="128" y="-42" width="12" height="10" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="2.5"/>` + ostroke('M146 -34 l6 -10', '#a9b5c1', 2);
-  s += rivets([[-56, -116], [108, -116], [-56, -8], [108, -8]]);
+  let s = shadow(-100, 200, 30, 96);
+  // lean-to annex
+  s += box(-100, 54, 22, 62, C.steelT, C.steelF) + `<path d="M-96 -64 H-50 M-96 -46 H-50" stroke="${OL}" stroke-opacity=".25" stroke-width="2"/>`;
+  s += `<rect x="-90" y="-18" width="16" height="10" fill="#e8b860" stroke="${OL}" stroke-width="2"/>`;
+  // shipping container
+  s += box(-48, 146, 30, 96, C.rustT, C.rustF);
+  for (let x = -40; x < 94; x += 8) s += `<line x1="${x}" y1="-122" x2="${x}" y2="-34" stroke="#000" stroke-opacity=".15" stroke-width="2"/>`;
+  s += `<text x="25" y="-60" text-anchor="middle" font-family="Russo One" font-size="15" letter-spacing="2" fill="#f2d2a8" opacity=".38">WORKSHOP</text>`;
+  s += `<rect x="-34" y="-112" width="34" height="22" rx="2" fill="#2a1a10" stroke="${OL}" stroke-width="2.5"/><rect x="-31" y="-109" width="28" height="16" fill="#ffb020" opacity=".3" class="flicker"/>`;
+  s += `<circle cx="72" cy="-104" r="10" fill="${C.darkT}" stroke="${OL}" stroke-width="3"/><circle cx="72" cy="-104" r="4.5" fill="${OL}"/>`;
+  s += `<g transform="translate(72 -108)"><circle r="8" fill="#8a9098" class="smoke"/><circle r="7" fill="#8a9098" class="smoke s2"/></g>`;
+  // open door with forge light spilling out
+  s += `<rect x="-8" y="-26" width="66" height="26" fill="#1a0e07" stroke="${OL}" stroke-width="2.5"/><ellipse cx="25" cy="-10" rx="26" ry="12" fill="url(#gFire)" opacity=".8" class="flicker"/>`;
+  s += pool(25, 12, 46, .35);
+  // anvil and bench outside
+  s += at(-24, 16, `<path d="M-10 -6 H12 L8 0 H-6 Z" fill="${C.steelF}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><rect x="-12" y="-11" width="26" height="6" rx="2" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`);
+  s += `<g class="sparks" stroke="#ffe14d" stroke-width="2" stroke-linecap="round"><path d="M-24 3 l-6 -8 M-20 3 l3 -9 M-16 5 l8 -4"/></g>`;
+  s += at(116, 8, box(-16, 32, 8, 22, C.wood, C.woodF) + `<rect x="-8" y="-26" width="10" height="7" rx="1.5" fill="${C.steelT}" stroke="${OL}" stroke-width="2"/>`);
+  s += at(-82, 18, box(-12, 24, 9, 16, C.wood, C.woodF));
   return s;
 };
 
 SPR.recycler = (building) => {
-  let s = `<ellipse cx="0" cy="3" rx="160" ry="17" fill="#000" opacity=".4"/>`;
-  // input conveyor (left, climbing into the hopper)
-  s += `<path d="M-128 0 V-60 M-104 0 V-116" stroke="${OL}" stroke-width="7"/><path d="M-128 0 V-60 M-104 0 V-116" stroke="#5d6773" stroke-width="3"/>`;
-  s += `<g transform="translate(-152 -8) rotate(-63)"><rect x="0" y="-8" width="200" height="16" rx="8" fill="#2a3038" stroke="${OL}" stroke-width="3"/>`;
-  for (let x = 10; x < 196; x += 18) s += `<circle cx="${x}" cy="0" r="4" fill="#7d8896" stroke="${OL}" stroke-width="1.5"/>`;
-  s += `<g class="belt-item"><rect x="8" y="-20" width="14" height="11" rx="2" fill="#4ea8ff" stroke="${OL}" stroke-width="2"/></g>`;
-  s += `<g class="belt-item i2"><rect x="8" y="-19" width="16" height="10" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2"/></g>`;
-  s += `<g class="belt-item i3"><circle cx="16" cy="-15" r="6" fill="#a9b5c1" stroke="${OL}" stroke-width="2"/></g></g>`;
-  // body
-  s += `<rect x="-74" y="-138" width="154" height="138" rx="8" fill="url(#gGreen)" stroke="${OL}" stroke-width="4"/>`;
-  s += `<path d="M-74 -96 H80 M-20 -138 V-44" stroke="${OL}" stroke-opacity=".35" stroke-width="2.5"/>${hi('M-66 -132 H72')}`;
-  s += `<rect x="-74" y="-46" width="154" height="16" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/>`;
-  // control panel
-  s += `<rect x="-62" y="-24" width="40" height="18" rx="3" fill="#2a3038" stroke="${OL}" stroke-width="2.5"/><circle cx="-52" cy="-15" r="3.5" fill="#ff4d4d" class="blink"/><circle cx="-40" cy="-15" r="3.5" fill="#6bffa8" class="blink b2"/><rect x="-33" y="-18" width="6" height="6" fill="#ffb020"/>`;
-  // scrap poking out of the hopper, then the hopper
-  s += `<g transform="translate(-40 -214)"><g class="spin">${gear(13, 7, '#7d8896')}</g></g>` + ostroke('M10 -206 L24 -232 L40 -228', '#a9b5c1', 4) + `<rect x="54" y="-226" width="20" height="16" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2.5" transform="rotate(18 64 -218)"/>`;
-  s += `<path d="M-100 -206 L106 -206 L62 -138 L-56 -138 Z" fill="url(#gMetal)" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>${hi('M-84 -198 L90 -198')}`;
-  s += `<rect x="-106" y="-214" width="218" height="13" rx="4" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>` + rivets([[-90, -207], [-40, -207], [10, -207], [60, -207], [100, -207]]);
-  // beacon
-  s += `<path d="M-90 -214 a10 10 0 0 1 20 0 z" fill="#ffb020" stroke="${OL}" stroke-width="2.5" class="blink"/>${glow(-80, -220, 30, 'gGlowA', .8)}`;
-  // porthole with crushing gears
-  s += `<circle cx="0" cy="-92" r="36" fill="url(#gSteel)" stroke="${OL}" stroke-width="4"/><circle cx="0" cy="-92" r="27" fill="#0a1013" stroke="${OL}" stroke-width="3"/>`;
-  s += `<g transform="translate(-9 -96)"><g class="spin">${gear(14, 8, '#a9b5c1')}</g></g><g transform="translate(12 -84)"><g class="spin rev">${gear(10, 7, '#ffb020')}</g></g>`;
-  s += `<path d="M-18 -108 A24 24 0 0 1 4 -116" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>` + rivets([[-30, -92], [30, -92], [0, -122], [0, -62]]);
-  // recycle light
-  s += `<rect x="42" y="-130" width="30" height="30" rx="5" fill="#0a1013" stroke="${OL}" stroke-width="3"/>${glow(57, -115, 34, 'gGlowG')}`;
-  s += `<circle cx="57" cy="-115" r="9" fill="none" stroke="#6bffa8" stroke-width="3.5" stroke-dasharray="12 4.8"/><path d="M63 -124 l3 5 l-6 1z M48 -112 l-1 -6 l5 3z M60 -106 l-6 0 l3 -5z" fill="#6bffa8"/>`;
-  // exhaust
-  s += ostroke('M66 -138 V-170 H86', '#7d8896', 7) + `<g transform="translate(90 -170)"><circle r="8" fill="#8a948d" class="smoke"/><circle r="7" fill="#8a948d" class="smoke s2"/></g>`;
-  // output chute + crushed cubes
-  s += `<path d="M80 -40 L118 -26 L118 -12 L80 -22 Z" fill="#3a424c" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`;
-  const cube = (x, y, c) => `<rect x="${x}" y="${y}" width="24" height="19" rx="2" fill="#7d8896" stroke="${OL}" stroke-width="3"/><path d="M${x} ${y + 8} H${x + 24}" stroke="${c}" stroke-width="4"/>${hi(`M${x + 3} ${y + 3} H${x + 20}`)}`;
-  s += cube(122, -19, '#4ea8ff') + cube(148, -19, '#c4521f') + cube(135, -38, '#5fd068');
+  let s = shadow(-70, 140, 34, 104);
+  // input conveyor from the left
+  s += `<rect x="-150" y="-100" width="84" height="20" rx="3" fill="${C.darkF}" stroke="${OL}" stroke-width="3"/>`;
+  for (let x = -142; x < -70; x += 9) s += `<line x1="${x}" y1="-97" x2="${x}" y2="-83" stroke="#000" stroke-opacity=".35" stroke-width="2"/>`;
+  s += `<g class="belt-item"><rect x="-150" y="-97" width="12" height="13" rx="2" fill="${C.steelT}" stroke="${OL}" stroke-width="2"/></g><g class="belt-item i2"><rect x="-150" y="-97" width="13" height="13" rx="2" fill="${C.rustT}" stroke="${OL}" stroke-width="2"/></g>`;
+  // body + hopper pit
+  s += box(-70, 140, 34, 104, C.steelT, C.steelF);
+  s += `<rect x="-52" y="-128" width="104" height="80" rx="4" fill="${C.darkT}" stroke="${OL}" stroke-width="3"/><rect x="-40" y="-118" width="80" height="60" rx="3" fill="#262c33" stroke="${OL}" stroke-width="2.5"/><rect x="-28" y="-108" width="56" height="40" rx="2" fill="${OL}"/>`;
+  s += `<g transform="translate(-10 -88)" opacity=".9"><g class="spin">${gear(11, 7, C.steelF)}</g></g><rect x="6" y="-104" width="16" height="11" rx="2" fill="${C.rustF}" stroke="${OL}" stroke-width="2" transform="rotate(20 14 -98)"/>`;
+  s += rivets([[-62, -132], [62, -132], [-62, -44], [62, -44]]);
+  // front face: porthole, status lamp
+  s += `<circle cx="-34" cy="-17" r="11" fill="#0a1013" stroke="${OL}" stroke-width="3"/><g transform="translate(-34 -17)"><g class="spin rev">${gear(6, 6, C.steelT)}</g></g>`;
+  s += `<path d="M-12 -24 H24 M-12 -17 H24 M-12 -10 H24" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>`;
+  s += `<circle cx="46" cy="-17" r="5" fill="#6bffa8" stroke="${OL}" stroke-width="2"/>${glow(46, -17, 16, 'gGlowG', .7)}`;
+  // output chute + compacted cubes
+  s += `<rect x="70" y="-66" width="24" height="18" fill="${C.darkF}" stroke="${OL}" stroke-width="3"/>`;
+  s += at(108, -40, box(-11, 22, 9, 16, C.steelT, C.steelF)) + at(124, -10, box(-11, 22, 9, 16, C.rustT, C.rustF)) + at(98, -6, box(-11, 22, 9, 16, C.steelT, C.steelF));
   if (building) {
-    // scaffolding + tarp + tape (under construction)
-    s += `<path d="M30 -150 Q60 -140 84 -150 L96 -40 Q70 -30 40 -44 Z" fill="url(#gTarp)" stroke="${OL}" stroke-width="3" opacity=".92"/><path d="M50 -140 L56 -50 M70 -142 L80 -46" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>`;
-    const pole = x => `<rect x="${x - 3}" y="-236" width="6" height="236" fill="#d0924e" stroke="${OL}" stroke-width="2.5"/>`;
-    s += [-118, -36, 50, 128].map(pole).join('');
-    const plank = y => `<rect x="-124" y="${y}" width="258" height="8" rx="1.5" fill="url(#gWood)" stroke="${OL}" stroke-width="2.5"/>`;
-    s += plank(-160) + plank(-82);
-    s += `<path d="M-118 -82 L-36 -160 M-36 -82 L50 -160 M50 -82 L128 -160" stroke="${OL}" stroke-width="5"/><path d="M-118 -82 L-36 -160 M-36 -82 L50 -160 M50 -82 L128 -160" stroke="#d0924e" stroke-width="2"/>`;
-    s += `<path d="M-130 -6 Q0 6 140 -6" fill="none" stroke="${OL}" stroke-width="8"/><path d="M-130 -6 Q0 6 140 -6" fill="none" stroke="url(#pHaz)" stroke-width="5"/>`;
+    // scaffold frame around the footprint, tarp over half the roof
+    s += `<path d="M10 -138 H70 V-50 L20 -60 Z" fill="${C.darkT}" opacity=".85" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    const plank = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.wood}" stroke="${OL}" stroke-width="2.5"/>`;
+    s += plank(-84, -150, 168, 8) + plank(-84, 2, 168, 8) + plank(-84, -150, 8, 160) + plank(76, -150, 8, 160);
+    [[-84, -150], [-4, -150], [76, -150], [-84, 2], [-4, 2], [76, 2], [-84, -74], [76, -74]].forEach(([x, y]) => { s += `<rect x="${x - 2}" y="${y - 2}" width="12" height="12" rx="2" fill="${C.woodF}" stroke="${OL}" stroke-width="2.5"/>`; });
   }
   return s;
 };
 
 SPR.crane = () => {
-  let s = `<ellipse cx="0" cy="3" rx="34" ry="7" fill="#000" opacity=".4"/><rect x="-22" y="-14" width="44" height="14" fill="#5d6773" stroke="${OL}" stroke-width="3"/>`;
-  s += `<path d="M-9 -14 V-300 M9 -14 V-300" stroke="${OL}" stroke-width="7"/><path d="M-9 -14 V-300 M9 -14 V-300" stroke="#ffb020" stroke-width="3"/>`;
-  let z = 'M-9 -14'; for (let y = -14; y > -300; y -= 18) z += ` L9 ${y - 9} L-9 ${y - 18}`;
-  s += `<path d="${z}" fill="none" stroke="${OL}" stroke-width="4"/><path d="${z}" fill="none" stroke="#e09a10" stroke-width="1.5"/>`;
-  s += ostroke('M-220 -304 H70', '#ffb020', 5) + ostroke('M-200 -300 L0 -340 L60 -304', '#e09a10', 1.5);
-  s += `<rect x="40" y="-318" width="34" height="24" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="3"/>`;
-  s += `<rect x="-12" y="-322" width="26" height="20" rx="3" fill="#ffb020" stroke="${OL}" stroke-width="3"/><rect x="-6" y="-318" width="12" height="9" fill="#cfefff" stroke="${OL}" stroke-width="2"/>`;
-  s += `<circle cx="0" cy="-344" r="4" fill="#ff4d4d" class="blink"/>${glow(0, -344, 18, 'gGlowR')}`;
-  s += `<rect x="-160" y="-310" width="14" height="10" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`;
-  s += `<g transform="translate(-153 -300)"><g class="swing"><line x1="0" y1="0" x2="0" y2="90" stroke="${OL}" stroke-width="2"/>`;
-  s += `<path d="M0 90 l-26 6 M0 90 l26 6" stroke="${OL}" stroke-width="1.5"/><rect x="-40" y="94" width="80" height="12" rx="2" fill="#7d8896" stroke="${OL}" stroke-width="3"/>${hi('M-34 97 H34')}</g></g>`;
+  let s = `<rect x="-16" y="-34" width="40" height="40" rx="4" fill="#000" opacity=".28"/>` + box(-20, 40, 10, 30, C.darkT, C.darkF);
+  s += `<g transform="translate(0 -25)"><g class="turn">`;
+  s += `<rect x="-210" y="-7" width="250" height="14" rx="2" fill="${C.amberM}" stroke="${OL}" stroke-width="3"/>`;
+  let z = 'M-206 -5'; for (let x = -206; x < 34; x += 14) z += ` L${x + 7} 5 L${x + 14} -5`;
+  s += `<path d="${z}" fill="none" stroke="${OL}" stroke-opacity=".5" stroke-width="1.6"/>`;
+  s += `<rect x="30" y="-14" width="28" height="28" rx="3" fill="${C.darkT}" stroke="${OL}" stroke-width="3"/>`;
+  s += `<rect x="-12" y="-12" width="24" height="24" rx="3" fill="${C.amberM}" stroke="${OL}" stroke-width="3"/><rect x="-6" y="-8" width="12" height="8" fill="#cfe3ea" stroke="${OL}" stroke-width="1.5"/>`;
+  s += `<rect x="-178" y="-9" width="14" height="18" fill="${C.darkF}" stroke="${OL}" stroke-width="2"/>`;
+  s += `<rect x="-196" y="18" width="50" height="9" fill="#000" opacity=".25"/><rect x="-196" y="10" width="50" height="9" rx="1.5" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<circle cx="0" cy="0" r="3" fill="#ff4d4d" class="blink"/></g></g>`;
   return s;
 };
 
 SPR.dock = () => {
-  let s = `<ellipse cx="0" cy="3" rx="130" ry="18" fill="#000" opacity=".4"/>`;
-  [-84, -34, 34, 84].forEach(x => { s += `<rect x="${x - 5}" y="-44" width="10" height="44" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/>`; });
-  s += `<path d="M-79 -8 L-39 -36 M-29 -8 L29 -36 M39 -8 L79 -36" stroke="${OL}" stroke-width="3"/>`;
-  s += `<path d="M-116 -52 A116 32 0 0 0 116 -52 V-38 A116 32 0 0 1 -116 -38 Z" fill="#3a424c" stroke="${OL}" stroke-width="3.5"/>`;
-  s += `<ellipse cx="0" cy="-52" rx="116" ry="32" fill="url(#gConcrete)" stroke="${OL}" stroke-width="4"/>`;
-  s += `<ellipse cx="0" cy="-52" rx="96" ry="25" fill="none" stroke="${OL}" stroke-width="11"/><ellipse cx="0" cy="-52" rx="96" ry="25" fill="none" stroke="url(#pHaz)" stroke-width="7"/>`;
-  s += `<g transform="translate(0 -52) scale(1 .27)" fill="#ffb020" stroke="${OL}" stroke-width="5"><path d="M-32 -42 h14 v34 h36 v-34 h14 v84 h-14 v-36 h-36 v36 h-14 z"/></g>`;
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, x = f(Math.cos(a) * 108), y = f(-52 + Math.sin(a) * 29); s += `<circle cx="${x}" cy="${y}" r="3.2" fill="#5ee7ff" stroke="${OL}" stroke-width="1.5" class="blink ${i % 2 ? 'b2' : ''}"/>`; }
-  s += glow(0, -52, 120, 'gGlowC', .18);
-  // charging pylon
-  s += `<path d="M138 -46 C150 -40 120 -30 98 -44" fill="none" stroke="${OL}" stroke-width="6"/><path d="M138 -46 C150 -40 120 -30 98 -44" fill="none" stroke="#2a3038" stroke-width="3"/>`;
-  s += `<rect x="126" y="-112" width="28" height="112" rx="4" fill="url(#gMetal)" stroke="${OL}" stroke-width="3.5"/><rect x="131" y="-100" width="18" height="30" rx="3" fill="#0a1013" stroke="${OL}" stroke-width="2"/>`;
-  s += `<rect x="134" y="-82" width="12" height="9" fill="#5ee7ff" class="flicker"/><rect x="134" y="-92" width="12" height="6" fill="#5ee7ff" opacity=".5"/>${glow(140, -86, 26, 'gGlowC', .8)}`;
-  s += `<path d="M126 -118 h28 l-4 -8 h-20 z" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/>` + rivets([[131, -60], [149, -60], [131, -10], [149, -10]]);
-  // drone
-  s += `<ellipse cx="0" cy="-54" rx="30" ry="8" fill="#000" opacity=".35"/><g class="hover"><svg x="-55" y="-162" width="110" height="102" viewBox="0 0 142 132" overflow="visible">${droneSVG('dk').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`;
+  let s = `<ellipse cx="10" cy="-52" rx="100" ry="74" fill="#000" opacity=".28"/>`;
+  s += `<ellipse cx="0" cy="-52" rx="96" ry="72" fill="${C.darkF}" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<ellipse cx="0" cy="-62" rx="96" ry="72" fill="${C.concT}" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<path d="M-80 -92 A90 66 0 0 1 60 -122" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3" stroke-linecap="round"/>`;
+  s += `<ellipse cx="0" cy="-62" rx="78" ry="58" fill="none" stroke="${OL}" stroke-width="10"/><ellipse cx="0" cy="-62" rx="78" ry="58" fill="none" stroke="${C.amberM}" stroke-width="6" stroke-dasharray="18 10"/>`;
+  s += `<g transform="translate(0 -62) scale(1 .78)" fill="${C.amberM}" stroke="${OL}" stroke-width="3" opacity=".85"><path d="M-30 -36 h14 v28 h32 v-28 h14 v72 h-14 v-30 h-32 v30 h-14 z"/></g>`;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; s += `<circle cx="${f(Math.cos(a) * 88)}" cy="${f(-62 + Math.sin(a) * 66)}" r="3" fill="#f2f5f8" stroke="${OL}" stroke-width="1.5" class="blink ${i % 2 ? 'b2' : ''}"/>`; }
+  // charging post + cable
+  s += `<path d="M112 -38 C112 -20 96 -24 86 -36" fill="none" stroke="${OL}" stroke-width="5"/>` + at(112, -30, box(-10, 20, 22, 16, C.darkT, C.darkF) + `<rect x="-5" y="-17" width="10" height="7" fill="#7de8ff" opacity=".8"/>`);
+  // Scrappy hovering, with its shadow on the pad
+  s += `<ellipse cx="0" cy="-60" rx="24" ry="10" fill="#000" opacity=".3"/><g class="hover"><svg x="-46" y="-178" width="92" height="86" viewBox="0 0 142 132" overflow="visible">${droneSVG('dk').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`;
   return s;
 };
 
 SPR.hydro = () => {
-  let s = `<ellipse cx="0" cy="3" rx="118" ry="14" fill="#000" opacity=".4"/>`;
-  s += `<path d="M-104 0 L104 0 L94 -16 L-94 -16 Z" fill="url(#gConcrete)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`;
-  // planters + dead stems + one surviving sprout (teaser)
-  s += `<rect x="-70" y="-34" width="60" height="18" rx="2" fill="#5a3a22" stroke="${OL}" stroke-width="3"/><rect x="14" y="-34" width="60" height="18" rx="2" fill="#5a3a22" stroke="${OL}" stroke-width="3"/>`;
-  s += `<path d="M-58 -34 q-4 -14 -12 -18 M-44 -34 q2 -16 8 -20 M-26 -34 q-2 -10 -8 -12 M30 -34 q4 -12 -2 -20 M56 -34 q-2 -12 6 -16" stroke="#6e5a40" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
-  s += `<path d="M44 -34 q-2 -10 0 -16 q-8 -2 -10 -8 q8 -1 10 6 q2 -9 12 -10 q-2 8 -12 12" fill="#5fe07a" stroke="${OL}" stroke-width="2"/>${glow(44, -46, 26, 'gGlowG', .7)}`;
-  // glass dome
-  s += `<path d="M-90 -16 Q-92 -136 0 -140 Q92 -136 90 -16 Z" fill="url(#gGlass)" stroke="${OL}" stroke-width="4"/>`;
-  s += `<path d="M-46 -16 Q-52 -118 0 -140 M46 -16 Q52 -118 0 -140 M0 -16 V-140 M-86 -66 Q0 -92 86 -66 M-72 -106 Q0 -128 72 -106" fill="none" stroke="${OL}" stroke-width="4"/>`;
-  s += `<path d="M-46 -16 Q-52 -118 0 -140 M46 -16 Q52 -118 0 -140 M0 -16 V-140 M-86 -66 Q0 -92 86 -66 M-72 -106 Q0 -128 72 -106" fill="none" stroke="#9fb4c0" stroke-width="1.5"/>`;
-  s += `<path d="M-40 -86 L-20 -90 L-28 -72 L-12 -76" fill="#0a1013" opacity=".75" stroke="${OL}" stroke-width="1.5"/>`;
-  s += `<path d="M10 -120 l8 10 l-4 8 M60 -84 l-8 6 l2 10" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/>`;
-  s += `<path d="M-74 -100 Q-60 -130 -30 -134" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`;
-  // torn tarp
-  s += `<path d="M20 -138 Q70 -126 92 -60 L84 -38 L72 -56 L62 -40 L52 -64 Q40 -100 20 -138 Z" fill="url(#gTarp)" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`;
-  // chain + padlock
-  s += `<path d="M-90 -40 Q0 -10 90 -40" fill="none" stroke="${OL}" stroke-width="6"/><path d="M-90 -40 Q0 -10 90 -40" fill="none" stroke="#a9b5c1" stroke-width="3" stroke-dasharray="5 3"/>`;
-  s += padlock(0, -22, 1.2);
+  let s = shadow(-92, 184, 10, 140) + box(-92, 184, 10, 140, C.concT, C.concF);
+  s += `<rect x="-66" y="-120" width="132" height="14" rx="2" fill="#4a3d2e"/><rect x="-66" y="-90" width="132" height="14" rx="2" fill="#4a3d2e"/><rect x="-66" y="-60" width="132" height="14" rx="2" fill="#4a3d2e"/>`;
+  s += `<path d="M-30 -66 q-3 -7 -9 -8 q5 -1 9 4 q2 -8 9 -8 q-2 6 -9 8" fill="#5fe07a" stroke="${OL}" stroke-width="1.8"/>${glow(-30, -68, 18, 'gGlowG', .55)}`;
+  s += `<ellipse cx="0" cy="-80" rx="84" ry="62" fill="#a9c8d6" fill-opacity=".22" stroke="${OL}" stroke-width="3.5"/>`;
+  let ribs = '';
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ribs += `M0 -80 L${f(Math.cos(a) * 84)} ${f(-80 + Math.sin(a) * 62)} `; }
+  s += `<path d="${ribs}" stroke="${OL}" stroke-width="2.5"/><ellipse cx="0" cy="-80" rx="44" ry="32" fill="none" stroke="${OL}" stroke-width="2.5"/><circle cx="0" cy="-80" r="8" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<path d="M-58 -112 A70 50 0 0 1 -10 -136" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><path d="M30 -60 l8 -6 l-2 -8 l9 -4" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>`;
+  s += `<path d="M10 -140 Q60 -136 80 -100 L62 -86 L50 -100 L34 -94 Q24 -120 10 -140 Z" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s += padlock(0, -10, .9);
   return s;
 };
 
 SPR.bay = () => {
-  let s = `<ellipse cx="0" cy="3" rx="128" ry="15" fill="#000" opacity=".4"/>`;
-  s += `<rect x="-106" y="-116" width="212" height="116" rx="4" fill="url(#gConcrete)" stroke="${OL}" stroke-width="4"/>`;
-  s += `<path d="M-106 -80 H106 M-106 -40 H106" stroke="${OL}" stroke-opacity=".18" stroke-width="2"/><path d="M80 -112 q4 30 -2 60" stroke="#6e2e12" stroke-opacity=".5" stroke-width="4" fill="none"/>`;
-  s += `<rect x="-114" y="-128" width="228" height="15" rx="3" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>${hi('M-106 -124 H106')}`;
-  // hazard door frame + dark opening + half-closed shutter
-  s += `<rect x="-82" y="-92" width="164" height="92" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/><rect x="-72" y="-86" width="144" height="86" fill="#0a0d10" stroke="${OL}" stroke-width="3"/>`;
-  s += `<circle cx="-40" cy="-11" r="13" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="-40" cy="-11" r="5" fill="#7d8896" stroke="${OL}" stroke-width="2"/><circle cx="40" cy="-11" r="13" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="40" cy="-11" r="5" fill="#7d8896" stroke="${OL}" stroke-width="2"/>`;
-  s += `<rect x="-60" y="-30" width="120" height="10" rx="3" fill="#c4521f" stroke="${OL}" stroke-width="2.5"/>`;
-  s += `<rect x="-72" y="-86" width="144" height="52" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/>`;
-  for (let y = -80; y < -34; y += 7) s += `<line x1="-70" y1="${y}" x2="70" y2="${y}" stroke="${OL}" stroke-opacity=".3" stroke-width="2"/>`;
-  s += `<rect x="-14" y="-40" width="28" height="6" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`;
-  s += `<rect x="-52" y="-112" width="104" height="18" rx="3" fill="#20160e" stroke="${OL}" stroke-width="2.5"/><text x="0" y="-99" text-anchor="middle" font-family="Russo One" font-size="11" fill="#8b97a4">EXPEDITIONS</text>`;
-  s += padlock(0, -54, 1.2);
+  let s = shadow(-100, 200, 30, 110) + box(-100, 200, 30, 110, C.concT, C.concF);
+  s += at(-56, -94, box(-14, 28, 8, 20, C.steelT, C.steelF)) + at(-12, -94, box(-14, 28, 8, 20, C.steelT, C.steelF));
+  s += `<rect x="36" y="-122" width="40" height="30" rx="2" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5"/><path d="M36 -107 H76" stroke="${OL}" stroke-opacity=".5" stroke-width="2"/>`;
+  s += `<text x="0" y="-52" text-anchor="middle" font-family="Russo One" font-size="15" letter-spacing="2" fill="#e8ebef" opacity=".25">BAY 01</text>`;
+  s += `<rect x="-62" y="-28" width="124" height="28" fill="#0a0d10" stroke="${OL}" stroke-width="2.5"/><rect x="-62" y="-28" width="124" height="16" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<path d="M-60 -23 H60 M-60 -17 H60" stroke="${OL}" stroke-opacity=".35" stroke-width="1.5"/><circle cx="-34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/><circle cx="34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/>`;
+  s += padlock(0, -10, .9);
   return s;
 };
 
 SPR.empty = () => {
-  let s = `<ellipse cx="0" cy="3" rx="96" ry="12" fill="#000" opacity=".35"/>`;
-  s += `<path d="M-88 -8 L88 -8 L68 -40 L-68 -40 Z" fill="#7d838a" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/><path d="M-88 -8 H88 V2 H-88 Z" fill="#4a4f55" stroke="${OL}" stroke-width="3.5"/>`;
-  s += `<path d="M-60 -24 H60 M-30 -38 L-40 -10 M30 -38 L40 -10" stroke="${OL}" stroke-opacity=".25" stroke-width="2"/>`;
-  [[-56, -14], [-30, -36], [26, -36], [54, -14], [0, -24]].forEach(([x, y], i) => { s += ostroke(`M${x} ${y} l${i % 2 ? 3 : -2} -18`, '#b0532a', 2); });
-  const cone = x => `<path d="M${x - 9} -2 L${x} -28 L${x + 9} -2 Z" fill="#ff7a1f" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - 5} -12 H${x + 5}" stroke="#fff" stroke-width="3"/><rect x="${x - 12}" y="-3" width="24" height="4" rx="1" fill="#ff7a1f" stroke="${OL}" stroke-width="2"/>`;
-  s += cone(-96) + cone(98);
+  let s = shadow(-80, 160, 8, 96) + box(-80, 160, 8, 96, C.concT, C.concF);
+  s += `<path d="M-80 -56 H80 M-26 -104 V-8 M26 -104 V-8" stroke="${OL}" stroke-opacity=".2" stroke-width="2"/>`;
+  [[-62, -90], [-62, -24], [62, -90], [62, -24], [0, -56]].forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${C.rustT}" stroke="${OL}" stroke-width="2"/>`; });
+  const cone = (x, y) => at(x, y, `<path d="M-8 0 L0 -18 L8 0 Z" fill="#c8702a" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><path d="M-4 -8 H4" stroke="#f2f5f8" stroke-width="2.5"/>`);
+  s += cone(-92, 6) + cone(94, 6);
   return s;
 };
 
-// decor
 const DEC = {
-  mast: () => {
-    let s = `<path d="M-14 0 L-3 -190 M14 0 L3 -190" stroke="${OL}" stroke-width="6"/><path d="M-14 0 L-3 -190 M14 0 L3 -190" stroke="#7d8896" stroke-width="2.5"/>`;
-    let z = 'M-13 -6'; for (let y = -6; y > -186; y -= 20) { const w = 13 - (-y / 190) * 10; z += ` L${f(w)} ${y - 10} L${f(-w + 1)} ${y - 20}`; }
-    s += `<path d="${z}" fill="none" stroke="${OL}" stroke-width="3"/><path d="${z}" fill="none" stroke="#7d8896" stroke-width="1.2"/>`;
-    s += `<g transform="translate(6 -140) rotate(-25)"><path d="M0 -20 A22 22 0 0 1 0 20 Z" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/><path d="M4 0 H18" stroke="${OL}" stroke-width="3"/></g>`;
-    s += `<circle cx="0" cy="-196" r="5" fill="#ff4d4d" stroke="${OL}" stroke-width="2" class="blink"/>${glow(0, -196, 26, 'gGlowR')}`;
-    return s;
-  },
-  flood: (flip) => `<g transform="scale(${flip ? -1 : 1} 1)"><polygon points="12,-104 80,-6 -20,-6" fill="url(#gCone)" opacity=".55"/>` + ostroke('M0 0 V-100', '#5d6773', 4) +
-    `<rect x="-6" y="-112" width="22" height="14" rx="3" fill="#3a424c" stroke="${OL}" stroke-width="3" transform="rotate(20 4 -105)"/><circle cx="12" cy="-102" r="4" fill="#fff3c4"/>${glow(12, -102, 24, 'gGlowA')}</g>`,
-  solar: () => `<path d="M-30 0 V-26 M30 0 V-38" stroke="${OL}" stroke-width="5"/><path d="M-30 0 V-26 M30 0 V-38" stroke="#7d8896" stroke-width="2"/>
-    <path d="M-44 -22 L44 -42 L40 -64 L-48 -44 Z" fill="#1d3a6a" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M-2 -32 L-6 -54 M-25 -27 L-29 -49 M21 -37 L17 -59 M-46 -33 L42 -53" stroke="#5ec8ff" stroke-opacity=".5" stroke-width="1.5"/>${hi('M-40 -46 L36 -63')}`,
-  generator: () => `<rect x="-34" y="-36" width="68" height="36" rx="5" fill="url(#gAmber)" stroke="${OL}" stroke-width="3.5"/>
-    <rect x="-24" y="-28" width="30" height="16" rx="2" fill="${OL}" opacity=".4"/><path d="M-22 -24 H4 M-22 -19 H4 M-22 -14 H4" stroke="#ffd27a" stroke-width="1.5"/>
-    ${ostroke('M22 -36 V-52', '#5d6773', 4)}<g transform="translate(22 -56)"><circle r="6" fill="#6a6a6a" class="smoke"/><circle r="5" fill="#6a6a6a" class="smoke s2"/></g>
-    <circle cx="20" cy="-20" r="4" fill="#6bffa8" class="blink"/>${hi('M-28 -32 H28')}`,
-  drums: () => drum(-14) + drum(12, 'url(#gGreen)') + `<g transform="translate(0 -34)">${drum(-1, 'url(#gAmber)').replace(/-34/g, '-34')}</g>`,
-  tires: () => tireStack(3),
-  scrap: () => `<path d="M-50 0 Q-40 -30 -16 -36 Q0 -50 20 -38 Q44 -32 52 0 Z" fill="#4f4540" stroke="${OL}" stroke-width="3.5"/>
-    ${ostroke('M-30 -20 L-14 -46', '#a9b5c1', 3)}<rect x="0" y="-48" width="20" height="14" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2.5" transform="rotate(-14 10 -41)"/>
-    <g transform="translate(26 -24)">${gear(9, 6, '#7d8896')}</g><circle cx="-10" cy="-14" r="6" fill="#2a2f35" stroke="${OL}" stroke-width="2.5"/>`,
-  tower: () => {
-    let s = `<path d="M-20 0 L-12 -90 M20 0 L12 -90 M-20 0 L12 -60 M20 0 L-12 -60" stroke="${OL}" stroke-width="6"/><path d="M-20 0 L-12 -90 M20 0 L12 -90" stroke="#7a4a22" stroke-width="3"/>`;
-    s += `<rect x="-26" y="-96" width="52" height="10" fill="url(#gWood)" stroke="${OL}" stroke-width="3"/><rect x="-22" y="-128" width="44" height="32" rx="2" fill="url(#gRustD)" stroke="${OL}" stroke-width="3"/>`;
-    s += `<rect x="-14" y="-122" width="28" height="12" fill="#ffcf6a" stroke="${OL}" stroke-width="2"/>${glow(0, -116, 30, 'gGlowA', .7)}`;
-    s += `<path d="M-30 -126 L0 -144 L30 -126 Z" fill="url(#gRoof)" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><circle cx="0" cy="-148" r="3.5" fill="#ff4d4d" class="blink"/>`;
-    return s;
-  },
-  car: () => `<path d="M-60 -10 L-52 -26 L-26 -30 L-14 -46 L28 -46 L44 -28 L62 -24 L64 -10 Z" fill="url(#gRustD)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M-10 -42 L-20 -30 L6 -30 L6 -42 Z M12 -42 V-30 L36 -30 L26 -42 Z" fill="#0a1013" stroke="${OL}" stroke-width="2"/>
-    <circle cx="-34" cy="-8" r="10" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="40" cy="-6" r="8" fill="#2a2f35" stroke="${OL}" stroke-width="3" transform="rotate(10 40 -6)"/>`,
-  tree: () => ostroke('M0 0 Q4 -40 -2 -70 M-1 -46 L-20 -62 M1 -58 L18 -76 M-2 -70 L-10 -88', '#3a2f28', 4),
+  tires: () => [[0, 0], [24, 6], [10, 22]].map(([x, y]) => `<circle cx="${x + 4}" cy="${y + 4}" r="14" fill="#000" opacity=".25"/><circle cx="${x}" cy="${y}" r="14" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="6" fill="${OL}"/>`).join(''),
+  drums: () => [[0, 0, C.rustT], [20, 4, C.steelT], [8, 20, C.rustT]].map(([x, y, c]) => `<circle cx="${x + 4}" cy="${y + 4}" r="10" fill="#000" opacity=".25"/><circle cx="${x}" cy="${y}" r="10" fill="${c}" stroke="${OL}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="5" fill="none" stroke="${OL}" stroke-opacity=".4" stroke-width="2"/>`).join(''),
+  scrap: () => `<path d="M-34 6 Q-30 -18 -6 -20 Q20 -26 34 0 Q10 14 -34 6 Z" fill="#000" opacity=".25" transform="translate(5 5)"/><path d="M-34 6 Q-30 -18 -6 -20 Q20 -26 34 0 Q10 14 -34 6 Z" fill="#5d544b" stroke="${OL}" stroke-width="3"/>` +
+    ostroke('M-20 -6 L-4 -14', C.steelT, 3) + `<rect x="4" y="-14" width="14" height="10" rx="2" fill="${C.rustT}" stroke="${OL}" stroke-width="2" transform="rotate(-14 11 -9)"/>`,
+  flood: () => pool(0, 0, 70, .22) + `<rect x="-5" y="-5" width="10" height="10" rx="2" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5"/><circle cx="0" cy="0" r="2.5" fill="#fff3c4"/>`,
+  mast: () => `<rect x="-14" y="-10" width="36" height="36" fill="#000" opacity=".25"/>` + box(-16, 32, 10, 26, C.darkT, C.darkF) + `<path d="M-12 -34 L12 -14 M12 -34 L-12 -14" stroke="${OL}" stroke-opacity=".5" stroke-width="2"/>` +
+    `<ellipse cx="22" cy="-30" rx="12" ry="9" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/><circle cx="22" cy="-30" r="2.5" fill="${OL}"/><circle cx="0" cy="-24" r="3" fill="#ff4d4d" class="blink"/>`,
+  generator: () => shadow(-24, 48, 12, 28) + box(-24, 48, 12, 28, C.steelT, C.steelF) + `<path d="M-16 -34 H8 M-16 -28 H8" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/><circle cx="16" cy="-30" r="4" fill="${OL}"/>` +
+    `<g transform="translate(16 -32)"><circle r="6" fill="#8a9098" class="smoke"/></g><circle cx="16" cy="-6" r="2.5" fill="#6bffa8"/>`,
+  tower: () => pool(0, 6, 44, .25) + `<rect x="-12" y="-36" width="34" height="36" rx="3" fill="#000" opacity=".25"/>` + box(-16, 32, 12, 26, C.darkT, C.darkF) + `<rect x="-8" y="-32" width="16" height="12" rx="2" fill="${C.wood}" stroke="${OL}" stroke-width="2"/><circle cx="0" cy="-26" r="2.5" fill="#ffd27a" class="blink"/>`,
 };
 
 // ======================================================================
 // City map
 // ======================================================================
-const W = 1200, H = 700, CX = 600, CY = 455, RX = 540, RY = 215;
-const depth = y => 0.7 + (y - 240) / (665 - 240) * 0.45;
+const W = 1200, H = 760, CX = 600, CY = 380, RX = 470, RY = 350;
 
 const PLOTS = [
-  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 330, y: 398, lv: 2, max: 5, badge: [104, -150], open: true },
-  { id: 'recycler', name: 'Recycler', icon: '♻️', x: 870, y: 398, lv: 1, max: 5, building: true, badge: [112, -158], open: true },
-  { id: 'dock', name: 'Drone Dock', icon: '🛸', x: 600, y: 492, badge: null, open: true },
-  { id: 'empty', name: 'Empty plot', icon: '🏗️', x: 600, y: 300, badge: [80, -50], empty: true, pop: 'Cleared ground for a future building. New buildings arrive with later updates.' },
-  { id: 'hydro', name: 'Hydroponics', icon: '🌱', x: 330, y: 572, locked: true, pop: 'Phase 5: grow the last plants on Earth for slow, permanent bonuses. One sprout is still alive in there…' },
-  { id: 'bay', name: 'Expedition Bay', icon: '🚚', x: 870, y: 572, locked: true, pop: 'Phase 6: send scavenger sub-drones on timed runs for crafting materials.' },
+  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 335, y: 290, lv: 2, max: 5, badge: [92, -132], open: true },
+  { id: 'recycler', name: 'Recycler', icon: '♻️', x: 850, y: 300, lv: 1, max: 5, building: true, badge: [92, -150], open: true },
+  { id: 'dock', name: 'Drone Dock', icon: '🛸', x: 600, y: 470, badge: null, open: true },
+  { id: 'empty', name: 'Empty plot', icon: '🏗️', x: 600, y: 170, badge: [72, -100], empty: true, pop: 'Cleared ground for a future building. New buildings arrive with later updates.' },
+  { id: 'hydro', name: 'Hydroponics', icon: '🌱', x: 355, y: 612, locked: true, pop: 'Phase 5: grow the last plants on Earth for slow, permanent bonuses. One sprout is still alive in there…' },
+  { id: 'bay', name: 'Expedition Bay', icon: '🚚', x: 850, y: 614, locked: true, pop: 'Phase 6: send scavenger sub-drones on timed runs for crafting materials.' },
 ];
-
 // click areas per sprite (x, y, w, h in local coords), kept tight so neighbours don't steal clicks
-const HIT = { workshop: [-150, -195, 312, 200], recycler: [-160, -240, 330, 245], dock: [-130, -170, 290, 175],
-  empty: [-100, -50, 200, 55], hydro: [-110, -145, 220, 150], bay: [-120, -135, 240, 140] };
+const HIT = { workshop: [-106, -132, 250, 152], recycler: [-152, -158, 290, 172], dock: [-100, -180, 225, 185],
+  empty: [-84, -108, 168, 118], hydro: [-94, -152, 188, 160], bay: [-102, -144, 205, 152] };
 
 function buildMap() {
-  const rnd = mulberry32(7);
+  const rnd = mulberry32(11);
   let s = `<defs>${DEFS}</defs>`;
-  // sky + sun + skyline
-  s += `<rect width="${W}" height="280" fill="url(#gSky)"/><circle cx="930" cy="250" r="140" fill="url(#gSun)"/>`;
-  for (const [base, col, light, hMin, hVar] of [[262, '#262a33', .35, 40, 110], [270, '#1d2027', .55, 20, 60]]) {
-    let x = -10;
-    while (x < W) {
-      const w = 40 + rnd() * 80, h = hMin + rnd() * hVar, top = base - h;
-      s += `<path d="M${f(x)} ${base} L${f(x)} ${f(top + rnd() * 14)} L${f(x + w * .3)} ${f(top)} L${f(x + w * .55)} ${f(top + rnd() * 22)} L${f(x + w * .8)} ${f(top + rnd() * 8)} L${f(x + w)} ${f(top + 10 + rnd() * 10)} L${f(x + w)} ${base}Z" fill="${col}"/>`;
-      for (let wy = top + 18; wy < base - 8; wy += 14) for (let wx = x + 6; wx < x + w - 8; wx += 11)
-        if (rnd() < .08) s += `<rect x="${f(wx)}" y="${f(wy)}" width="5" height="7" fill="#ffb347" opacity="${f(light * (.3 + rnd() * .7))}"/>`;
-      x += w + rnd() * 16;
-    }
+  // outside: the dead city seen from above (low contrast so the yard pops)
+  s += `<rect x="-700" y="-500" width="${W + 1400}" height="${H + 1000}" fill="#24201c"/>`;
+  s += `<path d="M-700 ${CY} H${W + 700}" stroke="#2c2824" stroke-width="64"/><path d="M${CX} ${CY} V${H + 500}" stroke="#2c2824" stroke-width="64"/>`;
+  s += `<path d="M-700 ${CY} H${W + 700} M${CX} ${CY} V${H + 500}" stroke="#4a4236" stroke-width="2" stroke-dasharray="16 18"/>`;
+  const outside = (x, y, m) => ((x - CX) / (RX + m)) ** 2 + ((y - CY) / (RY + m)) ** 2 > 1;
+  for (let i = 0; i < 1400 && s.length < 120000; i++) {
+    const w = 50 + rnd() * 90, h = 40 + rnd() * 70, x = rnd() * (W + 1400) - 700, y = rnd() * (H + 1000) - 500;
+    if (!outside(x + w / 2, y + h / 2, 70) || Math.abs(y + h / 2 - CY) < 60 || Math.abs(x + w / 2 - CX) < 60 && y > CY) continue;
+    s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#2e2a25" stroke="#1a1714" stroke-width="3"/>`;
+    s += `<rect x="${f(x + 8)}" y="${f(y + 8)}" width="${f(w - 16)}" height="${f(h - 16)}" fill="none" stroke="#1a1714" stroke-opacity=".6" stroke-width="2"/>`;
+    if (rnd() < .4) s += `<path d="M${f(x + w * .6)} ${f(y)} l${f(w * .2)} ${f(h * .3)} l${f(w * .2)} ${f(-h * .1)}" fill="#24201c" stroke="#1a1714" stroke-width="2"/>`;
   }
-  // wasteland
-  s += `<rect y="258" width="${W}" height="${H - 258}" fill="url(#gWaste)"/><rect y="258" width="${W}" height="3" fill="#fff" opacity=".08"/>`;
-  for (let i = 0; i < 60; i++) { const x = rnd() * W, y = 270 + rnd() * 430; s += `<path d="M${f(x)} ${f(y)} l${f(8 + rnd() * 20)} ${f(rnd() * 6 - 3)} l${f(6 + rnd() * 10)} ${f(rnd() * 8)}" stroke="#000" stroke-opacity=".3" stroke-width="1.5" fill="none"/>`; }
-  // road to the gate
-  s += `<path d="M560 ${H} L580 660 L620 660 L640 ${H} Z" fill="#2e2924"/><path d="M600 ${H} V664" stroke="#ffb020" stroke-opacity=".35" stroke-width="4" stroke-dasharray="10 10"/>`;
-  // outside decor
-  const place = (str, x, y, sc = depth(y)) => `<g transform="translate(${x} ${y}) scale(${f(sc * 100) / 100})">${str}</g>`;
-  s += place(DEC.car(), 80, 650, 1.1) + place(DEC.tree(), 40, 330) + place(DEC.tree(), 1160, 640, 1.1) + place(DEC.scrap(), 1150, 330) + place(DEC.car(), 1120, 290, .7);
-  s += place(`<path d="M-4 0 V-50" stroke="${OL}" stroke-width="5"/><path d="M-4 0 V-50" stroke="#7a4a22" stroke-width="2"/><path d="M-4 -50 h46 l8 9 l-8 9 h-46 z" fill="url(#gWood)" stroke="${OL}" stroke-width="3"/><text x="18" y="-37" text-anchor="middle" font-family="Russo One" font-size="11" fill="#2a1505">CITY ▶</text>`, 680, 690, 1.05);
-
   // yard
-  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX + 14}" ry="${RY + 8}" fill="#000" opacity=".3"/><ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="url(#gYard)"/>`;
-  for (let i = 0; i < 220; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); s += `<circle cx="${f(CX + Math.cos(a) * RX * r)}" cy="${f(CY + Math.sin(a) * RY * r)}" r="${f(.8 + rnd() * 1.8)}" fill="${rnd() < .5 ? '#2a231b' : '#8a7458'}" opacity=".5"/>`; }
-  s += `<ellipse cx="760" cy="540" rx="40" ry="10" fill="#1a1612" opacity=".6"/><ellipse cx="450" cy="440" rx="30" ry="8" fill="#5a6a80" opacity=".35"/><ellipse cx="452" cy="438" rx="18" ry="3" fill="#fff" opacity=".12"/>`;
-  // dirt lanes from the dock
-  const lanes = PLOTS.filter(p => p.id !== 'dock').map(p => `M${CX} ${CY + 37} L${p.x} ${p.y}`).join(' ') + ` M${CX} ${CY + 37} L${CX} 670`;
-  s += `<path d="${lanes}" stroke="#7a6548" stroke-width="30" stroke-linecap="round" opacity=".45"/><path d="${lanes}" stroke="#3a3026" stroke-width="2" stroke-dasharray="6 9" opacity=".6"/>`;
+  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX + 40}" ry="${RY + 40}" fill="#000" opacity=".25"/>`;
+  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="${C.ground}"/>`;
+  for (let i = 0; i < 160; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * .95; s += `<circle cx="${f(CX + Math.cos(a) * RX * r)}" cy="${f(CY + Math.sin(a) * RY * r)}" r="${f(1 + rnd() * 1.6)}" fill="#3b3329" opacity=".6"/>`; }
+  const lanes = PLOTS.filter(p => p.id !== 'dock').map(p => `M${CX} 408 L${p.x} ${p.y + 6}`).join(' ') + ` M${CX} 408 L${CX} 740`;
+  s += `<path d="${lanes}" stroke="#5c5142" stroke-width="34" stroke-linecap="round"/>`;
+  // wall seen from above: inner face, then the top with panel seams; gap for the gate
+  const g = .1, p = a => `${f(CX + Math.cos(a) * RX)} ${f(CY + Math.sin(a) * RY)}`;
+  const arc = `M${p(Math.PI / 2 + g)} A${RX} ${RY} 0 1 1 ${p(Math.PI / 2 - g)}`;
+  s += `<path d="${arc}" transform="translate(0 12)" fill="none" stroke="${OL}" stroke-width="26"/><path d="${arc}" transform="translate(0 12)" fill="none" stroke="#3a332b" stroke-width="21"/>`;
+  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-width="23"/><path d="${arc}" fill="none" stroke="#776a59" stroke-width="18"/>`;
+  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-opacity=".35" stroke-width="18" stroke-dasharray="2 30"/>`;
+  s += `<path d="${arc}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2" transform="translate(0 -6)"/>`;
 
-  // wall (back half now, front half after the buildings)
-  const panelCols = ['url(#gRust)', 'url(#gRustD)', 'url(#gRoof)', 'url(#gConcrete)', 'url(#gRust)'];
-  let back = '', front = '';
-  const N = 96;
-  for (let i = 0; i < N; i++) {
-    const a = i / N * Math.PI * 2;
-    if (Math.abs(a - Math.PI / 2) < .085) continue; // gate gap
-    const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY, sc = depth(y), h = (30 + rnd() * 14) * sc, w = 38 * sc;
-    let p = `<rect x="${f(x - w / 2)}" y="${f(y - h)}" width="${f(w)}" height="${f(h)}" rx="2" fill="${panelCols[Math.floor(rnd() * 5)]}" stroke="${OL}" stroke-width="${f(2.5 * sc)}"/>`;
-    for (let k = 1; k < 4; k++) p += `<line x1="${f(x - w / 2 + k * w / 4)}" y1="${f(y - h + 3)}" x2="${f(x - w / 2 + k * w / 4)}" y2="${f(y - 3)}" stroke="#000" stroke-opacity=".28" stroke-width="${f(2 * sc)}"/>`;
-    p += `<line x1="${f(x - w / 2 + 3)}" y1="${f(y - h + 3)}" x2="${f(x + w / 2 - 3)}" y2="${f(y - h + 3)}" stroke="#fff" stroke-opacity=".25" stroke-width="${f(1.5 * sc)}"/>`;
-    if (i % 6 === 0) p += `<rect x="${f(x - 3 * sc)}" y="${f(y - h - 8 * sc)}" width="${f(6 * sc)}" height="${f(h + 8 * sc)}" fill="#3a424c" stroke="${OL}" stroke-width="${f(2 * sc)}"/>`;
-    if (Math.sin(a) < 0.05) back += p; else front += `<g data-y="${f(y)}">${p}</g>`;
-  }
-  s += back;
-  // towers on the back wall
-  for (const a of [Math.PI * 1.13, Math.PI * 1.87]) { const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY; s += place(DEC.tower(), f(x), f(y)); }
-
-  // depth-sorted contents: buildings + decor
-  const items = [];
-  PLOTS.forEach(p => items.push({ y: p.y, plot: p }));
-  items.push({ y: 386, str: place(SPR.crane(), 1040, 386) });
-  [[DEC.mast(), 462, 330], [DEC.flood(false), 448, 516], [DEC.flood(true), 752, 516], [DEC.generator(), 175, 476], [DEC.tires(), 205, 418],
-   [DEC.drums(), 740, 436], [DEC.solar(), 1035, 520], [DEC.tires(), 1060, 470]]
-    .forEach(([str, x, y]) => items.push({ y, str: place(str, x, y) }));
+  // depth-sorted contents
+  const items = PLOTS.map(pl => ({ y: pl.y, plot: pl }));
+  [[SPR.crane(), 985, 236], [DEC.mast(), 462, 150], [DEC.flood(), 482, 500], [DEC.flood(), 718, 500], [DEC.generator(), 200, 300],
+   [DEC.tires(), 182, 420], [DEC.drums(), 712, 316], [DEC.scrap(), 1030, 450], [DEC.scrap(), 205, 500]]
+    .forEach(([str, x, y]) => items.push({ y, str: at(x, y, str) }));
+  for (const a of [Math.PI * 1.25, Math.PI * 1.75, Math.PI * .22, Math.PI * .78]) items.push({ y: CY + Math.sin(a) * RY, str: at(f(CX + Math.cos(a) * RX), f(CY + Math.sin(a) * RY + 8), DEC.tower()) });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) {
     if (!it.plot) { s += it.str; continue; }
-    const p = it.plot, sc = depth(p.y), kind = p.locked ? 'locked' : p.empty ? 'empty' : '';
-    const spr = SPR[p.id === 'empty' ? 'empty' : p.id](p.building);
-    s += `<g class="bld ${kind}" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}">`;
-    s += `<g transform="translate(${p.x} ${p.y}) scale(${f(sc * 100) / 100})"><g class="lift">${spr}</g><rect x="${HIT[p.id][0]}" y="${HIT[p.id][1]}" width="${HIT[p.id][2]}" height="${HIT[p.id][3]}" fill="transparent"/></g></g>`;
-  }
-  s += front;
-  // gate: posts, raised barrier, floodlights
-  s += place(`<rect x="-6" y="-60" width="12" height="60" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><circle cx="0" cy="-64" r="5" fill="#ffb020" class="blink"/>${glow(0, -64, 24, 'gGlowA')}`, 556, 668, 1.15);
-  s += place(`<rect x="-6" y="-60" width="12" height="60" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><circle cx="0" cy="-64" r="5" fill="#ffb020" class="blink b2"/>${glow(0, -64, 24, 'gGlowA')}`, 644, 668, 1.15);
-  s += place(`<g transform="rotate(-28)"><rect x="0" y="-5" width="86" height="10" rx="3" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/></g>`, 560, 640, 1.15);
-  s += place(`<path d="M-30 0 q0 -12 12 -12 h36 q12 0 12 12 z M-24 -12 q0 -10 10 -10 h28 q10 0 10 10" fill="#7a6a4a" stroke="${OL}" stroke-width="3"/>`, 520, 676, 1.1);
-  s += place(`<path d="M-30 0 q0 -12 12 -12 h36 q12 0 12 12 z M-24 -12 q0 -10 10 -10 h28 q10 0 10 10" fill="#7a6a4a" stroke="${OL}" stroke-width="3"/>`, 682, 676, 1.1);
-  // towers on the front wall
-  for (const a of [Math.PI * .2, Math.PI * .8]) { const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY; s += place(DEC.tower(), f(x), f(y)); }
-
-  // name tags + level badges, always on top
-  for (const p of PLOTS) {
-    const sc = depth(p.y), tw = p.name.length * 7.6 + 24, ty = p.y + 22 * sc;
-    s += `<g class="bld ${p.locked ? 'locked' : ''}" data-id="${p.id}"><g class="tag ${p.locked || p.empty ? 'dim' : ''}"><rect x="${f(p.x - tw / 2)}" y="${f(ty - 11)}" width="${f(tw)}" height="22" rx="7"/><text x="${p.x}" y="${f(ty)}">${p.locked ? '🔒 ' : ''}${p.name}</text></g>`;
-    if (p.badge) {
-      const bx = p.x + p.badge[0] * sc, by = p.y + p.badge[1] * sc;
-      if (p.empty) s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="15" fill="#11161a" stroke="#8b97a4" stroke-width="2.5" stroke-dasharray="4 3"/><text x="${f(bx)}" y="${f(by)}" fill="#8b97a4">+</text></g>`;
-      else if (p.building) s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="18" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/><circle cx="${f(bx)}" cy="${f(by)}" r="12" fill="#3a2600" stroke="${OL}" stroke-width="2"/><text x="${f(bx)}" y="${f(by)}">${p.lv}</text></g>`;
-      else s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="17" fill="#2b7a40" stroke="${OL}" stroke-width="3"/><circle cx="${f(bx)}" cy="${f(by)}" r="13" fill="none" stroke="#8ff0a2" stroke-width="1.5"/><text x="${f(bx)}" y="${f(by)}">${p.lv}</text></g>`;
+    const pl = it.plot, kind = pl.locked ? 'locked' : pl.empty ? 'empty' : '', h = HIT[pl.id];
+    s += `<g class="bld ${kind}" data-id="${pl.id}" tabindex="0" role="button" aria-label="${pl.name}"><g transform="translate(${pl.x} ${pl.y})">`;
+    s += `<g class="lift">${SPR[pl.id](pl.building)}</g><rect x="${h[0]}" y="${h[1]}" width="${h[2]}" height="${h[3]}" fill="transparent"/>`;
+    // level badge (always) + name tag (on hover)
+    if (pl.badge) {
+      const [bx, by] = pl.badge;
+      if (pl.empty) s += `<g class="lvb"><circle cx="${bx}" cy="${by}" r="13" fill="#1b2127" stroke="#8b97a4" stroke-width="2" stroke-dasharray="4 3"/><text x="${bx}" y="${by}" fill="#8b97a4">+</text></g>`;
+      else s += `<g class="lvb"><circle cx="${bx}" cy="${by}" r="15" fill="#1b2127" stroke="${OL}" stroke-width="3"/><circle cx="${bx}" cy="${by}" r="12" fill="none" stroke="${pl.building ? '#ffb020' : '#5fe07a'}" stroke-width="2.5" ${pl.building ? 'stroke-dasharray="5 3"' : ''}/><text x="${bx}" y="${by}">${pl.lv}</text></g>`;
     }
-    s += `</g>`;
+    const tw = pl.name.length * 7.6 + 24;
+    s += `<g class="tag"><rect x="${f(-tw / 2)}" y="16" width="${f(tw)}" height="22" rx="7"/><text x="0" y="27">${pl.locked ? '🔒 ' : ''}${pl.name}</text></g>`;
+    s += `</g></g>`;
   }
+  // gate
+  s += at(556, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3)) + at(644, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3));
+  s += `<rect x="570" y="720" width="60" height="8" rx="2" fill="${C.amberM}" stroke="${OL}" stroke-width="2.5"/><path d="M582 721 v6 M596 721 v6 M610 721 v6" stroke="${OL}" stroke-width="5"/>`;
   return s;
 }
 
@@ -634,11 +534,10 @@ function showCity() {
   ribbon.innerHTML = '<span>🏚️</span>Outpost';
   view.className = 'panel view';
   view.innerHTML = `<div class="map" id="map">
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${buildMap()}</svg>
+    <svg viewBox="110 0 980 ${H}" preserveAspectRatio="xMidYMid meet">${buildMap()}</svg>
     <div class="hud title">🏚️ Scrapyard Outpost <small>3 of 6 plots in use</small></div>
     <div class="hud away"><span class="dot"></span>Scrappy fighting · Flooded Metro 2-4 <button class="mini">🧭 Explore</button></div>
     <div class="hud crew" data-open="recycler" title="Open the Recycler">🏗️ Recycler → Lv 2 <span class="bar"><span class="fill" style="display:block"></span></span> <b class="crewT">${fmt(crewLeft)}</b></div>
-    <div class="hud hint">Tap a building</div>
   </div>`;
   const map = document.getElementById('map'), svg = map.querySelector('svg');
   map.querySelector('.hud.crew').onclick = () => openBuilding('recycler');
@@ -678,9 +577,9 @@ const tile = (p, extra = '') => `<div class="ptile ${extra}" data-pid="${p.id}" 
 const dmgTag = d => `<span class="dmg" style="color:${DMG[d][1]}">${dmgSVG(d)} ${DMG[d][0]}</span>`;
 
 const INFO = {
-  workshop: { sub: 'Retune arms and re-forge parts.', now: ['−20% tool costs'], next: ['−30% tool costs'], cost: '🔩 4.9K', time: '30 min', vb: '-170 -215 345 235' },
-  recycler: { sub: 'Fuse 3 parts into 1 of the next rarity.', now: ['Fused parts +1 item level', '4% chance to keep an input'], next: ['Fused parts +2 item levels', '8% chance to keep an input'], cost: '🔩 4.9K', time: '30 min', vb: '-185 -268 380 290' },
-  dock: { vb: '-140 -215 300 235' },
+  workshop: { sub: 'Retune arms and re-forge parts.', now: ['−20% tool costs'], next: ['−30% tool costs'], cost: '🔩 4.9K', time: '30 min', vb: '-130 -160 290 200' },
+  recycler: { sub: 'Fuse 3 parts into 1 of the next rarity.', now: ['Fused parts +1 item level', '4% chance to keep an input'], next: ['Fused parts +2 item levels', '8% chance to keep an input'], cost: '🔩 4.9K', time: '30 min', vb: '-170 -180 320 210' },
+  dock: { vb: '-120 -200 250 225' },
 };
 let wsTab = 'retune', wsPart = 1, fzSet = 0;
 

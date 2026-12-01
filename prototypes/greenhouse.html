@@ -53,6 +53,19 @@
 .gh-scrappy { transition: transform .9s cubic-bezier(.45, 0, .2, 1); }
 .gh-burst circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: op-burst-ring 1.2s ease-out forwards; }
 .gh-jar.bump { animation: gh-bump .5s ease-out; transform-box: fill-box; transform-origin: 50% 100%; }
+.gh-cloud { animation: gh-cloud 80s linear infinite; }
+@keyframes gh-cloud { from { transform: translateX(-320px); } to { transform: translateX(1320px); } }
+.gh-spin { animation: op-spin 2.4s linear infinite; }
+.gh-needle { transform-box: view-box; transform-origin: 128px 326px; animation: gh-needle 3.2s ease-in-out infinite; }
+@keyframes gh-needle { 0%, 100% { transform: rotate(-14deg); } 40% { transform: rotate(20deg); } 55% { transform: rotate(12deg); } }
+.gh-ripple { animation: gh-ripple 3s ease-in-out infinite; }
+@keyframes gh-ripple { 50% { transform: translateX(9px); opacity: .3; } }
+.gh-breathe { animation: gh-breathe 4.5s ease-in-out infinite; }
+@keyframes gh-breathe { 50% { opacity: .6; } }
+.gh-grow { animation: gh-grow .7s cubic-bezier(.2, 1.6, .4, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes gh-grow { from { transform: scale(.55); opacity: .3; } }
+.gh-readytxt { animation: gh-readytxt 1.4s ease-in-out infinite; }
+@keyframes gh-readytxt { 50% { opacity: .55; } }
 @keyframes gh-bump { 40% { transform: scale(1.25); } }
 
 /* tray under the scene */
@@ -105,11 +118,9 @@
 .gh-found h3 { margin: 4px 0; font: 20px var(--head); }
 .gh-found p { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
 
-@media (prefers-reduced-motion: reduce) {
-  .gh-scene *, .gh-found * { animation: none !important; }
-  .gh-scrappy { transition: none; }
-  .gh-drip, .gh-spark, .gh-mist { display: none; }
-}
+/* Like the game: the Motion setting (default Full) sets html.reduce-motion; style.css then stops animations. */
+html.reduce-motion .gh-scrappy { transition: none; }
+html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 @media (max-width: 860px) {
   body { overflow: auto; }
   .app.gh-app { grid-template-columns: 1fr; height: auto; }
@@ -142,7 +153,8 @@
       <div class="ribbon"><span class="crumb">🏚️ Outpost</span><span class="sep">›</span><span>🌱</span>Hydroponics</div>
       <div class="hazard"></div>
       <div class="gh-clock" title="Prototype only: speeds up growth so you can watch it">Prototype clock
-        <button class="mini" data-speed="1">×1</button><button class="mini on" data-speed="60">×60</button><button class="mini" data-speed="600">×600</button></div>
+        <button class="mini" data-speed="1">×1</button><button class="mini on" data-speed="60">×60</button><button class="mini" data-speed="600">×600</button>
+        <button class="mini" data-act="motion" id="motionBtn" title="The game's Motion setting (Settings → Motion)">Motion: Full</button></div>
     </div>
     <section class="panel gh-house">
       <div class="gh-scene" id="scene">
@@ -181,7 +193,7 @@ const f = n => +(+n).toFixed(1);
 const $ = id => document.getElementById(id);
 const fmt = n => n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(Math.floor(n));
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calm = false;   // the game's Motion setting defaults to Full, whatever the OS says
 
 // ===== Data (first guesses, plan 5.2) =====
 const SP = {
@@ -319,7 +331,7 @@ const W = 1000, H = 560;
 const lin = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
 const rad = (id, stops, attrs = '') => `<radialGradient id="${id}" ${attrs}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
 const DEFS = `<defs>
-  ${lin('ghSky', [[0, '#f6a95b'], [.55, '#b0645a'], [1, '#6a3b4c']])}
+  ${lin('ghSky', [[0, '#b8683f'], [.5, '#73384a'], [1, '#3a2232']])}
   ${lin('ghRoofSky', [[0, '#3a2232'], [1, '#8a4c50']])}
   ${lin('ghSteelT', [[0, '#f2f5f8'], [.35, '#a9b5c1'], [1, '#6b7684']], .45)}${lin('ghSteelF', [[0, '#6b7684'], [1, '#353d47']])}
   ${lin('ghRustT', [[0, '#eaa06a'], [.4, '#bc6c3c'], [1, '#8a4524']], .45)}${lin('ghRustF', [[0, '#a4572e'], [1, '#4e220e']])}
@@ -329,17 +341,18 @@ const DEFS = `<defs>
   ${lin('ghSoil', [[0, '#5c4631'], [1, '#2a1c14']])}
   ${lin('ghWater', [[0, '#3f8a96'], [1, '#163a44']])}
   ${lin('ghDrum', [[0, '#4e220e'], [.25, '#bc6c3c'], [.45, '#eaa06a'], [1, '#4e220e']], 1, 0)}
-  ${lin('ghCone', [[0, '#ffe9c4', .34], [1, '#ff9ce6', 0]])}
-  ${lin('ghShaft', [[0, '#fff3c4', .32], [1, '#ffd98a', 0]])}
+  ${lin('ghCone', [[0, '#ffe2bc', .22], [1, '#ff9ce6', 0]])}
+  ${lin('ghShaft', [[0, '#ffd9a0', .16], [1, '#ffd98a', 0]])}
   ${rad('ghMoss', [[0, '#b7c25a'], [.6, '#7a8a3a'], [1, '#4c5a24']], 'cx=".35" cy=".3" r=".8"')}
   ${rad('ghGlowP', [[0, '#ffd9ea', .9], [.45, '#ff86bd', .35], [1, '#ff86bd', 0]])}
   ${rad('ghGlowY', [[0, '#f4ffc0', .95], [.4, '#d8ff5e', .4], [1, '#d8ff5e', 0]])}
   ${rad('ghGlowV', [[0, '#e6d4ff', .5], [.5, '#a07ae0', .2], [1, '#a07ae0', 0]])}
   ${rad('ghReadyG', [[0, '#c8ffd8', .7], [.5, '#6bffa8', .22], [1, '#6bffa8', 0]])}
-  ${rad('ghLampPool', [[0, '#ffe9c4', .5], [.5, '#ffb3e6', .16], [1, '#ffb3e6', 0]])}
+  ${rad('ghLampPool', [[0, '#ffe2bc', .36], [.5, '#ffb3e6', .12], [1, '#ffb3e6', 0]])}
+  ${rad('ghCloud', [[0, '#1e0f19', .5], [.6, '#1e0f19', .22], [1, '#1e0f19', 0]])}
   ${rad('ghWarm', [[0, '#ffd27a', .9], [.4, '#ffb020', .35], [1, '#ffb020', 0]])}
-  ${rad('ghSun', [[0, '#fff3c4'], [.1, '#ffd98a'], [.25, '#ffd98a', .4], [1, '#ffd98a', 0]])}
-  ${rad('ghHaze', [[.5, '#2a1622', 0], [1, '#2a1622', .8]], 'cx=".5" cy=".45" r=".75"')}
+  ${rad('ghSun', [[0, '#ffe2a8', .85], [.12, '#f0a860', .7], [.3, '#d9844a', .25], [1, '#d9844a', 0]])}
+  ${rad('ghHaze', [[.4, '#1e0f19', 0], [1, '#1e0f19', .9]], 'cx=".5" cy=".45" r=".75"')}
 </defs>`;
 const rivets = pts => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${OL}" opacity=".55"/>`).join('');
 const frame = (d, w = 5, c = '#6b7684') => `<path d="${d}" fill="none" stroke="${OL}" stroke-width="${w + 4}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -349,7 +362,10 @@ const box = (x, y, w, h, d, top, front) => `<rect x="${x}" y="${y}" width="${w}"
 const BX0 = 70, BX1 = 930, BY0 = 70, BY1 = 300, KY = 360;
 const COLS = 8, pane = (BX1 - BX0) / COLS;
 function background() {
-  let s = `<rect width="${W}" height="${H}" fill="url(#ghSky)"/><circle cx="760" cy="150" r="150" fill="url(#ghSun)"/>`;
+  let s = `<rect width="${W}" height="${H}" fill="url(#ghSky)"/><circle cx="760" cy="190" r="120" fill="url(#ghSun)"/>`;
+  // clouds drifting past outside the glass
+  s += [[110, 150, 70, 0], [40, 110, 95, -50], [190, 90, 60, -25]].map(([y, r, d, o]) =>
+    `<g class="gh-cloud" style="animation-duration:${d}s;animation-delay:${o}s"><ellipse cx="0" cy="${y}" rx="${r * 1.6}" ry="${r * .45}" fill="url(#ghCloud)"/></g>`).join('');
   // the Suburb through the glass: far skyline and roofs, a few lit windows
   let x = 40, k = 0;
   while (x < 980) {
@@ -399,6 +415,10 @@ function background() {
   s += `<path d="M${f(p(6) + 30)} 194 l10 10 l-6 14" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.3"/>`;
   s += `<path d="M${f(p(3) + 4)} 60 L${f(p(4) - 4)} 60 L${f(p(4) + 12)} 26 L${f(p(3) - 8)} 26 Z" fill="#2a1622" opacity=".35"/>`;
   s += `<path d="M${f(p(3) + 10)} 60 L${f(p(3) + 36)} 26 L${f(p(3) + 50)} 46 Z" fill="#a9c8d6" opacity=".35" stroke="${OL}" stroke-width="1.5"/>`;
+  // a vent fan in the kneewall, turning slowly
+  s += `<circle cx="500" cy="330" r="24" fill="#0a0d10" stroke="${OL}" stroke-width="4"/><circle cx="500" cy="330" r="27" fill="none" stroke="#7d8896" stroke-width="3"/>`;
+  s += `<g transform="translate(500 330)"><g class="gh-spin">${[0, 90, 180, 270].map(a => `<path transform="rotate(${a})" d="M0 0 C6 -6 16 -10 18 -2 C12 2 6 2 0 0 Z" fill="#5d6773" stroke="${OL}" stroke-width="1.5"/>`).join('')}<circle r="4" fill="#a9b5c1" stroke="${OL}" stroke-width="1.5"/></g></g>`;
+  s += `<path d="M478 330 H522 M500 308 V352" stroke="${OL}" stroke-opacity=".5" stroke-width="2"/>`;
   // drip line along the kneewall, from the water tank on the left
   s += frame(`M150 282 H880 V300`, 5, '#5d6773');
   // water tank (a rusty drum) with a gauge, and the hose coil on the floor
@@ -406,7 +426,7 @@ function background() {
   s += `<rect x="88" y="270" width="80" height="112" rx="8" fill="url(#ghDrum)" stroke="${OL}" stroke-width="4"/>`;
   s += `<ellipse cx="128" cy="270" rx="40" ry="9" fill="#bc6c3c" stroke="${OL}" stroke-width="3.5"/><ellipse cx="128" cy="270" rx="28" ry="5" fill="#163a44"/>`;
   for (const y of [300, 350]) s += `<path d="M90 ${y} Q128 ${y + 8} 166 ${y}" fill="none" stroke="${OL}" stroke-width="5"/><path d="M90 ${y} Q128 ${y + 8} 166 ${y}" fill="none" stroke="#8a4524" stroke-width="2.5"/>`;
-  s += `<circle cx="128" cy="326" r="11" fill="#e8ebef" stroke="${OL}" stroke-width="3"/><path d="M128 326 l6 -6" stroke="#c4521f" stroke-width="2.4" stroke-linecap="round"/><circle cx="128" cy="326" r="2" fill="${OL}"/>`;
+  s += `<circle cx="128" cy="326" r="11" fill="#e8ebef" stroke="${OL}" stroke-width="3"/><path class="gh-needle" d="M128 326 l6 -6" stroke="#c4521f" stroke-width="2.4" stroke-linecap="round"/><circle cx="128" cy="326" r="2" fill="${OL}"/>`;
   s += `<text x="128" y="372" text-anchor="middle" font-family="Russo One" font-size="11" fill="#2a1a10" opacity=".55">H₂O</text>`;
   s += `<path d="M106 254 Q100 282 116 268" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.5"/>`;
   s += [0, 1, 2].map(i => `<ellipse cx="${60 + i * 6}" cy="${514 - i * 7}" rx="${46 - i * 6}" ry="${13 - i * 2}" fill="none" stroke="${OL}" stroke-width="8"/><ellipse cx="${60 + i * 6}" cy="${514 - i * 7}" rx="${46 - i * 6}" ry="${13 - i * 2}" fill="none" stroke="#3a8a4a" stroke-width="4"/>`).join('');
@@ -446,9 +466,9 @@ function trough(i) {
   // inner back wall + soil (or water for lotus)
   s += `<rect x="-138" y="-80" width="276" height="26" rx="6" fill="url(#ghDarkF)" stroke="${OL}" stroke-width="4"/>`;
   s += `<rect x="-130" y="-72" width="260" height="16" rx="4" fill="url(#${water ? 'ghWater' : 'ghSoil'})"/>`;
-  s += water ? [-90, -20, 60].map(x => `<path d="M${x} -64 q8 -3 16 0 q8 3 16 0" stroke="#8fe0ff" stroke-opacity=".45" stroke-width="1.5" fill="none"/>`).join('')
+  s += water ? [-90, -20, 60].map((x, k) => `<path class="gh-ripple" style="animation-delay:${-k}s" d="M${x} -64 q8 -3 16 0 q8 3 16 0" stroke="#8fe0ff" stroke-opacity=".45" stroke-width="1.5" fill="none"/>`).join('')
     : [-100, -60, -14, 30, 84, 112].map((x, k) => `<ellipse cx="${x}" cy="${-64 + (k % 2) * 3}" rx="5" ry="2" fill="#1e0f19" opacity=".5"/>`).join('');
-  if (t) s += `<g transform="translate(0 -62) scale(1.35)">${plantArt(t.sp, st, i)}</g>`;
+  if (t) s += `<g transform="translate(0 -62) scale(1.35)"><g class="${grew[i] ? 'gh-grow' : ''}">${plantArt(t.sp, st, i)}</g></g>`;
   else s += `<g transform="translate(0 -64)">${frame('M-6 0 V-34', 3, '#90592e')}<rect x="-22" y="-52" width="44" height="20" rx="3" fill="#e0a868" stroke="${OL}" stroke-width="2.5"/><text x="0" y="-38" text-anchor="middle" font-family="Russo One" font-size="12" fill="#4a2a12">+ SEED</text></g>`;
   if (t && prog(t) >= 1.5) s += [[-40, -140], [34, -120], [2, -176]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="7" fill="#8a5a2a" stroke="${OL}" stroke-width="2"/>`).join('');
   // front face: salvaged steel or rusted sheet, riveted, with a stencilled number
@@ -462,9 +482,12 @@ function trough(i) {
   s += `<rect x="-118" y="-48" width="${t ? 150 : 110}" height="22" rx="5" fill="#1b2127" stroke="${OL}" stroke-width="2.5"/>`;
   s += `<text x="-109" y="-32" font-family="Russo One" font-size="13" fill="${t ? '#e8ebef' : '#8b97a4'}">${t ? `${I.icon} ${I.name}` : 'EMPTY'}</text>`;
   if (t) {
+    // just a bar on the plate; the countdown lives in the tray once you tap the trough
     s += `<rect x="-118" y="-20" width="150" height="9" rx="4.5" fill="#0b0e11" stroke="${OL}" stroke-width="2"/>`;
     s += `<rect id="pb${i}" x="-116" y="-18" width="0" height="5" rx="2.5" fill="${st >= 4 ? '#5fe07a' : '#3fbf5e'}"/>`;
-    s += `<text id="pt${i}" x="40" y="-12" font-family="Chakra Petch" font-weight="700" font-size="12" fill="${st >= 4 ? '#8ff0a2' : '#c9d2dc'}"></text>`;
+    if (st >= 4) s += `<g class="gh-readytxt"><rect x="40" y="-24" width="62" height="17" rx="8.5" fill="#143a22" stroke="${OL}" stroke-width="2"/><text x="71" y="-11.5" text-anchor="middle" font-family="Russo One" font-size="11" letter-spacing="1" fill="#8ff0a2">READY</text></g>`;
+    if (st >= 4 && !calm) s += [[-60, -120], [-10, -170], [44, -140], [80, -100], [-90, -90]].map(([x, y], k) =>
+      `<circle class="op-mote" cx="${x}" cy="${y}" r="${2.4 + k % 2}" fill="${I.c}" style="--dx:${k * 6 - 12}px;animation-delay:${-k * .9}s;animation-duration:${3.5 + k % 3}s"/>`).join('');
   }
   if (S.sel === i) s += `<rect x="-154" y="-92" width="308" height="104" rx="12" fill="none" stroke="#ffb020" stroke-width="3.5" stroke-dasharray="12 8" class="gh-selring"/>`;
   return s + '</g></g>';
@@ -472,7 +495,7 @@ function trough(i) {
 function lamp(i) {
   const P = POS[i], on = !!S.troughs[i], y = LAMP_Y[i], w = 110 * P.s, top = P.y - 72 * P.s;
   let s = frame(`M${P.x} -10 V${y - 8}`, 2, '#7d8896');
-  if (on) s += `<path d="M${f(P.x - w * .5)} ${y + 6} L${f(P.x + w * .5)} ${y + 6} L${f(P.x + w * 1.35)} ${f(top)} L${f(P.x - w * 1.35)} ${f(top)} Z" fill="url(#ghCone)" class="${i === 3 ? 'gh-flickerslow' : ''}" pointer-events="none"/>`;
+  if (on) s += `<path d="M${f(P.x - w * .5)} ${y + 6} L${f(P.x + w * .5)} ${y + 6} L${f(P.x + w * 1.35)} ${f(top)} L${f(P.x - w * 1.35)} ${f(top)} Z" fill="url(#ghCone)" class="${i === 3 ? 'gh-flickerslow' : 'gh-breathe'}" style="animation-delay:${-i * 1.1}s" pointer-events="none"/>`;
   s += `<rect x="${f(P.x - w * .55)}" y="${y - 10}" width="${f(w * 1.1)}" height="16" rx="5" fill="url(#ghSteelT)" stroke="${OL}" stroke-width="3"/>`;
   s += `<rect x="${f(P.x - w * .48)}" y="${y + 2}" width="${f(w * .96)}" height="6" rx="3" fill="${on ? '#ffe9f6' : '#3a424c'}" stroke="${OL}" stroke-width="2"${on && i === 3 ? ' class="gh-flickerslow"' : ''}/>`;
   return s;
@@ -499,7 +522,7 @@ function ambience() {
   [POS[0].x - 40, POS[0].x + 50, POS[1].x - 30, POS[1].x + 44].forEach((x, i) => {
     s += `<g transform="translate(${x} 0)">${frame(`M0 282 V290`, 2.5, '#5d6773')}<circle cx="0" cy="294" r="2.6" fill="#8fe0ff" class="gh-drip" style="--fall:30px;animation-delay:${(i * .55).toFixed(2)}s"/></g>`;
   });
-  s += `<path d="M450 -10 L560 -10 L640 560 L470 560 Z" fill="url(#ghShaft)" opacity=".5" pointer-events="none"/>`;
+  s += `<path class="gh-breathe" d="M450 -10 L560 -10 L640 560 L470 560 Z" fill="url(#ghShaft)" opacity=".5" pointer-events="none"/>`;
   for (let i = 0; i < 22; i++) {
     const x = 120 + (i * 137) % 780, y = 180 + (i * 89) % 320;
     s += `<circle class="${calm ? '' : 'op-mote'}" cx="${x}" cy="${y}" r="${1.4 + (i % 3) * .6}" fill="${i % 3 ? '#ffd98a' : '#c8ffd8'}" style="--dx:${(i % 5) * 8 - 16}px;animation-delay:${-(i * .7) % 8}s;animation-duration:${6 + i % 4}s"/>`;
@@ -513,7 +536,8 @@ function scrappyAt(i) {
 }
 function sceneSVG() {
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${DEFS}
-    <g>${background()}</g><g id="shelf">${shelf()}</g><g id="amb1">${ambience()}</g>
+    <g>${background()}</g><rect width="${W}" height="${H}" fill="#1e0f19" opacity=".3" pointer-events="none"/>
+    <g id="shelf">${shelf()}</g><g id="amb1">${ambience()}</g>
     <g id="plots"></g>
     <g class="gh-scrappy" id="scrappy" style="transform:${scrappyAt(S.sel)}"><g class="op-hover">
       <svg width="96" height="90" viewBox="0 0 142 132" overflow="visible">${droneSVG(droneLook(), 'ghd').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg>
@@ -521,11 +545,15 @@ function sceneSVG() {
     <g id="burst"></g>
     <rect width="${W}" height="${H}" fill="url(#ghHaze)" pointer-events="none"/></svg>`;
 }
-let plotsKey = '';
+let plotsKey = '', grew = [], seen = [];
 function drawPlots(force) {
   const key = S.troughs.map(t => t ? t.sp + stage(t) + (prog(t) >= 1.5 ? 'p' : '') : '-').join('|') + S.sel;
   if (!force && key === plotsKey) return;
   plotsKey = key;
+  // a plant that just reached a new stage (or was just planted) pops up once
+  const now = S.troughs.map(t => t ? t.sp + stage(t) : '');
+  grew = now.map((k, i) => !calm && seen.length && k && k !== seen[i]);
+  seen = now;
   $('plots').innerHTML = trough(0) + trough(1) + [0, 1, 2, 3].map(lamp).slice(0, 2).join('') + links() + trough(2) + trough(3) + lamp(2) + lamp(3);
   $('scrappy').style.transform = scrappyAt(S.sel);
   const t = S.troughs[S.sel];
@@ -598,6 +626,19 @@ function burst(i) {
   $('burst').innerHTML = `<g class="gh-burst" transform="translate(${P.x} ${P.y - 110 * P.s})"><circle r="${70 * P.s}" fill="none" stroke="#c8ffd8" stroke-width="6"/></g>`;
 }
 function bumpJar(k) { const j = $('jar-' + k); if (j) { j.classList.remove('bump'); void j.getBBox(); j.classList.add('bump'); } }
+// Sap droplets arc from the harvested trough up to its jar on the shelf, then the jar bumps.
+function flySap(i, k, n) {
+  if (calm) return bumpJar(k);
+  const P = POS[i], x0 = P.x, y0 = P.y - 120 * P.s, j = BASE.indexOf(k), x1 = j >= 0 ? 784 + j * 28 : 842, y1 = 214, c = info(k).c;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = Array.from({ length: n }, (_, d) => `<circle r="${5 - d * .4}" fill="${c}" stroke="${OL}" stroke-width="1.5" opacity="0">
+    <animateMotion begin="indefinite" dur=".9s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".4 0 .6 1" path="M${f(x0 + d * 8 - 16)} ${f(y0)} Q${f((x0 + x1) / 2)} ${f(Math.min(y0, y1) - 140 - d * 12)} ${x1} ${y1}"/>
+    <animate begin="indefinite" attributeName="opacity" dur=".9s" values="0;1;1;0" keyTimes="0;.1;.85;1" fill="freeze"/></circle>`).join('');
+  $('burst').append(g);
+  g.querySelectorAll('circle').forEach((el, d) => setTimeout(() => el.querySelectorAll('animateMotion, animate').forEach(a => a.beginElement()), d * 110));
+  setTimeout(() => bumpJar(k), 900 + n * 110);
+  setTimeout(() => g.remove(), 1600 + n * 110);
+}
 function harvest(i) {
   const t = S.troughs[i], I = info(t.sp), sap = 3 + Math.floor(Math.random() * 3);
   S.sap[t.sp] = (S.sap[t.sp] || 0) + sap;
@@ -620,7 +661,7 @@ function harvest(i) {
     log(`🧬 Cross-pollination! A <b>${HY[found].name}</b> seed`);
     if (isNew) discover(found);
   }
-  renderAll(); bumpJar(t.sp);
+  renderAll(); flySap(i, t.sp, sap);
 }
 function discover(k) {
   const el = $('found');
@@ -642,6 +683,12 @@ document.addEventListener('click', e => {
   if (a.dataset.act === 'harvest') harvest(S.sel);
   if (a.dataset.act === 'nutri' && t) { S.scrap -= 250; t.nut = true; t.t0 -= info(t.sp).grow * .25; log('🧪 Nutrient pack: −25% grow time'); renderAll(); }
   if (a.dataset.act === 'dig' && t) { S.seeds[t.sp] = (S.seeds[t.sp] || 0) + 1; S.troughs[S.sel] = null; log(`🪏 Dug up ${info(t.sp).name}; the seed is back in the pouch`); renderAll(); }
+  if (a.dataset.act === 'motion') {
+    calm = !calm;
+    document.documentElement.classList.toggle('reduce-motion', calm);
+    a.textContent = `Motion: ${calm ? 'Reduced' : 'Full'}`;
+    $('amb1').innerHTML = ambience(); renderAll();
+  }
   if (a.dataset.act === 'upgrade') log('🏗️ Upgrades work like the Workshop’s (not wired in the prototype)');
   if (a.dataset.act === 'closeFound') { $('found').hidden = true; S.fresh = null; sideHTML(); }
 });
@@ -659,9 +706,8 @@ function tick(dt) {
     if (!t) return;
     const p = prog(t), I = info(t.sp);
     if (p >= 2) { S.seeds[t.sp] = (S.seeds[t.sp] || 0) + 1; t.t0 = S.t; t.nut = false; log(`🌾 ${I.name} went to seed: +1 seed, it starts again`); sideHTML(); }
-    const pb = $('pb' + i), pt = $('pt' + i);
+    const pb = $('pb' + i);
     if (pb) pb.setAttribute('width', f(146 * Math.min(1, p)));
-    if (pt) pt.textContent = p >= 1 ? 'READY' : fmtT((1 - p) * I.grow);
   });
   const stages = S.troughs.map(stage).join('');
   drawPlots();

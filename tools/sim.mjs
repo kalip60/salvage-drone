@@ -2,7 +2,8 @@
 // Headless balance simulator. Runs the real game simulation (src/sim.js) with a bot player.
 //
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
-//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost]
+//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro]
+//                      [--seeds 1-8]   several seeds → one summary table (median and range)
 //
 // Policies
 //   active     tab open, player checks in every 30 s (equips, upgrades, sets loadouts, farms, retries)
@@ -18,7 +19,8 @@
 import { writeFileSync } from 'node:fs';
 import {
   TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
-  outpostOpen, reforgeCap,
+  outpostOpen, reforgeCap, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
+  troughNB, plantProgress,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -34,6 +36,7 @@ const HOURS = +(args.hours || 48);
 const SEED = +(args.seed || 1);
 const REPORT_MIN = +(args.report || 60);
 const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
+const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
 const POLICIES = {
   active:    { check: 30,        online: Infinity, cycle: Infinity },
   idle:      { check: 4 * 3600,  online: Infinity, cycle: Infinity },
@@ -121,9 +124,57 @@ function outpostStep(bossLvl) {
     if (sim.reforge(arm.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
   }
   // Buildings: lowest level first (Workshop on ties); any not already under construction.
-  for (const b of ['workshop', 'recycler'].sort((a, c) => state.outpost[a] - state.outpost[c])) {
+  const blds = ['workshop', 'recycler', ...(HYDRO && hydroOpen(state) ? ['hydro'] : [])];
+  for (const b of blds.sort((a, c) => state.outpost[a] - state.outpost[c])) {
     const s0 = state.scrap;
-    if (sim.startBuild(b)) { run.builds++; run.scrapSpent.build += s0 - state.scrap; }
+    if (sim.startBuild(b)) { run.builds++; run.scrapSpent[b === 'hydro' ? 'hydro' : 'build'] += s0 - state.scrap; }
+  }
+}
+
+// Greenhouse (plan 5.5): harvest what's ripe, plant what it owns, graft the boss arm and the chassis.
+// Planting: hybrid seeds first (they can't cross, so any trough will do), then a species that can cross
+// with its neighbours into a hybrid it hasn't found, then one it's short of sap for; avoid doubles.
+// No nutrient packs.
+function greenhouseStep(bossLvl) {
+  if (!HYDRO || !hydroOpen(state)) return;
+  const h = state.hydro;
+  h.troughs.forEach((t, i) => {
+    if (t && plantProgress(t) >= 1) { const r = sim.harvest(i); if (r) { run.harvests++; if (r.hybrid) run.hybrids++; } }
+  });
+  const nb = troughNB(h.troughs.length);
+  for (let i = 0; i < h.troughs.length; i++) {
+    if (h.troughs[i]) continue;
+    const have = Object.keys(h.seeds).filter(sp => h.seeds[sp] > 0);
+    if (!have.length) break;
+    const planted = h.troughs.filter(Boolean).map(t => t.sp);
+    const near = nb.filter(([a, b]) => a === i || b === i).map(([a, b]) => h.troughs[a === i ? b : a]).filter(Boolean);
+    const score = sp => (isHybrid(sp) ? 10 : 0)
+      + near.reduce((n, o) => n + (canCross(sp, o.sp) ? (h.found.includes(hybridOf(sp, o.sp)) ? 1 : 3) : 0), 0)
+      + ((h.sap[sp] || 0) < GRAFT_SAP ? 1 : 0) - (planted.includes(sp) ? 4 : 0);
+    if (sim.plantSeed(i, have.sort((a, b) => score(b) - score(a))[0])) run.plants++;
+  }
+  graftStep(bossLvl);
+}
+
+// Graft the boss arm, then the chassis, with whatever sap makes the frontier boss fight easiest. A chassis
+// with nothing better for the boss gets the Sewer Lotus (heal on kill, which fightEstimate doesn't count)
+// or the Mall Fern (loot find).
+function graftStep(bossLvl) {
+  const h = state.hydro;
+  const hard = gear => { const f = sim.fightEstimate(bossLvl, sim.calcStats(gear)); return f.ttk / Math.min(f.limit, f.survive); };
+  for (const slot of ['arm', 'chassis']) {
+    const base = { ...bestGear(null), arm: bestGear(bossLvl).arm };
+    const part = base[slot];
+    if (!graftable(part)) continue;
+    const opts = Object.keys(h.sap).filter(sp => h.sap[sp] >= GRAFT_SAP && sp !== part.graft);
+    if (!opts.length) continue;
+    const withSp = sp => hard({ ...base, [slot]: { ...part, graft: sp } });
+    let best = opts.sort((a, b) => withSp(a) - withSp(b))[0];
+    if (!(withSp(best) < hard(base) * 0.99)) {
+      best = slot === 'chassis' && !part.graft ? ['lotus', 'fern'].find(sp => opts.includes(sp)) : null;
+      if (!best) continue;
+    }
+    if (sim.graft(part.id, best)) { run.grafts++; run.graftLog.push(`${SEEDS[best].name}→${slot}`); }
   }
 }
 
@@ -151,6 +202,7 @@ function botCheck(t) {
   } else sim.clearLoadout(1);
 
   outpostStep(bossLvl);
+  greenhouseStep(bossLvl);
 
   // Upgrades: cheapest first while affordable.
   for (;;) {
@@ -169,14 +221,14 @@ function botCheck(t) {
 }
 
 // ---------------- One run ----------------
-function simulate(policyName) {
+function simulate(policyName, seed = SEED) {
   const pol = POLICIES[policyName];
-  sim.setRng(mulberry32(SEED));
+  sim.setRng(mulberry32(seed));
   setState(newState());
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0 }, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -200,9 +252,16 @@ function simulate(policyName) {
       const newParts = Object.values(state.equipped).filter(it => it && !before.has(it.id)).length;
       // Counterfactual 2: the parts we owned when stuck, with today's Workshop work (retune / re-forge)
       // but their old upgrade levels, at the old drone level. If that wins, the Outpost (scrap) broke it.
-      const worked = g.pool.map(old => { const now = sim.ownedPart(old.id); return now ? { ...now, up: old.up } : old; });
-      const outpostAlone = !g.okAtStart && !levelsAlone && sim.fightEstimate(g.stage, sim.calcStats(bestGear(g.stage, worked, g.level), g.level)).ok;
-      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, outpostAlone, okAtStart: g.okAtStart, farmed: g.farmed });
+      // Grafts stay as they were, so the Outpost gets no credit for the greenhouse.
+      const worked = g.pool.map(old => { const now = sim.ownedPart(old.id); return now ? { ...now, up: old.up, graft: old.graft } : old; });
+      const wins = pool => sim.fightEstimate(g.stage, sim.calcStats(bestGear(g.stage, pool, g.level), g.level)).ok;
+      const outpostAlone = !g.okAtStart && !levelsAlone && wins(worked);
+      // Counterfactual 3 (plan 5.5): the parts exactly as they were when stuck, plus only today's grafts,
+      // at the old drone level. If that wins, Hydroponics (sap) broke the gate. Target: 0.
+      const grafted = g.pool.map(old => { const now = sim.ownedPart(old.id); return now ? { ...old, graft: now.graft } : old; });
+      const hydroAlone = !g.okAtStart && !levelsAlone && wins(grafted);
+      const grafts = Object.values(state.equipped).filter(it => it && it.graft).length;
+      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, outpostAlone, hydroAlone, grafts, okAtStart: g.okAtStart, farmed: g.farmed });
       run.gate = null;
     }
     if (t - lastProgressT > wallAfter) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT });
@@ -234,11 +293,39 @@ function simulate(policyName) {
   if (t - lastProgressT > wallAfter && !run.finished) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT, open: true });
   if (run.gate) run.gates.push({ stage: run.gate.stage, dur: t - run.gate.from, open: true, farmed: run.gate.farmed });
   record();
-  return { policy: policyName, t, ...run, fused: state.workshop.fused, outpost: { ...state.outpost } };
+  return { policy: policyName, t, ...run, fused: state.workshop.fused, outpost: { ...state.outpost }, found: state.hydro.found.length };
 }
 
 // ---------------- Report ----------------
 const stageName = lvl => `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl) === 10 ? 'boss' : stageOf(lvl)}`;
+
+// --seeds a-b: every policy on every seed, then one table (median and range per policy).
+if (args.seeds) {
+  const [a, b = a] = String(args.seeds).split('-').map(Number);
+  const seeds = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const med = xs => { const s = [...xs].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
+  const span = xs => xs.length ? `${fmtTime(med(xs))} (${fmtTime(Math.min(...xs))}–${fmtTime(Math.max(...xs))})` : '—';
+  console.log(`seeds ${a}–${b} · ${HOURS}h cap · ${OUTPOST ? 'Outpost' : 'no Outpost'} · ${HYDRO ? 'Hydroponics' : 'no Hydroponics'}`);
+  for (const p of chosen) {
+    const rs = seeds.map(s => simulate(p, s));
+    const done = rs.filter(r => r.finished), gates = rs.flatMap(r => r.gates);
+    const longest = rs.map(r => r.gates.reduce((m, g) => Math.max(m, g.dur), 0) / (r.finished ? r.t : HOURS * 3600));
+    const zone = z => span(rs.map(r => r.milestones[z]).filter(x => x != null));
+    console.log(`\n${p}: full run ${span(done.map(r => r.t))}${done.length < rs.length ? `, ${rs.length - done.length} not done` : ''}`);
+    console.log(`  zones: ${ZONES.map((zz, i) => `${zz.name} ${zone(i + 1)}`).join(' · ')}`);
+    console.log(`  gates ${gates.length} · levels alone ${gates.filter(g => g.levelsAlone).length} · Outpost alone ${gates.filter(g => g.outpostAlone).length} · Hydroponics alone ${gates.filter(g => g.hydroAlone).length} · longest gate ≤ ${Math.round(Math.max(...longest) * 100)}% (median ${Math.round(med(longest) * 100)}%)`);
+    const flagged = rs.flatMap((r, i) => r.gates.filter(g => g.hydroAlone).map(g => `seed ${seeds[i]} ${stageName(g.stage)} (${fmtTime(g.dur)})`));
+    if (flagged.length) console.log(`  Hydroponics alone: ${flagged.join(', ')}`);
+    const tot = k => rs.reduce((n, r) => n + r[k], 0);
+    const sp = rs.reduce((o, r) => { for (const k in r.scrapSpent) o[k] = (o[k] || 0) + r.scrapSpent[k]; return o; }, {}), all = Object.values(sp).reduce((x, y) => x + y, 0) || 1;
+    console.log(`  greenhouse per run: ${(tot('harvests') / rs.length).toFixed(1)} harvests · ${(tot('hybrids') / rs.length).toFixed(1)} hybrids · ${(tot('grafts') / rs.length).toFixed(1)} grafts · book ${med(rs.map(r => r.found))} found · Hydroponics L${med(rs.map(r => r.outpost.hydro))}`);
+    const gl = {};
+    for (const r of rs) for (const x of r.graftLog) gl[x] = (gl[x] || 0) + 1;
+    if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
+    console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
+  }
+  process.exit(0);
+}
 const results = [];
 for (const p of chosen) {
   const t0 = performance.now();
@@ -262,13 +349,15 @@ for (const r of results) {
   const byLevels = r.gates.filter(g => g.levelsAlone).length;
   const luck = r.gates.filter(g => g.okAtStart).length;
   const byOutpost = r.gates.filter(g => g.outpostAlone).length;
-  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${byOutpost} by the Outpost alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
+  const byHydro = r.gates.filter(g => g.hydroAlone).length;
+  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${byOutpost} by the Outpost alone · ${byHydro} by Hydroponics alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
   const sp = r.scrapSpent, all = Object.values(sp).reduce((a, b) => a + b, 0) || 1;
   console.log(`  outpost: ${r.retunes} retunes (${r.retuneHits} to the weakness) · ${r.reforges} re-forges · ${r.fused} fusions · ${r.builds} builds (W${r.outpost.workshop} R${r.outpost.recycler}) · scrap spent: ` +
     Object.entries(sp).map(([k, v]) => `${k} ${Math.round(v / all * 100)}%`).join(' '));
+  if (HYDRO) console.log(`  greenhouse: Hydroponics L${r.outpost.hydro} · ${r.plants} planted · ${r.harvests} harvests · ${r.hybrids} hybrids · book ${r.found} · ${r.grafts} grafts${r.graftLog.length ? ` (${r.graftLog.join(', ')})` : ''}`);
   if (args.quiet) continue;
   for (const g of r.gates) {
-    console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.outpostAlone ? ' — OUTPOST ALONE would do' : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
+    console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.outpostAlone || g.hydroAlone ? ` — ${[g.outpostAlone && 'OUTPOST', g.hydroAlone && 'HYDROPONICS'].filter(Boolean).join(' or ')} ALONE would do` : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
   }
 }
 

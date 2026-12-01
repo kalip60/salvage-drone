@@ -663,10 +663,35 @@ in by `migrate()`):
 - **Vault G** (beating The Meltdown, where the story already ends on "time to grow something"): unlocks
   **Precursor seeds**, a late payoff with stronger perks and their own hybrids, instead of being the start.
 
-### 5.5 Sim pass
-- Bot plants what it owns, grafts its boss arm and chassis, and fills hybrids when it can.
-- Gate report adds "broken by Hydroponics alone" (as 4.4 did for the Outpost). Target: 0.
-- Check that grafts tighten the idle/returning gap rather than widen the active one.
+### 5.5 Sim pass (measured; balance not changed yet)
+**Bot** (`--no-hydro` keeps the old one): builds Hydroponics with the other buildings (lowest level
+first), harvests what's ripe and replants every check: hybrid seeds first, then a species that crosses
+with its neighbours into an unfound hybrid, then one it's short of sap for, no doubles. Grafts the boss
+arm, then the chassis, with the sap that makes the frontier boss easiest (≥ 1% better); a chassis with
+nothing better gets the Sewer Lotus (heal on kill, which `fightEstimate` doesn't count) or the Mall Fern.
+No nutrient packs. **Gate report** adds "broken by Hydroponics alone": the parts as they were when stuck
+with only today's grafts, at the old level (the Outpost counterfactual now keeps the old grafts).
+`--seeds 1-16` runs many seeds and prints medians and ranges.
+
+**Found (seeds 1–40, active/returning 48 h, idle 96 h):**
+
+| | with greenhouse | greenhouse ignored |
+|---|---|---|
+| Active run (1–16) | 2h00m (1h26m–3h07m) | 1h54m (1h15m–2h26m) |
+| Active run (17–40) | 2h12m (1h20m–5h16m) | 1h59m (1h24m–7h04m) |
+| Returning (1–16 · 17–40) | 12h · 12h | 12h · 12h |
+| Idle (1–16 · 17–40) | 36h, 2 not done · 44h, 2 not done | 40h · 40h, 3 not done |
+| Gates broken by Hydroponics alone | active 0/234 · returning 0/209 · idle 2/154 | — |
+| Per active run | ~6 harvests, ~1 hybrid, ~2 grafts, Hydroponics L2 | |
+
+- ✔️ Hydroponics alone broke no active or returning gate. Idle: 2 Meltdown gates of one 4 h check
+  each (seed 20: Glow Bloom + Server Ivy on the arm; seed 35: the Outpost alone would do too).
+- Grafts barely move power: 9 in 10 are a Sewer Lotus on the chassis. Arm grafts are rare because seeds
+  only drop in the zone you're in and a 20–60 min grow fits only ~6 harvests in a 2 h run, so the bot
+  rarely holds Rust Moss / Glow Bloom sap when it needs it. The greenhouse makes the active run a bit
+  *slower* (~6–13 min: Hydroponics scrap, ~1.4%, and a heal perk the estimate can't see).
+- Idle and returning: no real change; the idle outliers (not done in 96 h) are seed noise both ways.
+- Not yet decided: whether to lengthen the active run (to ~3 h?) before tuning grafts.
 
 ### Decisions *(2026-12-01)*
 - ✔️ **Payoff = grafts (option B),** not flat % bonuses or timed buffs. The seed book reward stays small

@@ -224,7 +224,7 @@ function start() {
     acc += Math.min(60, (now - last) / 1000);   // cap catch-up when the tab was throttled
     last = now;
     const step = coachStep();
-    if (step && step.ack) acc = 0;              // the game waits while a tutorial explanation or tip is open
+    if (step && (step.ack || step.pause)) acc = 0;   // the game waits while a tutorial explanation, tip or `pause` step is open
     while (acc >= TICK) { tick(TICK); acc -= TICK; }
     renderHUD();
   }, 100);

@@ -281,15 +281,20 @@ export function itemScore(it) {
 // Fixed drops: the first clear of each of these stages drops this exact part instead of a random roll
 // (new games only). The Warlord resists Kinetic — the starter arm's type — so the Electric arm turns
 // the first boss into a lesson about weaknesses instead of a grind wall. The arm is the Rat King's
-// (stage 1-5 elite) guaranteed first-defeat drop: the elite is weak to Electric too.
+// (stage 1-5 elite) guaranteed first-defeat drop: the elite is weak to Electric too. The stage-3
+// chassis is worse than the one just equipped: salvaging it is what pays for the first upgrade.
+export const TUTORIAL_JUNK = 'Dented Hubcap';
 export const TUTORIAL_DROPS = [
   { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating' },
+  { lvl: 3, slot: 'chassis', r: 1, name: TUTORIAL_JUNK },
   { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
 ];
+const hasJunk = s => s.inv.some(it => it.name === TUTORIAL_JUNK) || Object.values(s.equipped).some(it => it && it.name === TUTORIAL_JUNK);
 // Guided steps, in order. A step shows once `drops` fixed drops have happened (and `ready(state, rt)`,
 // if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
 // clicks "Got it". Steps already done out of order complete instantly. `target` names what the
-// spotlight points at (render.js coachTarget); `dim` darkens everything else.
+// spotlight points at (render.js coachTarget); `dim` darkens everything else; `pause` holds the fight
+// (as `ack` steps do) until the step is done.
 export const TUTORIAL = [
   { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',
     text: 'Scrappy fights <b>on its own</b>. Destroy this enemy to clear the stage — every stage is one fight.',
@@ -300,20 +305,24 @@ export const TUTORIAL = [
   { drops: 1, target: 'chassis', dim: true, icon: '🛡️',
     text: 'You found a <b>chassis</b>! Click it, then <b>Equip</b> to bolt it on (or double-click it).',
     done: s => !!s.equipped.chassis || !s.inv.some(it => it.slot === 'chassis') },
-  { drops: 1, target: 'upgrade', dim: true, icon: '🔧',
+  // Paused so kill scrap can't cover the upgrade first: the salvage is what pays for it.
+  { drops: 2, target: 'salvage', pause: true, dim: true, icon: '♻️',
+    text: 'This chassis is worse than yours — <b>salvage</b> it for scrap, then spend it on an upgrade. Click it, then <b>Salvage</b>.',
+    done: s => !hasJunk(s) },
+  { drops: 2, target: 'upgrade', dim: true, icon: '🔧',
     text: 'Scrap makes parts stronger (+10% per upgrade). Click a part on your drone, then <b>Upgrade</b>. The 🔧 cost turns green when you can afford it.',
     done: s => Object.values(s.equipped).some(it => it && it.up > 0) },
-  { drops: 1, ready: (s, r) => (r.enemy && r.enemy.elite) || s.maxLvl > ELITE_STAGE, target: 'elite', ack: true, dim: true, icon: '★',
+  { drops: 2, ready: (s, r) => (r.enemy && r.enemy.elite) || s.maxLvl > ELITE_STAGE, target: 'elite', ack: true, dim: true, icon: '★',
     text: 'Stage 5 of every zone holds an <b>elite</b>: a tougher enemy that shares the zone boss\'s weakness. The first one you beat always drops a part.',
     done: () => false },
-  { drops: 2, target: 'bossPip', ack: true, dim: true, icon: '💀',
+  { drops: 3, target: 'bossPip', ack: true, dim: true, icon: '💀',
     text: 'The <b>Lawnmower Warlord</b> waits at stage 10. Like the Rat King it\'s weak to ⚡ Electric — and it resists ⚙️ Kinetic, your starter arm.',
     done: () => false },
-  { drops: 2, target: 'electric', dim: true, icon: '⚡',
+  { drops: 3, target: 'electric', dim: true, icon: '⚡',
     text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
   // Last step: on "Got it" the bubble flies into the objectives strip, which takes over from here.
-  { drops: 2, target: 'boss', ack: true, icon: '👑',
+  { drops: 3, target: 'boss', ack: true, icon: '👑',
     text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime. Your <b>objective</b> keeps track from here.',
     done: s => (s.mastery[0] || 0) > 0 },
 ];

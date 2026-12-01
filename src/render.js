@@ -3,7 +3,7 @@
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
 } from './data.js';
 import { state } from './state.js';
@@ -304,7 +304,10 @@ export function renderPanels() {
 // ============================================================
 //  Guided tutorial: a spotlight on the thing to look at, and a bubble pointing at it
 // ============================================================
-const isTutItem = (target, it) => !!it && (target === 'chassis' ? it.slot === 'chassis' : it.slot === 'arm' && it.dmg === 'electric');
+const isTutItem = (target, it) => !!it && (
+  target === 'salvage' ? it.name === TUTORIAL_JUNK
+  : target === 'chassis' ? it.slot === 'chassis' && it.name !== TUTORIAL_JUNK
+  : it.slot === 'arm' && it.dmg === 'electric');
 
 // What a step points at: { el, avoid? } — `avoid` is a box the bubble must not cover (an open menu).
 function coachTarget(step) {
@@ -313,8 +316,10 @@ function coachTarget(step) {
   switch (step.target) {
     case 'enemy': return { el: $('enemyUnit'), clip: $('scene') };
     case 'weakness': return { el: q('#matchup .chip') };
-    case 'chassis': case 'electric': {
-      const btn = menu && ctx.querySelector('[data-action=equip]');
+    case 'chassis': case 'electric': case 'salvage': {
+      // Junk chassis bolted on by mistake: point at it on the drone so it can be swapped back.
+      if (step.target === 'salvage' && isTutItem('salvage', state.equipped.chassis)) return { el: q('#doll [data-action=eqMenu][data-slot=chassis]') };
+      const btn = menu && ctx.querySelector(step.target === 'salvage' ? '[data-action=salvage]' : '[data-action=equip]');
       if (btn && isTutItem(step.target, state.inv.find(i => i.id === +btn.dataset.id))) return { el: btn, avoid: ctx };
       const tiles = [...document.querySelectorAll('#cargoGrid [data-action=itemMenu]')];
       return { el: tiles.find(t => isTutItem(step.target, state.inv.find(i => i.id === +t.dataset.id))) };

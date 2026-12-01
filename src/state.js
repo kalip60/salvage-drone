@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 9;
+export const CURRENT_V = 10;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -103,6 +103,14 @@ const MIGRATIONS = {
     if (s.obj && from >= 7 && s.obj.i >= 1) s.obj.i++;
     const had = !!(s.obj && Array.isArray(s.obj.unlocks) && s.obj.unlocks.includes('loadouts'));
     if (s.tut) s.tut.tips = had ? ['sets'] : [];
+  },
+  // v10: the tutorial gained a junk-chassis drop at index 1 (stage 3) and a salvage step at index 3.
+  // Saves that already got the electric arm shift past the new drop; saves past stage 3 skip it.
+  // Saves done with the tutorial (step 3 set it to the current lengths) stay capped at the end.
+  9: s => {
+    if (!s.tut) return;
+    if (s.tut.drops >= 2 || (s.tut.drops === 1 && (s.maxLvl || 1) > 3)) s.tut.drops = Math.min(s.tut.drops + 1, TUTORIAL_DROPS.length);
+    if (s.tut.step >= 3) s.tut.step = Math.min(s.tut.step + 1, TUTORIAL.length);
   },
 };
 

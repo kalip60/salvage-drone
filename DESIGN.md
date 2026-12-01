@@ -51,7 +51,7 @@ Higher tiers drop more often in later zones and from bosses.
 
 ## World
 
-Five zones × 10 stages. Stages 1–9: kill 8 enemies to clear. Stage 10: boss.
+Five zones × 10 stages. Stages 1–9: kill 8 enemies to clear. Stage 10: boss (drops a part every kill, plus maybe a signature part).
 Dying = reboot (3 s) and retreat one stage.
 
 **Bosses** must be killed within **30 s** or they escape and the drone retreats one stage (no reboot).
@@ -65,10 +65,14 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
   damage type, upgrade. There is no prestige/reset loop for now.
 - **Full run = all current content.** The goal is clearing every zone that exists; that run gets
   longer as zones and systems are added.
-- **Planned (Phase 2):** boss signature parts and per-boss mastery to make farming old bosses worth
-  it, a farm mode to repeat a cleared stage or boss, and growth curves retuned so levels can't break
-  gates. Pacing target for a full run of today's content: **~2 h of active play** (idle targets
-  still to be set).
+- **Boss signature parts:** each boss can drop two named parts with a perk (e.g. *Warlord's Blade* —
+  ⚡ arm, +25% damage vs bosses). They're an extra drop (10–33% per kill), at least Military.
+- **Mastery:** kills per boss; tiers at 1/5/10/25 kills raise boss rarity odds and signature chance.
+- **Boss drops are +6 item levels** above the boss stage, so the previous boss is the place to gear
+  up for the next gate. Drone levels add little (+5% HP/ATK per level); parts carry the power.
+- **🔁 Farm mode:** repeat any cleared stage or beaten boss (3 s boss respawn, no retreat on escape).
+  The wall hint names a farm target (the boss that drops the arm type the wall is weak to).
+- Pacing: a full run of today's content is **~2 h of active play** (idle targets still to be set).
 
 ## Loadouts
 
@@ -78,8 +82,8 @@ Parts used by a set are protected from bulk salvage.
 
 ## Offline & saves
 
-Offline time (8 h cap) farms the current stage — or the one before a boss — at 50% efficiency
-(Phase 2 plans to allow farming *cleared* bosses offline):
+Offline time (8 h cap) farms at 50% efficiency: a beaten boss in farm mode (if the drone beats it
+inside the timer — incl. signature parts and mastery), otherwise the current stage or the one before a boss:
 scrap, XP and parts (best ones kept, the rest salvaged). No stage progress offline.
 Saves are versioned (`v`) with migrations, and can be exported/imported as an `SD1:…` string.
 
@@ -95,7 +99,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 - **Outpost:** buildings bought with scrap (Weapon Bench +ATK%, Armor Bay +HP%, Generator +speed, Scrap Magnet).
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
-- **Boss signature parts & set bonuses:** named drops per boss, 2/3-piece bonuses (Phase 2).
+- **Set bonuses, boss traits, mid-zone elites** (Phase 2 step 6).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.

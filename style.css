@@ -288,6 +288,24 @@ select {
 .retry { white-space: nowrap; border-color: var(--amber); color: #ffd27a; }
 .retry[hidden] { display: none; }
 .chip.wallchip { border-color: #ffb02088; color: #ffd27a; }
+button.chip.farmchip {
+  font-family: inherit; cursor: pointer; text-align: left; border-color: #5ec8ff88; color: #bfe9ff;
+  background: #0b1a24dd; box-shadow: none; padding: 3px 8px;
+}
+button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
+.mini.farm { white-space: nowrap; }
+.mini.farm.on { border-color: #5ec8ff; color: #bfe9ff; background: #10283a; box-shadow: 0 0 8px #5ec8ff55; }
+.pip.farm::after { content: '🔁'; position: absolute; top: -7px; right: -3px; font-size: 9px; }
+.pip { position: relative; }
+.tile:has(.tbetter) .tsig { top: 14px; }
+.tile .tsig {
+  position: absolute; left: 4px; top: 1px; font-size: 11px; color: #ffd36b; text-shadow: 0 0 4px #ffb020, 0 0 2px #000;
+}
+.tile.sig { box-shadow: inset 0 0 0 1px #ffd36b66, 0 0 10px #ffb02044; }
+.perk { color: #ffd36b; font-size: 12px; margin-top: 4px; }
+.tt-sub.sigsrc { color: #ffd36b; }
+.sigrow { padding: 5px 0; border-bottom: 1px solid #ffffff0f; font-size: 13px; }
+.sigrow .perk { margin-top: 2px; }
 .pip.wall { box-shadow: 0 0 0 2px #ff6b5e inset; }
 
 /* ===== Tiles (items) ===== */
@@ -518,7 +536,7 @@ select {
   .stagebar { flex-wrap: wrap; }
   .pips { order: 3; flex-basis: 100%; }
   .stagebar .nav { order: 1; }
-  .stagebar .switch, .stagebar .retry, .stagebar .mute, .stagebar .loot { order: 2; }
+  .stagebar .switch, .stagebar .retry, .stagebar .farm, .stagebar .mute, .stagebar .loot { order: 2; }
   .stagebar .nav + .nav { margin-right: auto; }
   .pip { height: 28px; }
   .cargo-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 8px; }

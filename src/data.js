@@ -8,6 +8,7 @@ export const REBOOT_TIME = 3;
 export const TRAVEL_TIME = 0.7;          // pause between enemies (the drone "flies" to the next one)
 export const BOSS_TIME = 30;             // seconds to kill a boss before it escapes
 export const WALL_FAILS = 3;             // failed attempts at one stage before we call it a wall
+export const BOSS_RESPAWN = 3;           // pause before a farmed boss comes back
 export const LOADOUT_COUNT = 3;
 export const LOADOUT_TRIGGERS = {
   never:  { name: 'Manual only',   icon: '' },
@@ -129,6 +130,9 @@ export const zoneOf = lvl => Math.floor((lvl - 1) / 10);
 export const stageOf = lvl => ((lvl - 1) % 10) + 1;
 
 // ---- Balance formulas ----
+// Drone base stats per level. Kept well below enemy growth so gates need better parts, not levels.
+export const droneHp = L => 50 * Math.pow(1.05, L - 1);
+export const droneAtk = L => 6 * Math.pow(1.05, L - 1);
 export const enemyHp = l => 18 * Math.pow(1.19, l - 1);
 export const enemyAtk = l => 3.5 * Math.pow(1.16, l - 1);
 export const killXp = (lvl, boss) => 3 * Math.pow(1.14, lvl - 1) * (boss ? 5 : 1);
@@ -137,14 +141,52 @@ export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
 export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
 
+// ---- Boss signature parts & mastery ----
+// Perks are percentages (or seconds) on top of the part's normal stats, so a signature part stays
+// useful after its base stats fall behind. Values are fixed per perk; upgrades raise the base stats.
+export const PERKS = {
+  bossDmg:  { icon: '👑', text: v => `+${v}% damage vs bosses` },
+  hpPct:    { icon: '❤️', text: v => `+${v}% Max HP` },
+  atkPct:   { icon: '⚔️', text: v => `+${v}% Attack` },
+  chain:    { icon: '⚡', text: v => `${v}% chance to strike twice` },
+  critDmg:  { icon: '🎯', text: v => `Crits deal +${v}% damage` },
+  weakDmg:  { icon: '💥', text: v => `+${v}% damage when hitting a weakness` },
+  bossTime: { icon: '⏱️', text: v => `Bosses take ${v}s longer to escape` },
+  dmgTaken: { icon: '🛡️', text: v => `Take ${v}% less damage` },
+};
+// Two named parts per zone boss. A boss's signature arm has the damage type the *next* boss is weak to.
+export const SIGNATURES = {
+  warlordBlade:  { zone: 0, name: "Warlord's Blade",  slot: 'arm',     dmg: 'electric', perk: 'bossDmg',  value: 25 },
+  mowerDeck:     { zone: 0, name: 'Mower Deck',       slot: 'chassis',                  perk: 'hpPct',    value: 20 },
+  leviathanCoil: { zone: 1, name: 'Leviathan Coil',   slot: 'core',                     perk: 'chain',    value: 20 },
+  abyssalLens:   { zone: 1, name: 'Abyssal Lens',     slot: 'sensor',                   perk: 'critDmg',  value: 60 },
+  sleighCannon:  { zone: 2, name: 'Sleigh Cannon',    slot: 'arm',     dmg: 'signal',   perk: 'weakDmg',  value: 25 },
+  naughtyList:   { zone: 2, name: 'Naughty List',     slot: 'utility',                  perk: 'bossTime', value: 8 },
+  kernelSpike:   { zone: 3, name: 'Kernel Spike',     slot: 'arm',     dmg: 'signal',   perk: 'atkPct',   value: 20 },
+  rootShell:     { zone: 3, name: 'Root Shell',       slot: 'chassis',                  perk: 'dmgTaken', value: 20 },
+  meltdownCore:  { zone: 4, name: 'Meltdown Core',    slot: 'core',                     perk: 'atkPct',   value: 25 },
+  halfLifeLens:  { zone: 4, name: 'Half-Life Lens',   slot: 'sensor',                   perk: 'critDmg',  value: 80 },
+};
+export const sigsOfZone = z => Object.keys(SIGNATURES).filter(k => SIGNATURES[k].zone === z);
+export const SIG_MIN_RARITY = 3;        // signature parts are at least Military
+export const SIG_STAT_MULT = 1.1;       // and roll a bit above a normal part of their rarity
+
+// Mastery: boss kills per boss. Each tier raises boss rarity odds and the signature drop chance.
+export const MASTERY = [1, 5, 10, 25];                         // kills needed for tier 1..4
+export const MASTERY_NAMES = ['—', 'I', 'II', 'III', 'IV'];
+export const SIG_CHANCE = [0.10, 0.12, 0.17, 0.24, 0.33];      // by tier at the time of the kill
+export const masteryTier = kills => MASTERY.filter(k => kills >= k).length;
+
 // ---- Loot tables ----
 export const DROP_CHANCE = 0.22;         // chance a normal enemy drops a part (bosses always drop)
+export const BOSS_ILVL = 6;              // boss drops are this many item levels above the boss's stage
+export const partLevel = lvl => lvl + (stageOf(lvl) === 10 ? BOSS_ILVL : 0);
 
-// Rarity weights for a drop at this stage. Better tiers get likelier through the zone and from bosses;
-// bosses never drop Junk.
-export function rarityWeights(lvl, boss) {
+// Rarity weights for a drop at this stage. Better tiers get likelier through the zone and from bosses
+// (more so with boss mastery); bosses never drop Junk.
+export function rarityWeights(lvl, boss, tier = 0) {
   const z = zoneOf(lvl) + (stageOf(lvl) - 1) / 10;   // zones count whole, stages a tenth each
-  const w = RARITIES.map((r, i) => r.weight * (i >= 2 ? Math.pow(1 + z * 0.35 + (boss ? 1.5 : 0), i - 1) : 1));
+  const w = RARITIES.map((r, i) => r.weight * (i >= 2 ? Math.pow(1 + z * 0.35 + (boss ? 1.5 + tier * 0.35 : 0), i - 1) : 1));
   if (boss) w[0] = 0;
   return w;
 }
@@ -156,7 +198,9 @@ const norm = w => { const t = Object.values(w).reduce((a, b) => a + b, 0); retur
 //   parts       [{ slot, dmg?, chance }] — chance of each kind, given that a part drops (sums to 1);
 //               arms are split by damage type
 //   rarities    [chance per RARITIES index] given that a part drops (sums to 1)
-export function lootTable(lvl) {
+//   sigChance   bosses only: chance per kill of an extra signature part (one of `sigs`, equal odds)
+// `tier` is the boss mastery tier (ignored for normal stages).
+export function lootTable(lvl, tier = 0) {
   const zone = ZONES[zoneOf(lvl)];
   const boss = stageOf(lvl) === 10;
   const src = boss ? zone.bossLoot : zone.loot;
@@ -167,8 +211,11 @@ export function lootTable(lvl) {
     else parts.push({ slot, chance: slots[slot] });
   }
   parts.sort((a, b) => b.chance - a.chance);
-  const w = rarityWeights(lvl, boss), wt = w.reduce((a, b) => a + b, 0);
-  return { lvl, boss, dropChance: boss ? 1 : DROP_CHANCE, parts, rarities: w.map(x => x / wt) };
+  const w = rarityWeights(lvl, boss, boss ? tier : 0), wt = w.reduce((a, b) => a + b, 0);
+  return {
+    lvl, boss, tier, dropChance: boss ? 1 : DROP_CHANCE, parts, rarities: w.map(x => x / wt),
+    sigChance: boss ? SIG_CHANCE[tier] : 0, sigs: boss ? sigsOfZone(zoneOf(lvl)) : [],
+  };
 }
 // Chance a kill drops a part, with Loot Find (%) applied.
 export const dropChanceWith = (table, find) => Math.min(1, table.dropChance * (1 + find / 100));
@@ -181,9 +228,11 @@ export const itemStats = it => {
 };
 // Rough "how good is this" number used for the green ▲ hint in cargo.
 export const SCORE_W = { atk: 1, hp: 0.2, def: 3, regen: 3, spd: 1, crit: 1, find: 0.5, scrap: 0.5, xp: 0.5 };
+// Signature parts count extra for their perk (a rough, context-free guess).
+export const SIG_SCORE = 0.3;
 export function itemScore(it) {
   const s = itemStats(it);
   let t = 0;
   for (const k in s) t += s[k] * (SCORE_W[k] || 0);
-  return t;
+  return t * (it.sig ? 1 + SIG_SCORE : 1);
 }

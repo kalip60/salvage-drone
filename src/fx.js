@@ -79,7 +79,7 @@ function fxPlayerHit(type, dmg, tag) {
   setTimeout(() => {
     fxSparks(to.x, to.y, color, tag === 'crit' ? 14 : 7, tag === 'crit' ? 60 : 36);
     restartClass($('enemyUnit'), 'hurt');
-    fxNumber((tag === 'crit' ? 'CRIT ' : '') + fmt(dmg), 'enemyUnit', tag || '');
+    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
     if (tag === 'crit') restartClass($('scene'), 'shake');
   }, 60);
 }

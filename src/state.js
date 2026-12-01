@@ -6,7 +6,7 @@ import { LOADOUT_COUNT } from './data.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 2;
+export const CURRENT_V = 3;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -31,6 +31,8 @@ export function newState() {
     loadouts: newLoadouts(),
     activeLoadout: null,          // index of the last loadout applied, or null
     wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
+    farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
+    mastery: {},                  // zone index → kills of that zone's boss
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -54,6 +56,13 @@ const MIGRATIONS = {
   // v2: loadouts, wall tracking, boss escapes. All new top-level fields — defaults fill them in,
   // this step only exists so the chain is explicit.
   1: s => { s.loadouts = newLoadouts(); s.activeLoadout = null; },
+  // v3: farm mode + per-boss mastery. Per-boss kills weren't tracked before, so every boss the
+  // save has already beaten starts at 1 kill (mastery tier I).
+  2: s => {
+    s.farm = 0;
+    s.mastery = {};
+    for (let z = 0; z < 5; z++) if ((s.maxLvl || 1) > (z + 1) * 10) s.mastery[z] = 1;
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -74,6 +83,7 @@ export function migrate(data) {
     return l ? { ...d, ...l, parts: Object.assign(emptyParts(), l.parts) } : d;
   });
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
+  s.mastery = Object.assign({}, data.mastery);
   return s;
 }
 

@@ -3,9 +3,13 @@
 import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL,
 } from './data.js';
 import { state } from './state.js';
-import { rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty } from './sim.js';
+import {
+  rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
+  isCleared, farmTarget,
+} from './sim.js';
 import { droneSVG, droneLook, zoneArt } from './art.js';
 import { on } from './events.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -43,16 +47,25 @@ function statLines(it, compareTo) {
     }
     html += `<div><span class="muted">${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span><span>${fmtStat(k, st[k])}${delta}</span></div>`;
   }
+  if (it.sig) html += `<div class="perk">${perkText(it.sig)}</div>`;
   return html;
 }
+const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
+const bossName = lvl => ZONES[zoneOf(lvl)].boss.name;
+const stageLabel = lvl => stageOf(lvl) === 10 ? `${ZONES[zoneOf(lvl)].boss.icon} ${bossName(lvl)}` : `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl)}`;
+const masteryLabel = z => {
+  const k = state.mastery[z] || 0, t = masteryTier(k);
+  return `Mastery ${MASTERY_NAMES[t]} · ${fmt(k)} kills${t < MASTERY.length ? ` (next at ${MASTERY[t]})` : ''}`;
+};
 
 function tileHTML(it, attrs = '', extra = '', badge = '') {
   const rar = RARITIES[it.r];
-  return `<div class="tile ${rar.id}${extra}" style="--rc:${rar.color}" ${attrs}>
+  return `<div class="tile ${rar.id}${it.sig ? ' sig' : ''}${extra}" style="--rc:${rar.color}" ${attrs}>
     <span class="ticon">${SLOTS[it.slot].icon}</span>
     <span class="tlv">L${it.lvl}</span>
     ${it.up ? `<span class="tup">+${it.up}</span>` : ''}
     ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${DMG[it.dmg].icon}</span>` : ''}
+    ${it.sig ? '<span class="tsig" title="Boss signature part">✦</span>' : ''}
     ${badge}
   </div>`;
 }
@@ -153,9 +166,10 @@ function renderStageNav() {
     const l = z * 10 + st;
     const cls = l === state.lvl ? 'cur' : l < state.maxLvl ? 'done' : l === state.maxLvl ? 'open' : 'locked';
     const boss = ZONES[z].boss;
-    const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}` : 'Stage ' + st;
+    const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}${state.mastery[z] ? '\n' + masteryLabel(z) : ''}` : 'Stage ' + st;
     const wall = l === wallStage() ? ' wall' : '';
-    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${wall}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : st}</button>`;
+    const farm = l === state.farm ? ' farm' : '';
+    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : st}</button>`;
   }
   setHTML($('pips'), pips);
   const zb = ZONES.map((zz, i) => {
@@ -180,12 +194,20 @@ export function renderHUD() {
   const paused = bossPaused();
   const frontBoss = ZONES[zoneOf(state.maxLvl)].boss;
   $('stageProg').style.width = (cleared ? 100 : state.kills / need * 100) + '%';
+  const farming = state.farm && state.farm === state.lvl;
   $('stageProgText').textContent =
-    paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
+    farming && st === 10 ? `🔁 Farming ${z.boss.name} · ${masteryLabel(zoneOf(state.lvl))}`
+    : farming ? `🔁 Farming ${z.name} ${st} — staying here`
+    : paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
     : cleared ? 'Stage cleared — farming'
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
     : `Enemies destroyed ${state.kills} / ${need}`;
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
+  const fb = $('farmBtn'), canFarm = isCleared(state.lvl);
+  fb.disabled = !canFarm && !farming;
+  fb.classList.toggle('on', !!farming);
+  fb.textContent = farming ? '🔁 Farming' : '🔁 Farm';
+  fb.title = farming ? 'Stop farming (resume auto-advance)' : canFarm ? `Repeat ${st === 10 ? z.boss.name : 'this stage'} instead of advancing` : 'Clear this stage first to farm it';
   $('autoAdv').checked = state.autoAdvance;
   document.querySelector('[data-action=prev]').disabled = state.lvl <= 1;
   document.querySelector('[data-action=next]').disabled = state.lvl >= state.maxLvl;
@@ -206,7 +228,7 @@ export function renderHUD() {
     $('bossTimerBar').hidden = !e.boss;
     if (e.boss) {
       const left = Math.max(0, e.timeLeft);
-      $('bossTimer').style.width = (left / BOSS_TIME * 100) + '%';
+      $('bossTimer').style.width = (left / (e.timeMax || BOSS_TIME) * 100) + '%';
       $('bossTimer').classList.toggle('low', left < 10);
       $('bossTimerBar').classList.toggle('low', left < 10);
       $('bossTimerText').textContent = `⏱ ${Math.ceil(left)}s`;
@@ -217,7 +239,13 @@ export function renderHUD() {
     const w = wallStage();
     if (w) {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : null;
-      m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : 'stage ' + stageOf(w)} — upgrade parts${wb ? ` or bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name}` : ''}</div>`;
+      const ft = farmTarget(w);
+      m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
+      if (ft && state.farm !== ft.lvl) {
+        const what = ft.dmg && ft.armChance ? `${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arms` : 'better parts';
+        const sig = ft.sig ? ` (and ✦ ${SIGNATURES[ft.sig].name})` : '';
+        m += `<button class="chip farmchip" data-action="farmAt" data-lvl="${ft.lvl}">🔁 Farm ${stageLabel(ft.lvl)} for ${what}${sig}</button>`;
+      }
     }
     setHTML($('matchup'), m);
   }
@@ -261,7 +289,8 @@ function tooltipHTML(it, equipped) {
     : `Salvage 🔩${fmt(salvageValue(it))} · click for actions · double-click to equip`;
   return `<div class="tt-head"><span class="tt-icon">${SLOTS[it.slot].icon}</span>
       <div><div class="tt-name">${it.name}${it.up ? ` +${it.up}` : ''}</div>
-      <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div></div></div>
+      <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div>
+      ${it.sig ? `<div class="tt-sub sigsrc">✦ Signature part of ${ZONES[SIGNATURES[it.sig].zone].boss.icon} ${ZONES[SIGNATURES[it.sig].zone].boss.name}</div>` : ''}</div></div>
     <div class="tt-stats">${statLines(it, cmp)}</div>
     ${!equipped && !cmp ? '<div class="tt-note up">Empty slot — free upgrade!</div>' : ''}
     ${!equipped && cmp ? scoreNote(it, cmp) : ''}
@@ -348,14 +377,17 @@ export function statsModal() {
     ['Parts salvaged', fmt(state.salvaged)],
     ['Time played', fmtTime(state.playTime)],
   ];
-  showModal(`<h2>📊 Statistics</h2>${rows.map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}`);
+  const mastery = ZONES.map((z, i) => state.mastery[i]
+    ? `<div class="kv"><span class="muted">${z.boss.icon} ${z.boss.name}</span><b>${MASTERY_NAMES[masteryTier(state.mastery[i])]} · ${fmt(state.mastery[i])} kills</b></div>` : '').join('');
+  showModal(`<h2>📊 Statistics</h2>${rows.map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}
+    ${mastery ? `<h3>🏅 Boss mastery</h3>${mastery}` : ''}`);
 }
 // Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
 export function lootModal(lvl = state.lvl) {
   lvl = Math.max(1, Math.min(MAX_LVL, lvl));
-  const t = lootTable(lvl);
   const z = ZONES[zoneOf(lvl)];
+  const t = lootTable(lvl, stageOf(lvl) === 10 ? masteryTier(state.mastery[zoneOf(lvl)] || 0) : 0);
   const find = calcStats().find;
   const foe = t.boss ? `${z.boss.icon} ${z.boss.name}` : z.enemies.map(e => e.icon).join(' ');
   const bar = (p, color) => `<span class="lbar"><span style="width:${(p * 100).toFixed(1)}%;background:${color}"></span></span>`;
@@ -366,17 +398,25 @@ export function lootModal(lvl = state.lvl) {
   const rars = t.rarities.map((p, i) => p > 0
     ? `<div class="lrow"><span style="color:${RARITIES[i].color}">${RARITIES[i].name}</span>${bar(p, RARITIES[i].color)}<b>${pct(p)}</b></div>` : '').join('');
   const locked = lvl > state.maxLvl;
+  const sigs = t.boss ? `<h3>✦ Signature parts</h3>
+    <div class="kv"><span>Chance per kill <span class="muted">(extra drop)</span></span><b>${pct(t.sigChance)}</b></div>
+    ${t.sigs.map(k => { const g = SIGNATURES[k]; return `<div class="sigrow"><b>${SLOTS[g.slot].icon} ${g.name}</b>${g.dmg ? ` <span style="color:${DMG[g.dmg].color}">${DMG[g.dmg].icon}</span>` : ''} <span class="muted">${RARITIES[SIG_MIN_RARITY].name}+</span><div class="perk">${perkText(k)}</div></div>`; }).join('')}
+    <div class="kv"><span>🏅 ${masteryLabel(zoneOf(lvl))}</span><b></b></div>
+    <p class="muted" style="font-size:12px">Each mastery tier (${MASTERY.join(' / ')} kills) raises rarity odds and the signature chance.</p>` : '';
+  const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : 'this stage'}</button>` : '';
   showModal(`<h2>🎁 Loot table</h2>
     <div class="lnav">
       <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''}>◀</button>
       <b>${z.icon} ${z.name} ${stageOf(lvl)}/10${t.boss ? ' 👑' : ''}</b>
       <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''}>▶</button>
     </div>
-    <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${lvl}${locked ? ' · 🔒 not reached yet' : ''}</p>
+    <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${partLevel(lvl)}${t.boss ? ` <span class="muted">(+${BOSS_ILVL} for bosses)</span>` : ''}${locked ? ' · 🔒 not reached yet' : ''}</p>
     <div class="kv"><span>Drop chance per kill</span><b>${t.boss ? '100% (boss)' : `${pct(dropChanceWith(t, find))}${find ? ` <span class="muted">(${pct(t.dropChance)} base + ${fmt(find)}% find)</span>` : ''}`}</b></div>
     <h3>Part type</h3>${parts}
     <h3>Rarity</h3>${rars}
-    <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>`);
+    ${sigs}
+    <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>
+    ${farmBtn}`);
 }
 export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>

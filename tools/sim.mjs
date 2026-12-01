@@ -5,13 +5,19 @@
 //                      [--report 60] [--csv out.csv] [--quiet]
 //
 // Policies
-//   active     tab open, player checks in every 30 s (equips, upgrades, sets loadouts, retries bosses)
+//   active     tab open, player checks in every 30 s (equips, upgrades, sets loadouts, farms, retries)
 //   idle       tab open, player checks in every 4 h
 //   returning  plays 15 min every 4 h, tab closed in between (offline progress at 50%, no stage progress)
+//
+// At a wall (3 failures at the frontier) every bot farms: it puts farm mode on sim.farmTarget() (the
+// boss that drops the arm type the wall is weak to), and retries once its best gear would win the
+// fight (sim.fightEstimate) — or after 10 minutes of play anyway. The gate report says, per gate,
+// how long it held and whether the drone's level alone (with the gear it had when it got stuck)
+// would have broken it. Goal: gates are broken by parts, not levels.
 
 import { writeFileSync } from 'node:fs';
 import {
-  TICK, SLOTS, ZONES, RARITIES, MAX_LVL, zoneOf, stageOf, upgradeCost, itemScore, itemStats,
+  TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -38,37 +44,76 @@ for (const p of chosen) if (!POLICIES[p]) { console.error(`Unknown policy "${p}"
 let run = null;
 on('kill', e => { if (run && e.boss && e.lvl === MAX_LVL) run.finished = true; });
 on('escape', () => { if (run) run.escapes++; });
+on('loot', it => { if (run && it.sig) run.sigs++; });
 
 // ---------------- The bot ----------------
 const owned = () => [...state.inv, ...Object.values(state.equipped).filter(Boolean)];
 const RLETTER = 'JCRMPX'; // Junk Common Refurb Military Prototype preXursor
 
-// Effective arm attack against an enemy type (weakness ×1.5, resistance ×0.6).
-const armVs = (it, foe) => (itemStats(it).atk || 0) * (it.dmg === foe.weak ? 1.5 : it.dmg === foe.resist ? 0.6 : 1);
+// Best parts per slot by score, then the arm that wins fastest against `lvl` (null = score only).
+function bestGear(lvl) {
+  const gear = {};
+  for (const slot in SLOTS) {
+    gear[slot] = owned().filter(it => it.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0] || null;
+  }
+  if (lvl) {
+    const hardness = arm => { const f = sim.fightEstimate(lvl, sim.calcStats({ ...gear, arm })); return f.ttk / Math.min(f.limit, f.survive); };
+    const arms = owned().filter(it => it.slot === 'arm');
+    if (arms.length) gear.arm = arms.sort((a, b) => hardness(a) - hardness(b))[0];
+  }
+  return gear;
+}
+// Would this gear beat `lvl` with some margin (bosses are random-ish, so ask for 15% slack)?
+const ready = (lvl, gear) => {
+  const f = sim.fightEstimate(lvl, sim.calcStats(gear));
+  return f.ttk < 0.85 * Math.min(f.limit, f.survive);
+};
+const snapshot = gear => structuredClone(gear);
+
+// Gates: note when we get stuck, farm the suggested target, retry when ready.
+function gateStep(t) {
+  const wall = sim.wallStage();
+  if (wall && !run.gate) {
+    const gear = snapshot(bestGear(wall));
+    run.gate = { stage: wall, from: t, level: state.level, gear, farmed: 0, okAtStart: sim.fightEstimate(wall, sim.calcStats(gear)).ok };
+  }
+  if (!wall) { run.farmT = null; return; }
+  const isReady = ready(wall, bestGear(wall));
+  if (state.farm) {
+    if (isReady || t - run.farmT >= 600) { sim.travel(wall); run.farmT = null; }
+    return;
+  }
+  if (state.lvl === wall) return;                         // currently retrying
+  const target = sim.farmTarget(wall);
+  if (!isReady && target && ready(target.lvl, bestGear(target.lvl))) {
+    sim.startFarm(target.lvl);
+    run.farmT = t;
+    run.gate.farmed++;
+  } else if (sim.bossPaused() && t - run.lastRetry >= 300) { sim.travel(wall); run.lastRetry = t; }
+}
 
 function botCheck(t) {
+  gateStep(t);
   state.autoSalvage = 1; // auto-salvage Junk
   const onBoss = stageOf(state.lvl) === 10;
+  const frontier = state.maxLvl;
 
   if (!onBoss) {
     // Farm set: best part per slot by score.
-    for (const slot in SLOTS) {
-      const best = owned().filter(it => it.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0];
-      if (best && state.equipped[slot] !== best) sim.equip(best.id);
-    }
+    const farm = bestGear(null);
+    for (const slot in SLOTS) if (farm[slot] && state.equipped[slot] !== farm[slot]) sim.equip(farm[slot].id);
     sim.saveLoadout(0);
     state.loadouts[0].name = 'Farm';
     state.loadouts[0].trigger = 'normal';
-
-    // Boss set: same parts, but the arm that hits the frontier boss hardest.
-    const boss = ZONES[zoneOf(state.maxLvl)].boss;
-    const arm = owned().filter(it => it.slot === 'arm').sort((a, b) => armVs(b, boss) - armVs(a, boss))[0];
-    if (arm && arm !== state.equipped.arm) {
-      state.loadouts[1].parts = { ...state.loadouts[0].parts, arm: arm.id };
-      state.loadouts[1].name = 'Boss';
-      state.loadouts[1].trigger = 'boss';
-    } else sim.clearLoadout(1);
   }
+  // Boss set: best arm against the boss we're about to fight (the farmed one, else the frontier's).
+  const bossLvl = state.farm && stageOf(state.farm) === 10 ? state.farm : zoneOf(frontier) * 10 + 10;
+  const arm = bestGear(bossLvl).arm;
+  if (arm && arm.id !== state.loadouts[0].parts.arm) {
+    state.loadouts[1].parts = { ...state.loadouts[0].parts, arm: arm.id };
+    state.loadouts[1].name = 'Boss';
+    state.loadouts[1].trigger = 'boss';
+  } else sim.clearLoadout(1);
 
   // Upgrades: cheapest first while affordable.
   for (;;) {
@@ -83,8 +128,6 @@ function botCheck(t) {
   const extra = state.inv.filter(it => !keep.has(it.id)).sort((a, b) => itemScore(a) - itemScore(b));
   while (state.inv.length > 24 && extra.length) sim.salvage(extra.shift().id);
 
-  // Boss paused after repeated failures? Try again (gear may have improved).
-  if (sim.bossPaused() && t - run.lastRetry >= 300) { sim.travel(state.maxLvl); run.lastRetry = t; }
 }
 
 // ---------------- One run ----------------
@@ -95,7 +138,7 @@ function simulate(policyName) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { escapes: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [] };
+  run = { escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -110,7 +153,16 @@ function simulate(policyName) {
     gear: Object.keys(SLOTS).map(k => state.equipped[k] ? RLETTER[state.equipped[k].r] + '+' + state.equipped[k].up : '-').join(' '),
   });
   const progress = () => {
-    if (state.maxLvl === lastMax) return;
+    if (state.maxLvl === lastMax && !run.finished) return;
+    const g = run.gate;
+    if (g && (state.maxLvl > g.stage || run.finished)) {
+      // Counterfactual: the gear we had when we got stuck, at today's drone level.
+      const levelsAlone = !g.okAtStart && sim.fightEstimate(g.stage, sim.calcStats(g.gear, state.level)).ok;
+      const before = new Set(Object.values(g.gear).filter(Boolean).map(it => it.id));
+      const newParts = Object.values(state.equipped).filter(it => it && !before.has(it.id)).length;
+      run.gates.push({ stage: g.stage, dur: t - g.from, levels: state.level - g.level, newParts, levelsAlone, okAtStart: g.okAtStart, farmed: g.farmed });
+      run.gate = null;
+    }
     if (t - lastProgressT > wallAfter) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT });
     for (let z = 1; z <= ZONES.length; z++) if (state.maxLvl > z * 10 && run.milestones[z] == null) run.milestones[z] = t;
     lastMax = state.maxLvl;
@@ -136,8 +188,9 @@ function simulate(policyName) {
     progress();
     if (t >= nextReport) { record(); nextReport += REPORT_MIN * 60; }
   }
-  if (run.finished) { run.milestones[ZONES.length] = t; }
+  if (run.finished) { run.milestones[ZONES.length] = t; progress(); }
   if (t - lastProgressT > wallAfter && !run.finished) run.walls.push({ stage: lastMax, from: lastProgressT, dur: t - lastProgressT, open: true });
+  if (run.gate) run.gates.push({ stage: run.gate.stage, dur: t - run.gate.from, open: true, farmed: run.gate.farmed });
   record();
   return { policy: policyName, t, ...run };
 }
@@ -157,6 +210,19 @@ for (const p of chosen) {
       console.log(`${String(row.hours).padStart(5)}  ${row.where.padEnd(5)}  ${String(row.level).padStart(3)}  ${fmt(row.scrap).padStart(8)}  ${String(row.deaths).padStart(6)} ${String(row.escapes).padStart(3)}  ${row.gear}`);
     }
     for (const w of r.walls) console.log(`  🧱 wall at ${stageName(w.stage)}: ${fmtTime(w.dur)}${w.open ? ' (still stuck at end)' : ''} from ${fmtTime(w.from)}`);
+  }
+}
+
+console.log(`\n=== Gates (stuck ${WALL_FAILS}× at the frontier; seed ${SEED}) ===`);
+for (const r of results) {
+  const total = r.finished ? r.t : HOURS * 3600;
+  const longest = r.gates.reduce((m, g) => Math.max(m, g.dur), 0);
+  const byLevels = r.gates.filter(g => g.levelsAlone).length;
+  const luck = r.gates.filter(g => g.okAtStart).length;
+  console.log(`${r.policy}: ${r.gates.length} gates · ${byLevels} broken by levels alone · ${luck} were bad luck (gear already enough) · longest ${fmtTime(longest)} (${Math.round(longest / total * 100)}% of run) · ${r.escapes} escapes · ${r.sigs} signature drops`);
+  if (args.quiet) continue;
+  for (const g of r.gates) {
+    console.log(`  ${stageName(g.stage).padEnd(22)} ${fmtTime(g.dur).padStart(8)}  ${g.open ? 'still stuck' : `+${g.levels} lv, ${g.newParts} new parts${g.levelsAlone ? ' — LEVELS ALONE would do' : g.okAtStart ? ' — gear was already enough' : ''}`}  farmed ${g.farmed}×`);
   }
 }
 

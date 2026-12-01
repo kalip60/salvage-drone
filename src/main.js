@@ -1,11 +1,11 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
-  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing,
+  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -40,6 +40,8 @@ document.addEventListener('click', ev => {
       salvage(+el.dataset.id); closeMenu(); break;
     }
     case 'retryBoss': travel(state.maxLvl); break;
+    case 'toggleFarm': if (state.farm && state.farm === state.lvl) stopFarm(); else startFarm(); break;
+    case 'farmAt': startFarm(+el.dataset.lvl); $('modal').hidden = true; break;
     case 'loadout': {
       const i = +el.dataset.i;
       if (loadoutEmpty(i)) { const r = el.getBoundingClientRect(); openLoadoutMenu(i, r.left, r.bottom + 4); return; }
@@ -160,11 +162,14 @@ window.resetGame = resetGame;
 function showOfflineSummary(r) {
   const best = r.bestKept;
   showModal(`<h2>🛰️ While you were away</h2>
-    <p class="muted">Scrappy kept scavenging for ${fmtTime(r.elapsed)}.</p>
+    <p class="muted">Scrappy kept ${r.boss ? `farming ${r.boss.icon} <b>${escapeHTML(r.boss.name)}</b>` : 'scavenging'} for ${fmtTime(r.elapsed)}.</p>
+    ${r.farmFailed ? '<p class="muted" style="font-size:12px">⚠️ The farmed boss was too tough to beat in time, so Scrappy farmed the stage before it.</p>' : ''}
     <div class="kv"><span>🎯 Machines destroyed</span><b>${fmt(r.kills)}</b></div>
     <div class="kv"><span>🔩 Scrap collected</span><b>+${fmt(r.scrap)}</b></div>
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
     <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
+    ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
+    ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}
     ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}
     ${r.found > r.kept ? '<p class="muted" style="font-size:12px">The rest was salvaged for scrap.</p>' : ''}`);
 }

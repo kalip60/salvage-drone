@@ -1,7 +1,8 @@
 // Minimal event bus. The simulation emits, FX / log / render subscribe.
 //
 // Events: spawn(e) · hit({ type, dmg, tag }) · hurt(dmg) · kill(e) · escape(e) · death() · revive()
-//         levelUp() · loot(item) · newItem(item) · salvage(n) · travel() · loadout(i) · log(html, cls)
+//         levelUp() · loot(item) · newItem(item) · salvage(n) · travel() · loadout(i) · mastery(zone, tier)
+//         log(html, cls)
 
 const handlers = {};
 

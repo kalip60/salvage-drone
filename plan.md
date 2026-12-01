@@ -11,11 +11,9 @@ offline progress (8 h cap), procedural zone art, combat FX, localStorage save.
 Phase 1 (Dec 2026) added: versioned saves + export/import, offline loot, a headless balance simulator,
 a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
-**The gap:** a full run takes about the right time (~2¾ h active vs. a ~2 h target), but it's spent
-walking forward: walls break by themselves after a few level-ups, and cleared stages and bosses are
-never worth revisiting. Next step: make walls real **gates** that you break by farming the right
-older content for parts (Phase 2). After that, every phase adds content or systems, and the full run
-grows with them.
+Phase 2 (Dec 2026) added: boss signature parts, boss mastery, farm mode (online and offline),
+a farming bot with a gate report, and a retune. An active full run is ~2 h and its gates are broken
+by better parts, not levels. Next: the Outpost (Phase 3) as a scrap sink.
 
 ---
 
@@ -145,91 +143,92 @@ tools/sim.mjs   headless balance simulator (Node)
 
 ---
 
-## Phase 2 — Gear-gated progression & pacing (next)
+## Phase 2 — Gear-gated progression & pacing — ✅ done (2026-12-01)
 
-**Decided (2026-12-01):** no reset/prestige yet. Progress should stop at certain stages until the drone
-is genuinely stronger, and the way to get stronger is to **go back and farm older stages and bosses for
-better parts**. A full run = clearing all 5 zones.
+**Decided (2026-12-01):** no reset/prestige yet. Progress stops at gates until the drone is genuinely
+stronger, and the way to get stronger is to **go back and farm older bosses for better parts**.
+Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still open.
 
-### Why the current game doesn't do this
+### 2.1 Boss signature parts + mastery ✅ (save v3)
 
-The simulator shows an active player clearing everything in ~2¾ h. Drone levels and cheap upgrades
-carry you through; a wall only lasts until the next few level-ups. Old bosses drop parts at their own
-(low) item level, so there's no reason to ever go back.
+- Two fixed named parts per boss (`SIGNATURES` in data.js) with a **perk** on top of normal stats.
+  A boss's signature arm has the damage type the *next* boss is weak to.
 
-### Design
+  | Boss | Signature parts |
+  |---|---|
+  | Lawnmower Warlord | Warlord's Blade (⚡ arm, +25% vs bosses) · Mower Deck (chassis, +20% HP) |
+  | Tunnel Leviathan | Leviathan Coil (core, 20% strike twice) · Abyssal Lens (sensor, crits +60%) |
+  | Santa-Tron 9000 | Sleigh Cannon (📶 arm, +25% on weakness hits) · Naughty List (utility, +8 s boss timer) |
+  | Root Process | Kernel Spike (📶 arm, +20% ATK) · Root Shell (chassis, −20% damage taken) |
+  | The Meltdown | Meltdown Core (core, +25% ATK) · Half-Life Lens (sensor, crits +80%) |
 
-**1. Gates** — a few stages per zone where levels alone stop working.
-- Every **zone boss** is a hard gate; optionally a **mid-zone elite** at stage 5 as a soft one.
-- Make the drone's own level growth (`1.08`/level for HP and ATK) clearly weaker than enemy growth
-  (`1.19`/stage), so most power has to come from parts. XP keeps flowing, but a level-up alone shouldn't
-  break a gate.
-- Gate bosses get a **stat check** that rewards the right build, not just bigger numbers:
-  - weakness/resistance (already there) — the right arm is close to required;
-  - optionally a boss trait (armored: needs DEF-piercing / high single hits; regenerating: needs DPS
-    burst; hits hard: needs Chassis HP/DEF).
+- Signature parts are an **extra** drop on a boss kill, at least Military, ×1.1 stats. Perks are
+  fixed (not stored on the item, so they can be retuned); upgrades raise the base stats as usual.
+  `itemScore` counts them +30%, so the green ▲ and the bot value them.
+- **Mastery** = kills per boss (`state.mastery[zone]`). Tiers at 1/5/10/25 kills raise boss rarity
+  odds and the signature chance (10% → 12/17/24/33%). Shown in the loot modal, boss pip tooltip,
+  Statistics and the farm status line.
+- **Boss drops are +6 item levels** above the boss stage (`BOSS_ILVL`). Without this, parts from the
+  previous boss were 10 levels behind the next gate (1.19¹⁰ ≈ 5.7× HP) and gates held for hours.
+- Signature parts never get auto-salvaged: with full cargo they replace the weakest ordinary part
+  (online and offline).
+- Save v2 → v3: adds `farm` and `mastery`; bosses the save has already beaten start at 1 kill.
 
-**2. Reasons to farm older bosses**
-- **Boss signature parts:** each boss has 1–2 named parts it can drop (e.g. *Warlord's Blade* — arm,
-  +25% damage vs bosses; *Leviathan Coil* — core, chain lightning). Percent-based perks stay useful
-  later even if the base stats fall behind.
-- **Set bonuses** (moved up from Phase 6): 2/3-piece bonuses for parts from the same zone's boss.
-- **Better boss drops on repeat kills:** boss drops are already Refurbished+; add a "mastery" counter
-  per boss (kills 1/5/10/25) that raises rarity odds and signature drop chance.
-- **Item level:** loot level = stage level, so new zones still matter for raw stats. To keep signature
-  parts relevant, either let **upgrades** push them further, or add a later **Re-forge** (Outpost
-  Workshop) that raises a part's item level for scrap.
+### 2.2 Farm mode + farm hints ✅
 
-**3. Farming UX**
-- **🔁 Farm mode** on any cleared stage or boss: repeat it instead of auto-advancing (boss gets a short
-  respawn delay). Visible kill count and drop odds for that boss.
-- Wall hint (1.7) points to *where* to farm: "Tunnel Leviathan drops Thermal arms — farm it for
-  Santa-Tron 9000".
-- Loadouts (1.6) already let a "Farm" set and a "Boss" set coexist.
+- **🔁 Farm** button on any cleared stage or beaten boss: the drone repeats it instead of
+  advancing. A farmed boss respawns after 3 s (`BOSS_RESPAWN`); if it escapes there's no retreat.
+  Dying stops farming. Travelling elsewhere stops farming.
+- `farmTarget(wall)` picks the most recent beaten boss whose drops are ≥ 10% arms of the type the
+  wall boss is weak to (else the latest beaten boss, else stage 9 of that zone). The wall chip
+  gets a **🔁 Farm Tunnel Leviathan for 🔥 Thermal arms** button. The loot modal has a Farm button.
 
-**4. Offline farming** (needed by principle 4, *respect the idle player*)
-- Today offline time on a boss stage farms the stage before it. With boss farming as the core loop,
-  that blocks idle players. New rule: offline can farm a **cleared** boss in farm mode, but only if
-  the drone would beat it inside `BOSS_TIME`; kills use the boss's time-to-kill, rewards and drops
-  (incl. signature parts) at the 50% offline rate.
-- The **uncleared frontier boss** still never counts offline — you beat a gate while watching.
+### 2.3 Offline farming of beaten bosses ✅
 
-**5. Simulator**
-- New bot behaviour: when it hits a wall, pick the best farm target (previous boss with useful drops),
-  farm until a gear score goal is met, then retry.
-- Report per gate: how long it held the player, and what broke it (levels, upgrades, or new parts).
-  **Success = gates are broken by parts, not by levels.**
-- The idle and returning bots use farm mode too, so offline boss farming is measured.
+- With farm mode on a beaten boss, offline time farms that boss if `fightEstimate` says the drone
+  wins inside the boss timer: boss scrap/XP, a part per kill, signature rolls and mastery, at 50%.
+  Otherwise it falls back to the stage before (and the welcome-back screen says so).
+- The uncleared frontier boss still never counts offline.
+- `fightEstimate(lvl, stats)` is the shared "can I win this?" check (offline, sim bot, wall
+  report). For normal stages it requires surviving all 8 fights on one HP bar.
 
-### Pacing targets
+### 2.4 Simulator: farming bot + gate report ✅
 
-| Full run (all 5 zones) | Target | Measured today |
-|---|---|---|
-| Active player (checks every ~30 s while playing) | **~2 h** *(decided 2026-12-01)* | 2¾ h |
-| Checks in every ~4 h, tab open | to decide | 36 h+ |
-| Plays 15 min every ~4 h, tab closed | to decide | 12–20 h |
-| Longest single gate | ≤ ~25% of total run time | 4 h (idle) |
+- At a wall every bot picks `farmTarget`, farms it until its best gear would win the gate with 15%
+  slack (or 10 min of play), then retries. Its Boss loadout targets the boss it's about to fight.
+- **Gate report** per run: each gate's duration, levels gained, new parts, and a counterfactual —
+  *would the gear we had when we got stuck have won at today's drone level?* ("broken by levels
+  alone"). Gates where the old gear was already enough are reported as bad luck.
 
-So the **length** of an active run is about right already — Phase 2 changes *how* that time is spent:
-less "level up and walk through", more "hit a gate → farm the right boss → come back stronger".
-Farming loops add time, so the retune has to keep the active total near 2 h. These targets grow as
-new zones and systems are added.
+### 2.5 Retune ✅
 
-### Steps
+- Drone base HP/ATK growth `1.08` → **`1.05`** per level (`droneHp` / `droneAtk` in data.js).
+- `BOSS_ILVL = 6` (swept 5/6/7; 6 centres the active run on ~2 h).
+- `BOSS_TIME` stays 30 s.
 
-1. Boss signature parts + mastery counter (data + drop logic + tooltip). Save migration v2 → v3.
-2. Farm mode (repeat stage/boss) + wall hint that names a farm target.
-3. Offline farming of cleared bosses.
-4. Sim: farming bot (all policies), gate report.
-5. Retune growth curves so levels can't break gates while keeping the active run near 2 h; tune
-   `BOSS_TIME`. Iterate with the sim until the targets above are met.
-6. Optional: boss traits, mid-zone elites, set bonuses.
+**Measured (seeds 1–5, 48 h cap):**
 
-### Open questions
+| | active | idle (4 h check-ins) | returning (15 min / 4 h) |
+|---|---|---|---|
+| Full run | **1h31m – 2h40m** (median ~1h48m) | 36 h or not in 48 h | 16–20 h |
+| Gates broken by levels alone | 0 of 27 | 1 of 22 | 1 of 17 |
+| Longest gate (% of run) | 10–20%, one seed 33% | 8–25% | 1–39% |
 
-- Targets for idle and returning players (active is ~2 h).
-- Signature parts: fixed named items per boss, or random parts with a boss "affix"?
-- Keep signature parts relevant via upgrades only, or add Re-forge with the Outpost?
+- ✔️ Active run ≈ 2 h target, and gates are broken by parts, not levels.
+- The longest active gate is usually Root Process or The Meltdown; one seed in five goes over the
+  25% target. Watch it when step 6 adds boss traits.
+- Idle/returning targets are still to decide. The idle bot only acts every 4 h, so most of its time
+  is waiting at normal-stage walls with the wrong Farm-set arm.
+
+### Still open (step 6, optional)
+
+- Boss traits (armored / regenerating / hits hard), mid-zone elites at stage 5, set bonuses.
+- Re-forge (Outpost Workshop) to raise an old signature part's item level — see Phase 3.
+
+### Decisions
+
+- ✔️ Signature parts are **fixed named items** with fixed perks (not random affixes). *(2026-12-01)*
+- ✔️ Signature parts stay relevant via upgrades for now; Re-forge comes with the Outpost. *(2026-12-01)*
 
 ## Phase 3 — Outpost (scrap sink)
 
@@ -311,7 +310,7 @@ become normal unlocks instead.
 ## Suggested order
 
 1. ~~Phase 1~~ ✅
-2. Phase 2: gear-gated progression & pacing (boss signature parts, farm mode, retune with the sim)
+2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, elites, set bonuses — open)
 3. Phase 3: Outpost (3–4 buildings, incl. Workshop re-forge)
 4. Phase 4: Hydroponics
 5. Re-balance with the sim after each phase, then Phase 5/6 content

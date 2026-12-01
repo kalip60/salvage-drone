@@ -141,6 +141,10 @@ about parts, never raw stats.
   of the three (arms take one of the inputs' damage types). Not signature or Precursor parts. Auto-fuse
   per rarity fuses the 3 weakest of a full set as parts land, offline too, never loadout parts.
 
+- **Buildings:** the Workshop and Recycler level up (1–5) for scrap and real time, one at a time, up to
+  the number of bosses beaten. Workshop: −10% tool costs per level, 3 retune offers from level 4.
+  Recycler: fused parts +1 item level per level (never past your best), 4% per level to keep an input.
+
 ## Offline & saves
 
 Offline time (8 h cap) farms at 50% efficiency: a beaten boss in farm mode (if the drone beats it
@@ -158,7 +162,6 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Outpost upgrades:** timed Workshop/Recycler upgrades as the scrap sink (plan 4.3). No stat buildings.
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).

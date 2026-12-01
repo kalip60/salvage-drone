@@ -173,11 +173,11 @@ export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * M
 // ---- Outpost: Workshop (plan 4.1) ----
 // Scrap buys better choices about parts, never raw stats. Opens with the first boss kill.
 export const outpostOpen = s => (s.mastery[0] || 0) > 0;
-// Retune: reroll an arm's damage type. Pays up front, then offers RETUNE_OFFERS random types (never the
-// current one); the player picks one or keeps the current type. Each retune of the same part costs more.
-export const RETUNE_OFFERS = 2;
+// Retune: reroll an arm's damage type. Pays up front, then offers retuneOffers(workshop level) random
+// types (never the current one); the player picks one or keeps the current type. Each retune of the
+// same part costs more. `wl` (Workshop level, plan 4.3) discounts both Workshop tools.
 export const RETUNE_GROWTH = 1.5;
-export const retuneCost = it => 25 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(RETUNE_GROWTH, it.rt || 0);
+export const retuneCost = (it, wl = 0) => 25 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(RETUNE_GROWTH, it.rt || 0) * toolDiscount(wl);
 // Re-forge: raise a part's item level to the best one the player can already get: the furthest stage
 // reached, or a beaten boss's drop level (BOSS_ILVL above its stage). Never past it, so no gate skips.
 export function reforgeCap(s) {
@@ -185,7 +185,31 @@ export function reforgeCap(s) {
   for (let z = 0; z < ZONES.length; z++) if ((s.mastery[z] || 0) > 0) cap = Math.max(cap, partLevel(z * 10 + 10));
   return cap;
 }
-export const reforgeCost = (it, cap) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl));
+export const reforgeCost = (it, cap, wl = 0) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl)) * toolDiscount(wl);
+
+// ---- Outpost buildings (plan 4.3): the scrap sink ----
+// Levels make the tools better, never the drone. One construction at a time; it takes real time and
+// keeps building offline. The level cap is the number of bosses beaten, so saved-up scrap can't run
+// ahead of progress. BUILD_TIME[n] is the time to reach level n; buildCost(n) its scrap.
+export const BUILD_MAX = 5;
+export const BUILD_TIME = [0, 10 * 60, 30 * 60, 60 * 60, 2 * 3600, 4 * 3600];
+export const buildCost = n => 30 * killScrap(n * 10, true);   // ~30 kills of the n-th boss
+export const buildCap = s => Math.min(BUILD_MAX, ZONES.filter((_, z) => (s.mastery[z] || 0) > 0).length);
+export const toolDiscount = wl => 1 - 0.1 * wl;                 // Workshop: −10% retune / re-forge cost per level
+export const RETUNE_3_LEVEL = 4;                                // Workshop: from this level, retune offers 3 types
+export const retuneOffers = wl => (wl >= RETUNE_3_LEVEL ? 3 : 2);
+export const fuseIlvlBonus = rl => rl;                          // Recycler: fused parts +1 item level per level (≤ reforgeCap)
+export const fuseKeepChance = rl => 0.04 * rl;                  // Recycler: chance one input survives a fusion
+export const BUILDINGS = {
+  workshop: { name: 'Workshop', icon: '🛠️', perks: l => [
+    `Retune & re-forge cost <b>−${Math.round((1 - toolDiscount(l)) * 100)}%</b>`,
+    l >= RETUNE_3_LEVEL ? 'Retune offers <b>3</b> types' : `Retune offers 2 types <span class="muted">(3 at level ${RETUNE_3_LEVEL})</span>`,
+  ] },
+  recycler: { name: 'Recycler', icon: '♻️', perks: l => [
+    `Fused parts <b>+${fuseIlvlBonus(l)}</b> item level <span class="muted">(never past your best)</span>`,
+    `<b>${Math.round(fuseKeepChance(l) * 100)}%</b> chance to keep one input`,
+  ] },
+};
 
 // ---- Outpost: Recycler (plan 4.2) ----
 // Fuse FUSE_COUNT cargo parts of one slot and rarity into a fresh part of the next rarity, at the

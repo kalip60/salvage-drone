@@ -7,7 +7,8 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf, TIPS, fullKit, RETUNE_OFFERS, retuneCost, reforgeCap, reforgeCost, FUSE_COUNT, fusable, fuseGroups,
+  storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, BUILDINGS, BUILD_TIME, buildCost, buildCap,
+  fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -183,6 +184,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 
 export function tick(dt) {
   state.playTime += dt;
+  buildTick(dt);
   tutorialStep();
   objective();
   // Loadout sets unlock for good the first time every slot holds a part.
@@ -582,11 +584,11 @@ export const ownedPart = id =>
 export function retune(id) {
   const it = ownedPart(id);
   if (!it || !it.dmg || state.retune) return false;
-  const c = retuneCost(it);
+  const c = retuneCost(it, state.outpost.workshop);
   if (state.scrap < c) return false;
   state.scrap -= c;
   const pool = Object.keys(DMG).filter(t => t !== it.dmg), opts = [];
-  while (opts.length < RETUNE_OFFERS && pool.length) opts.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  while (opts.length < retuneOffers(state.outpost.workshop) && pool.length) opts.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
   state.retune = { id, opts };
   return true;
 }
@@ -614,7 +616,7 @@ export function chooseRetune(dmg) {
 export function reforge(id) {
   const it = ownedPart(id), cap = reforgeCap(state);
   if (!it || it.lvl >= cap) return false;
-  const c = reforgeCost(it, cap);
+  const c = reforgeCost(it, cap, state.outpost.workshop);
   if (state.scrap < c) return false;
   state.scrap -= c;
   const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap);
@@ -644,21 +646,59 @@ export function fuseCheck(ids) {
   if (state.retune && items.some(it => it.id === state.retune.id)) return null;
   return items;
 }
+// A fusion's item level: the best input's, plus the Recycler bonus, but never past reforgeCap (or the
+// best input, if that is already higher).
+export const fuseLevel = (items, rl = state.outpost.recycler) => {
+  const best = Math.max(...items.map(it => it.lvl));
+  return Math.max(best, Math.min(best + fuseIlvlBonus(rl), reforgeCap(state)));
+};
 // Fuse cargo parts into one of the next rarity. Returns the new part, or null.
 export function fuse(ids, auto = false) {
   const items = fuseCheck(ids);
   if (!items) return null;
   const { slot, r } = items[0];
-  const lvl = Math.max(...items.map(it => it.lvl));
-  const out = rollPart(slot, r + 1, lvl, slot === 'arm' ? pick(items.map(it => it.dmg)) : undefined);
-  state.inv = state.inv.filter(it => !items.includes(it));
+  const rl = state.outpost.recycler;
+  const out = rollPart(slot, r + 1, fuseLevel(items), slot === 'arm' ? pick(items.map(it => it.dmg)) : undefined);
+  // Recycler upgrades: a chance that one input (random) survives. No roll at level 0 (keeps the sim's RNG).
+  const kept = rl > 0 && rng() < fuseKeepChance(rl) ? pick(items) : null;
+  state.inv = state.inv.filter(it => !items.includes(it) || it === kept);
   state.inv.push(out);
   state.workshop.fused++;
   const rar = RARITIES[out.r];
-  log(`♻️ ${auto ? 'Auto-fused' : 'Fused'} ${FUSE_COUNT} ${RARITIES[r].name} ${SLOTS[slot].name} parts →<span style="color:${rar.color}">${out.name}</span> <span class="muted">${rar.name} · L${out.lvl}</span>`, 'loot');
+  log(`♻️ ${auto ? 'Auto-fused' : 'Fused'} ${FUSE_COUNT} ${RARITIES[r].name} ${SLOTS[slot].name} parts → <span style="color:${rar.color}">${out.name}</span> <span class="muted">${rar.name} · L${out.lvl}</span>`, 'loot');
+  if (kept) log(`♻️ The Recycler saved <b>${kept.name}</b> — it's back in cargo`);
   emit('newItem', out);
   emit('fuse', out);
   return out;
+}
+
+// ============================================================
+//  Outpost buildings (plan 4.3)
+// ============================================================
+// One construction at a time: state.build = { b, left } (seconds left). Time counts in tick() and
+// in offlineProgress, so it keeps building while the game is closed.
+export function canBuild(b) {
+  const l = state.outpost[b];
+  return !!BUILDINGS[b] && !state.build && l < buildCap(state) && state.scrap >= buildCost(l + 1);
+}
+export function startBuild(b) {
+  if (!canBuild(b)) return false;
+  const next = state.outpost[b] + 1;
+  state.scrap -= buildCost(next);
+  state.build = { b, left: BUILD_TIME[next] };
+  log(`🏗️ Building ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name} level ${next}</b>`);
+  return true;
+}
+// Advance construction by `dt` seconds; finishes it (and says so) when time is up.
+export function buildTick(dt) {
+  const bd = state.build;
+  if (!bd) return;
+  bd.left -= dt;
+  if (bd.left > 0) return;
+  state.build = null;
+  const l = ++state.outpost[bd.b];
+  log(`🏗️ ${BUILDINGS[bd.b].icon} <b>${BUILDINGS[bd.b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
+  emit('built', bd.b, l);
 }
 // Auto-fuse: while a rarity the player turned on has a full set in cargo, fuse its weakest parts.
 // Never touches protected parts. Results can complete a set of the next rarity, so it loops.
@@ -754,6 +794,10 @@ export const OFFLINE_RATE = 0.5;
 const OFFLINE_MAX_DROPS = 1000;
 
 export function offlineProgress(now = Date.now()) {
+  // Construction runs on real time, uncapped (the 8 h cap is for loot).
+  const building = state.build && state.build.b;
+  buildTick(Math.max(0, (now - state.lastSave) / 1000));
+  const built = building && !state.build ? { b: building, l: state.outpost[building] } : null;
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
   if (elapsed < 60) return null;
   const s = calcStats();
@@ -819,7 +863,7 @@ export function offlineProgress(now = Date.now()) {
 
   return {
     elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore,
+    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built,
     boss: boss ? ZONES[z].boss : null,
     sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,

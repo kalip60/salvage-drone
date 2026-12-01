@@ -452,12 +452,18 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
   the welcome-back screen shows auto-fusions.
 - **Save v11 → v12** adds `autoFuse` and `workshop.fused`.
 
-### 4.3 Workshop & Recycler upgrades (the scrap sink)
-- Building levels, bought with scrap, that make the tools better — not the drone:
-  - Workshop: Retune offers 3 types instead of 2 (one late upgrade); cheaper Re-forge.
-  - Recycler: fuse 3 → 1 at a better item level; small chance to keep one input.
-- Upgrades take **real time** (minutes → hours) and keep building offline: something to come back to.
-- Max building level is capped by bosses beaten, so saved-up scrap can't run ahead of progress.
+### 4.3 Workshop & Recycler upgrades (the scrap sink) ✅ (save v13)
+- Each Outpost tab opens with its building's card: level, current perks, the next level's perks and an
+  **🏗️ Upgrade** button (scrap + real time). Levels 1–5 cost `30 × killScrap(n×10, boss)` (~30 kills of
+  the n-th boss: 1.4K, 4.9K … 191K) and take 10 min, 30 min, 1 h, 2 h, 4 h.
+- **One construction crew:** only one building upgrades at a time, so which goes first is a choice.
+  Time counts in `tick()` and in `offlineProgress` on real elapsed time (not the 8 h loot cap).
+- **Max level = bosses beaten** (`buildCap`), so saved-up scrap can't run ahead of progress.
+- **Workshop:** retune and re-forge cost −10% per level; from level 4, retune offers **3** types.
+- **Recycler:** fused parts +1 item level per level (never past `reforgeCap`, the best you can
+  already get); 4% per level that one input (random) survives the fusion.
+- Battle-log line when a level finishes; the welcome-back screen shows construction finished offline.
+- **Save v12 → v13** adds `outpost: { workshop, recycler }` and `build`.
 
 ### 4.4 Sim pass
 - Bot uses Retune (picks the type the frontier boss is weak to, if offered), Re-forge on its boss arm,

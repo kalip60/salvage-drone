@@ -1,12 +1,12 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse,
+  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse, startBuild,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -110,6 +110,7 @@ document.addEventListener('click', ev => {
     case 'openWiki': wikiModal(); return;
     case 'openOutpost': closeMenu(); hideTip(); outpostModal(el.dataset.id, el.dataset.id ? 'workshop' : undefined); return;
     case 'opTab': outpostModal(null, el.dataset.tab); return;
+    case 'opBuild': startBuild(el.dataset.b); break;
     case 'fzToggle': {
       const id = +el.dataset.id, sel = fuseSelection();
       setFuseSelection(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
@@ -222,6 +223,7 @@ function showOfflineSummary(r) {
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
     <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
     ${r.fused ? `<div class="kv"><span>♻️ Auto-fused</span><b>${fmt(r.fused)}×</b></div>` : ''}
+    ${r.built ? `<div class="kv"><span>🏗️ Construction done</span><b>${BUILDINGS[r.built.b].icon} ${BUILDINGS[r.built.b].name} level ${r.built.l}</b></div>` : ''}
     ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
     ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}
     ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}

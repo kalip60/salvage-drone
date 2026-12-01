@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 12;
+export const CURRENT_V = 13;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -39,6 +39,8 @@ export function newState() {
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     workshop: { retunes: 0, reforges: 0, fused: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
+    outpost: { workshop: 0, recycler: 0 },   // Outpost building levels
+    build: null,                  // the construction in progress: { b: building key, left: seconds }
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     totalKills: 0,
     bossKills: 0,
@@ -128,6 +130,8 @@ const MIGRATIONS = {
     s.autoFuse = [];
     s.workshop = Object.assign({ retunes: 0, reforges: 0 }, s.workshop, { fused: 0 });
   },
+  // v13: Outpost buildings. Everything starts at level 0 with nothing under construction.
+  12: s => { s.outpost = { workshop: 0, recycler: 0 }; s.build = null; },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -158,6 +162,10 @@ export function migrate(data) {
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
   s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
   s.workshop = Object.assign(newState().workshop, data.workshop);
+  s.outpost = Object.assign(newState().outpost, data.outpost);
+  for (const k in s.outpost) s.outpost[k] = Math.max(0, Math.min(5, Math.floor(+s.outpost[k] || 0)));
+  const bd = data.build;
+  s.build = bd && bd.b in s.outpost && Number.isFinite(+bd.left) ? { b: bd.b, left: +bd.left } : null;
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;

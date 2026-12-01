@@ -954,3 +954,15 @@ html.reduce-motion .unit.player.down::before, html.reduce-motion .unit.player.do
   padding: 8px 10px 8px 14px; border-radius: 9px; font-size: 13px;
   background: var(--panel-2); border: 1px solid var(--amber); box-shadow: 0 6px 24px #000a;
 }
+
+/* ===== Outpost buildings (plan 4.3) ===== */
+.op-bld { margin: 4px 0 10px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: #ffffff06; font-size: 13px; }
+.op-bld-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.op-bld-head .muted { font-size: 11px; }
+.op-bld ul { margin: 4px 0 6px; padding-left: 18px; }
+.op-bld li { margin: 1px 0; }
+.op-bld .wide { margin-top: 4px; }
+.op-next ul { margin-top: 2px; }
+.op-progress { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.op-progress .bar { height: 8px; border-radius: 4px; background: #ffffff12; overflow: hidden; }
+.op-progress .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--rust), var(--amber)); transition: width .4s linear; }

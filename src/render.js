@@ -5,13 +5,14 @@ import {
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
-  outpostOpen, retuneCost, reforgeCap, reforgeCost, RETUNE_OFFERS, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
+  BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune,
+  ownedPart, chooseRetune, fuseLevel,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -645,6 +646,31 @@ function refreshOutpost() {
   setHTML($('modalBody'), outpostHTML());
   const sc = $('wsScrap');
   if (sc) sc.textContent = fmt(state.scrap);
+  // Construction progress ticks every refresh without rebuilding the panel.
+  const bd = state.build, left = $('opBuildLeft'), fill = $('opBuildFill');
+  if (bd && left) left.textContent = fmtTime(Math.max(0, Math.ceil(bd.left)));
+  if (bd && fill) fill.style.width = (100 - Math.max(0, bd.left) / BUILD_TIME[state.outpost[bd.b] + 1] * 100) + '%';
+}
+// A building's card at the top of its tab: level, perks, and the next upgrade or its progress.
+function buildingHTML(b) {
+  const B = BUILDINGS[b], l = state.outpost[b], cap = buildCap(state), bd = state.build;
+  const perks = list => list.map(p => `<li>${p}</li>`).join('');
+  let action;
+  if (bd && bd.b === b) {
+    action = `<div class="op-progress"><span>🏗️ Building level ${l + 1} — <b id="opBuildLeft"></b> left</span>
+      <div class="bar"><div class="fill" id="opBuildFill"></div></div></div>`;
+  } else if (l >= BUILD_MAX) action = '<div class="muted ws-note">Fully upgraded.</div>';
+  else if (l >= cap) {
+    const z = ZONES.findIndex((_, i) => !(state.mastery[i] > 0));
+    action = `<div class="muted ws-note">🔒 Level ${l + 1} needs one more boss beaten${z >= 0 ? ` — ${ZONES[z].boss.icon} ${ZONES[z].boss.name}` : ''}.</div>`;
+  } else {
+    const c = buildCost(l + 1), busy = bd && bd.b !== b;
+    action = `<div class="op-next"><span class="muted">Level ${l + 1}:</span><ul>${perks(B.perks(l + 1))}</ul></div>
+      <button class="primary wide" data-action="opBuild" data-b="${b}" ${busy || state.scrap < c ? 'disabled' : ''}>🏗️ Upgrade (🔩${fmt(c)} · ${fmtTime(BUILD_TIME[l + 1])})</button>
+      ${busy ? `<div class="muted ws-note">The crew is busy building the ${BUILDINGS[bd.b].name}.</div>` : ''}`;
+  }
+  return `<div class="op-bld"><div class="op-bld-head"><b>${B.icon} ${B.name} · level ${l}</b><span class="muted">max ${cap} (bosses beaten)</span></div>
+    ${l ? `<ul>${perks(B.perks(l))}</ul>` : ''}${action}</div>`;
 }
 // What the offered type does in the frontier zone: who's weak to it, who resists it.
 function retuneMatch(dmg) {
@@ -672,7 +698,7 @@ function outpostHTML() {
   const head = `<h2>🏚️ Outpost</h2>
     <div class="op-tabs">${tabBtn('workshop', '🛠️ Workshop')}${tabBtn('recycler', '♻️ Recycler', sets ? `<span class="op-badge">${sets}</span>` : '')}</div>
     <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap${tab === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>`;
-  if (tab === 'recycler') return head + recyclerHTML();
+  if (tab === 'recycler') return head + buildingHTML('recycler') + recyclerHTML();
 
   if (r) {
     const it = ownedPart(r.id);
@@ -688,15 +714,15 @@ function outpostHTML() {
   const eq = Object.keys(SLOTS).map(k => state.equipped[k]).filter(Boolean);
   const inv = [...state.inv].sort((a, b) => !!b.dmg - !!a.dmg || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const sel = ownedPart(ui.wsSel) || state.equipped.arm || eq[0] || inv[0];
-  if (!sel) return `${head}<p class="muted">No parts to work on yet.</p>`;
+  if (!sel) return `${head}${buildingHTML('workshop')}<p class="muted">No parts to work on yet.</p>`;
   ui.wsSel = sel.id;
   const tiles = list => list.map(it => tileHTML(it, `data-action="wsPick" data-id="${it.id}" title="${escapeAttr(it.name)}"`, it === sel ? ' on' : '')).join('');
 
   let retune;
   if (sel.dmg) {
-    const c = retuneCost(sel);
+    const c = retuneCost(sel, state.outpost.workshop);
     retune = `<button class="primary wide" data-action="wsRetune" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🎲 Retune (🔩${fmt(c)})</button>
-      <p class="muted ws-note">Pay, then pick one of ${RETUNE_OFFERS} random damage types — or keep ${DMG[sel.dmg].icon} ${DMG[sel.dmg].name}.
+      <p class="muted ws-note">Pay, then pick one of ${retuneOffers(state.outpost.workshop)} random damage types — or keep ${DMG[sel.dmg].icon} ${DMG[sel.dmg].name}.
       Each retune of this part costs ×${RETUNE_GROWTH} more.${sel.sig ? ' Its ✦ perk stays.' : ''}</p>`;
   } else retune = '<p class="muted ws-note">Only arms have a damage type to retune.</p>';
 
@@ -704,14 +730,14 @@ function outpostHTML() {
   let reforge;
   if (sel.lvl >= cap) reforge = `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or beat the next boss to raise the limit.</p>`;
   else {
-    const c = reforgeCost(sel, cap), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
+    const c = reforgeCost(sel, cap, state.outpost.workshop), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
     const after = { ...sel, dmg: undefined, lvl: cap, stats: Object.fromEntries(Object.entries(sel.stats).map(([k, v]) => [k, from[k] ? v * to[k] / from[k] : v])) };
     reforge = `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
       <button class="primary wide" data-action="wsReforge" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🔨 Re-forge L${sel.lvl} → L${cap} (🔩${fmt(c)})</button>
       <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`;
   }
 
-  return `${head}
+  return `${head}${buildingHTML('workshop')}
     <div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
     ${inv.length ? `<div class="ws-label">Cargo</div><div class="ws-grid">${tiles(inv)}</div>` : ''}
     <div class="ws-detail">${wsPartHead(sel)}
@@ -735,7 +761,7 @@ function recyclerHTML() {
     : '<div class="tile ghost still"><span class="ticon">＋</span></div>').join('');
   let result = '<div class="fz-result muted">Pick 3 parts of one slot and rarity</div>';
   if (lead) {
-    const lvl = Math.max(...picked.map(it => it.lvl)), nr = RARITIES[lead.r + 1];
+    const lvl = fuseLevel(picked), nr = RARITIES[lead.r + 1];
     const base = SLOTS[lead.slot].stats(lvl);
     const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
     const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];

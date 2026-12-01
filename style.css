@@ -222,7 +222,8 @@ select {
 .d-eye { animation: eyeGlow 2.5s ease-in-out infinite; }
 
 .fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
-.bolt { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; }
+.laser { position: absolute; height: 6px; margin-top: -3px; border-radius: 3px; transform-origin: 0 50%; pointer-events: none; mix-blend-mode: screen; }
+.muzzle { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none; }
 .spark { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 2px; }
 .num {
   position: absolute; font-family: var(--head); font-size: 20px; color: #fff; white-space: nowrap;

@@ -49,23 +49,39 @@ function fxPlayerHit(type, dmg, tag) {
   if (!fxOn()) return;
   restartClass($('playerUnit'), 'attack');
   const color = DMG[type].color;
+  // Laser beam from the arm's emitter (SVG tip at ~0.5 height) to the enemy.
   const from = scenePoint('playerUnit', 0.5), to = scenePoint('enemyUnit', 0.5);
-  const bolt = document.createElement('div');
-  bolt.className = 'bolt';
-  bolt.style.left = from.x + 'px'; bolt.style.top = from.y + 'px';
-  bolt.style.background = `radial-gradient(#fff 20%, ${color} 55%, transparent 72%)`;
-  bolt.style.boxShadow = `0 0 14px 4px ${color}88`;
-  $('fx').appendChild(bolt);
-  bolt.animate([
-    { transform: 'translate(0,0) scale(.6)' },
-    { transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(1.2)` },
-  ], { duration: 170, easing: 'ease-in' }).onfinish = () => {
-    bolt.remove();
+  to.x += rand(-8, 8); to.y += rand(-10, 10);
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  const thick = tag === 'crit' ? 1.6 : 1;
+  const beam = document.createElement('div');
+  beam.className = 'laser';
+  beam.style.left = from.x + 'px'; beam.style.top = from.y + 'px'; beam.style.width = len + 'px';
+  beam.style.background = `linear-gradient(to bottom, transparent, ${color} 25%, #fff 45%, #fff 55%, ${color} 75%, transparent)`;
+  beam.style.boxShadow = `0 0 10px 2px ${color}, 0 0 22px 6px ${color}66`;
+  $('fx').appendChild(beam);
+  const muzzle = document.createElement('div');
+  muzzle.className = 'muzzle';
+  muzzle.style.left = from.x + 'px'; muzzle.style.top = from.y + 'px';
+  muzzle.style.background = `radial-gradient(#fff 15%, ${color} 45%, transparent 70%)`;
+  $('fx').appendChild(muzzle);
+  muzzle.animate([
+    { transform: 'scale(.4)', opacity: 1 },
+    { transform: `scale(${1.4 * thick})`, opacity: 0 },
+  ], { duration: 180, easing: 'ease-out' }).onfinish = () => muzzle.remove();
+  const rot = `rotate(${ang}deg)`;
+  beam.animate([
+    { transform: `${rot} scale(0, ${thick})`, opacity: 1 },
+    { transform: `${rot} scale(1, ${thick * 1.3})`, opacity: 1, offset: .3 },
+    { transform: `${rot} scale(1, ${thick * .2})`, opacity: 0 },
+  ], { duration: 200, easing: 'ease-out' }).onfinish = () => beam.remove();
+  setTimeout(() => {
     fxSparks(to.x, to.y, color, tag === 'crit' ? 14 : 7, tag === 'crit' ? 60 : 36);
     restartClass($('enemyUnit'), 'hurt');
     fxNumber((tag === 'crit' ? 'CRIT ' : '') + fmt(dmg), 'enemyUnit', tag || '');
     if (tag === 'crit') restartClass($('scene'), 'shake');
-  };
+  }, 60);
 }
 function fxEnemyHit(dmg) {
   if (!fxOn()) return;

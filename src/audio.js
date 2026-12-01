@@ -110,35 +110,31 @@ function sfx(name, minGap, fn) {
 }
 const jitter = (f, c = 60) => f * Math.pow(2, (Math.random() * 2 - 1) * c / 1200);
 
-const HIT = {
-  kinetic: t => {
-    noise({ t, dur: 0.06, peak: 0.25, f0: 2500, q: 0.8 });
-    tone({ t, type: 'triangle', f0: jitter(220), f1: 70, sweep: 0.08, dur: 0.09, peak: 0.35 });
-  },
-  thermal: t => {
-    noise({ t, dur: 0.22, peak: 0.22, type: 'lowpass', f0: 3500, f1: 400, q: 2 });
-    tone({ t, type: 'sawtooth', f0: jitter(160), f1: 60, sweep: 0.2, dur: 0.2, peak: 0.08, filter: 900 });
-  },
-  electric: t => {
-    const o = tone({ t, type: 'square', f0: jitter(1400, 200), f1: 300, sweep: 0.12, dur: 0.12, peak: 0.12, filter: 5000 });
-    const lfo = ctx.createOscillator(), lg = ctx.createGain();
-    lfo.frequency.value = 55; lg.gain.value = 600;
-    lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + 0.2);
-    noise({ t, dur: 0.05, peak: 0.12, type: 'highpass', f0: 6000 });
-  },
-  corrosive: t => {
-    for (let i = 0; i < 3; i++) tone({ t: t + i * 0.035, type: 'sine', f0: jitter(500 + i * 180, 150), f1: jitter(900 + i * 200), sweep: 0.03, dur: 0.05, peak: 0.16 });
-    noise({ t, dur: 0.12, peak: 0.08, f0: 1200, q: 6 });
-  },
-  signal: t => {
-    tone({ t, type: 'sine', f0: jitter(1800), f1: 600, sweep: 0.15, dur: 0.16, peak: 0.16, send: 0.25 });
-    tone({ t, type: 'sine', f0: jitter(2700), f1: 900, sweep: 0.15, dur: 0.12, peak: 0.06 });
-  },
+// Laser shot: a fast downward "pew" sweep plus a bright zap transient. Each damage type tints the
+// pitch and timbre slightly so arms still sound distinct.
+const LASER = {
+  kinetic:   { f0: 1900, f1: 220, wave: 'square',   filter: 5000 },
+  thermal:   { f0: 1300, f1: 140, wave: 'sawtooth', filter: 3200 },
+  electric:  { f0: 2600, f1: 380, wave: 'square',   filter: 7000, buzz: true },
+  corrosive: { f0: 1600, f1: 260, wave: 'sawtooth', filter: 4000 },
+  signal:    { f0: 3000, f1: 600, wave: 'sine',     filter: 0, send: 0.25 },
 };
+function laser(type, t) {
+  const L = LASER[type] || LASER.kinetic;
+  const o = tone({ t, type: L.wave, f0: jitter(L.f0, 80), f1: L.f1, sweep: 0.13, a: 0.002, dur: 0.14, peak: L.wave === 'sine' ? 0.18 : 0.09,
+    filter: L.filter, q: 4, send: L.send || 0 });
+  tone({ t, type: 'sine', f0: jitter(L.f0 * 1.5, 80), f1: L.f1 * 1.5, sweep: 0.1, a: 0.002, dur: 0.09, peak: 0.06 });
+  if (L.buzz) {
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 70; lg.gain.value = 300;
+    lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + 0.2);
+  }
+  noise({ t, dur: 0.03, peak: 0.1, type: 'highpass', f0: 5000 });
+}
 function sfxHit({ type, tag }) {
   const crit = tag === 'crit';
   sfx(crit ? 'crit' : 'hit', crit ? 0.08 : 0.06, t => {
-    (HIT[type] || HIT.kinetic)(t);
+    laser(type, t);
     if (crit) {
       tone({ t: t + 0.02, type: 'square', f0: 1760, f1: 2640, sweep: 0.05, dur: 0.12, peak: 0.08, filter: 6000, send: 0.3 });
       tone({ t, type: 'sine', f0: 120, f1: 40, sweep: 0.15, dur: 0.18, peak: 0.4 });

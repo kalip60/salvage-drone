@@ -4,37 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outpost City View</title>
-<!-- UI PROTOTYPE (static, fake data). Travian-style "village" view for the Outpost screen:
-     replaces the Explore scene + Cargo in the center column when 🏚️ Outpost is open. -->
+<!-- UI PROTOTYPE (static, fake data). Travian-style city view for the Outpost screen: the center column
+     shows only the compound; clicking a building opens that building's own screen. Art follows art.js:
+     #14181d outlines, metal gradients, white highlight strokes, rivets, glowing accents. -->
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Russo+One&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #0d1013; --panel: #161b20; --panel-2: #1e252c; --edge: #2b343d; --edge-hi: #3e4a56;
-  --text: #e8ebef; --muted: #8b97a4; --amber: #ffb020; --rust: #c4521f; --good: #5fe07a; --xp: #4aa8ff;
+  --text: #e8ebef; --muted: #8b97a4; --amber: #ffb020; --good: #5fe07a;
   --head: 'Russo One', 'Chakra Petch', system-ui, sans-serif; --body: 'Chakra Petch', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body {
-  margin: 0; color: var(--text); font-family: var(--body); font-size: 14px;
-  background: radial-gradient(900px 500px at 55% -10%, #222b34 0, transparent 70%), var(--bg);
-}
-button {
-  font: inherit; color: var(--text); cursor: pointer; background: linear-gradient(#2a333c, #1e252c);
-  border: 1px solid var(--edge-hi); border-radius: 7px; padding: 6px 12px; box-shadow: inset 0 1px 0 #ffffff14, 0 2px 0 #0007;
-}
-button:hover:not(:disabled) { border-color: var(--amber); }
+body { margin: 0; color: var(--text); font-family: var(--body); font-size: 14px; overflow: hidden;
+  background: radial-gradient(900px 500px at 55% -10%, #222b34 0, transparent 70%), var(--bg); }
+button { font: inherit; color: var(--text); cursor: pointer; background: linear-gradient(#2a333c, #1e252c);
+  border: 1px solid var(--edge-hi); border-radius: 7px; padding: 6px 12px; box-shadow: inset 0 1px 0 #ffffff14, 0 2px 0 #0007; }
+button:hover:not(:disabled) { border-color: var(--amber); filter: brightness(1.12); }
 button:disabled { opacity: .4; cursor: not-allowed; }
 button.primary { background: linear-gradient(#ffc24a, #e08a00); color: #241500; border-color: #ffd27a; font-weight: 700; }
 button.mini { padding: 3px 8px; font-size: 12px; }
 
-.app { display: grid; grid-template-columns: 200px minmax(0, 1fr) 330px; gap: 10px; min-height: 100vh; padding: 10px; }
-.center, .right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 2px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 20px #0009; }
+.app { display: grid; grid-template-columns: 200px minmax(0, 1fr) 330px; gap: 10px; height: 100vh; padding: 10px; }
+.center, .right { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.panel { position: relative; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 2px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 20px #0009; }
 .panel-head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-family: var(--head); font-size: 14px; letter-spacing: 1px; text-transform: uppercase; background: linear-gradient(90deg, #2c353f, #2c353f00 80%); border-bottom: 2px solid var(--edge); border-radius: 8px 8px 0 0; }
-.ph-actions { margin-left: auto; display: flex; gap: 6px; text-transform: none; font-family: var(--body); letter-spacing: 0; }
 
-/* sidebar (simplified copy of the game's) */
 .sidebar { display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 2px solid var(--edge); border-radius: 10px; }
 .logo { font-family: var(--head); text-align: center; font-size: 18px; color: var(--amber); margin-bottom: 8px; line-height: 1; }
 .logo span { display: block; font-size: 26px; color: #fff; }
@@ -44,75 +39,126 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 .wallet b { font-family: var(--head); font-size: 20px; color: #ffd27a; display: block; }
 .wallet small { font-size: 11px; color: #c9a45c; text-transform: uppercase; letter-spacing: 1px; }
 
-/* ribbon */
 .ribbon-row { display: flex; align-items: center; gap: 10px; }
-.ribbon { display: inline-flex; gap: 10px; align-items: center; font-family: var(--head); font-size: 20px; color: #fff; padding: 6px 42px 7px 16px; background: linear-gradient(#d9622c, #8f3414); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); text-shadow: 0 2px 0 #4a1606; border-radius: 8px 0 0 8px; }
+.ribbon { display: inline-flex; gap: 10px; align-items: center; font-family: var(--head); font-size: 20px; color: #fff; padding: 6px 42px 7px 16px; background: linear-gradient(#d9622c, #8f3414); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); text-shadow: 0 2px 0 #4a1606; border-radius: 8px 0 0 8px; white-space: nowrap; }
+.ribbon .crumb { font-size: 14px; opacity: .75; cursor: pointer; }
+.ribbon .crumb:hover { opacity: 1; text-decoration: underline; }
 .hazard { flex: 1; height: 8px; border-radius: 3px; opacity: .45; background: repeating-linear-gradient(-45deg, var(--amber) 0 10px, #15120a 10px 20px); }
-.away-chip { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 4px 6px 4px 10px; border-radius: 8px; background: #0b0e11; border: 1px solid #4aa8ff55; color: #9fd0ff; white-space: nowrap; }
-.away-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; box-shadow: 0 0 6px #ff5a4e; animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: .25; } }
 
-/* village map */
-.map-wrap { padding: 8px; }
-.map { position: relative; border-radius: 8px; border: 2px solid #000; overflow: hidden; box-shadow: inset 0 0 40px #000a; }
-.map svg { display: block; width: 100%; height: auto; }
+/* ===== city view ===== */
+.view { flex: 1; min-height: 0; padding: 8px; display: flex; }
+.map { position: relative; flex: 1; border-radius: 8px; border: 2px solid #000; overflow: hidden; box-shadow: inset 0 0 40px #000a; background: #1e1a16; }
+.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.map::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 60%, #000b 100%); }
+.hud { position: absolute; z-index: 3; display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 8px; background: #0b0e11d9; border: 1px solid #ffffff1f; box-shadow: 0 3px 10px #0008; font-size: 12px; white-space: nowrap; }
+.hud.title { top: 10px; left: 50%; transform: translateX(-50%); font-family: var(--head); font-size: 15px; }
+.hud.title small { font-family: var(--body); font-size: 11px; color: var(--muted); }
+.hud.away { top: 10px; right: 10px; color: #9fd0ff; border-color: #4aa8ff55; }
+.hud.away .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; box-shadow: 0 0 6px #ff5a4e; animation: blink 1s steps(1) infinite; }
+.hud.crew { bottom: 10px; left: 10px; cursor: pointer; }
+.hud.crew .bar { width: 120px; height: 10px; border-radius: 5px; background: #000; border: 1px solid var(--edge-hi); overflow: hidden; }
+.hud.crew .fill { height: 100%; width: 62%; background: repeating-linear-gradient(-45deg, #ffb020 0 6px, #c07800 6px 12px); animation: crawl 1s linear infinite; background-size: 17px 17px; }
+@keyframes crawl { to { background-position: 17px 0; } }
+.hud.hint { bottom: 10px; right: 10px; color: var(--muted); }
+.pop { position: absolute; z-index: 4; transform: translate(-50%, calc(-100% - 12px)); width: 230px; padding: 10px 12px; border-radius: 9px; background: #0b0e11f2; border: 1px solid var(--edge-hi); box-shadow: 0 8px 24px #000c; font-size: 12px; line-height: 1.45; }
+.pop b { font-family: var(--head); font-weight: 400; font-size: 14px; display: block; margin-bottom: 3px; }
+.pop::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: #0b0e11; border: solid var(--edge-hi); border-width: 0 1px 1px 0; transform: translateX(-50%) rotate(45deg); }
+
 .bld { cursor: pointer; }
-.bld .hit { fill: transparent; }
-.bld:hover .plot, .bld.sel .plot { stroke: var(--amber); stroke-width: 3; filter: drop-shadow(0 0 6px #ffb020aa); }
-.bld.locked { cursor: help; }
-.bld.locked .art { opacity: .55; }
-.badge circle { stroke-width: 3; }
-.badge text { font-family: 'Russo One', sans-serif; font-size: 15px; text-anchor: middle; dominant-baseline: central; fill: #fff; }
-.label { font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700; text-anchor: middle; fill: #e8ebef; paint-order: stroke; stroke: #000; stroke-width: 3px; }
-.label.dim { fill: #8b97a4; }
-.smoke { animation: smoke 3s ease-out infinite; }
-.smoke.d2 { animation-delay: 1.5s; }
-@keyframes smoke { from { transform: translate(0, 0); opacity: .6; } to { transform: translate(6px, -30px); opacity: 0; } }
-.hover-drone { animation: hov 2.2s ease-in-out infinite; }
-@keyframes hov { 50% { transform: translateY(-5px); } }
-.beacon { animation: blink 1.2s steps(1) infinite; }
-.crane-arm { transform-origin: 0 0; animation: swing 6s ease-in-out infinite; }
-@keyframes swing { 50% { transform: rotate(-14deg); } }
-.map-hud { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0b0e11cc; border: 1px solid #ffffff1f; font-family: var(--head); font-size: 14px; white-space: nowrap; }
-.map-hud span { font-family: var(--body); font-size: 11px; color: var(--muted); margin-left: 6px; }
+.bld .lift { transition: transform .15s ease, filter .15s ease; }
+.bld:hover .lift, .bld:focus-visible .lift { transform: translateY(-4px); filter: drop-shadow(0 0 1.5px #ffd27a) drop-shadow(0 0 10px #ffb02088); }
+.bld.locked:hover .lift { filter: drop-shadow(0 0 1.5px #8b97a4) drop-shadow(0 0 8px #8b97a466); }
+.bld:focus { outline: none; }
+.tag rect { fill: #0b0e11cc; stroke: #ffffff26; }
+.tag text { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 13px; fill: #e8ebef; text-anchor: middle; dominant-baseline: central; }
+.tag.dim text { fill: #8b97a4; }
+.bld:hover .tag rect { stroke: #ffb020; }
+.lvb text { font-family: 'Russo One', sans-serif; font-size: 17px; fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #14181d; stroke-width: 3px; }
 
-/* bottom: queue + building card */
-.queue { display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; flex-wrap: wrap; }
-.queue .bar { flex: 1; min-width: 140px; height: 14px; border-radius: 7px; background: #0b0e11; border: 1px solid var(--edge-hi); overflow: hidden; position: relative; }
-.queue .fill { position: absolute; inset: 0 auto 0 0; width: 62%; background: repeating-linear-gradient(-45deg, #ffb020 0 8px, #d98a00 8px 16px); }
-.card { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 14px; padding: 14px; }
-.card .pic { border-radius: 8px; background: #0b0e11; border: 1px solid var(--edge-hi); display: grid; place-items: center; font-size: 54px; position: relative; aspect-ratio: 1; margin-bottom: 14px; }
-.card .pic .lv { position: absolute; bottom: -8px; right: -8px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-family: var(--head); background: #2b6b3a; border: 3px solid #5fe07a; }
-.card h3 { margin: 0 0 4px; font-family: var(--head); font-weight: 400; font-size: 18px; }
-.card .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
-.card ul { margin: 0; padding-left: 18px; line-height: 1.6; }
-.card .next { color: var(--good); }
-.card .col-title { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #c9a45c; margin-bottom: 6px; }
-.pips { display: flex; gap: 4px; margin: 6px 0 10px; }
-.pips i { width: 22px; height: 8px; border-radius: 3px; background: #0b0e11; border: 1px solid var(--edge-hi); }
-.pips i.on { background: var(--good); border-color: #8ff0a2; }
-.pips i.bld { background: repeating-linear-gradient(-45deg, #ffb020 0 4px, #8a5a00 4px 8px); }
-.cost { display: flex; gap: 12px; font-size: 13px; margin: 8px 0; color: #ffd27a; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.tool { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #0b0e11; border: 1px solid var(--edge); margin-bottom: 8px; }
-.tool b { display: block; } .tool small { color: var(--muted); }
-.tool button { margin-left: auto; }
-.note { font-size: 12px; color: var(--muted); }
+/* ambient animation */
+@keyframes blink { 50% { opacity: .2; } }
+.blink { animation: blink 1.2s steps(1) infinite; } .blink.b2 { animation-delay: .6s; }
+.smoke { animation: smoke 3.4s ease-out infinite; } .smoke.s2 { animation-delay: 1.1s; } .smoke.s3 { animation-delay: 2.2s; }
+@keyframes smoke { from { transform: translate(0, 0) scale(.6); opacity: .55; } to { transform: translate(10px, -46px) scale(1.5); opacity: 0; } }
+.spin { animation: spin 4s linear infinite; } .spin.rev { animation-direction: reverse; animation-duration: 3s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.flicker { animation: flick .16s ease-in-out infinite alternate; } @keyframes flick { to { opacity: .72; } }
+.sparks { animation: sparks .9s steps(1) infinite; } @keyframes sparks { 0% { opacity: 1; } 30% { opacity: 0; } 60% { opacity: .8; } 80% { opacity: 0; } }
+.swing { animation: swing 5s ease-in-out infinite; } @keyframes swing { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-5deg); } }
+.hover { animation: hov 2.4s ease-in-out infinite; } @keyframes hov { 50% { transform: translateY(-7px); } }
+.belt-item { animation: belt 4s linear infinite; } .belt-item.i2 { animation-delay: -1.33s; } .belt-item.i3 { animation-delay: -2.66s; }
+@keyframes belt { from { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } to { transform: translateX(150px); opacity: 0; } }
+.beam { animation: beam 7s ease-in-out infinite; } @keyframes beam { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
+/* game drone classes (from style.css) */
+.d-flame { animation: flame .12s ease-in-out infinite alternate; transform-origin: 62px 90px; } @keyframes flame { to { transform: scaleY(1.15); } }
+.d-blink { animation: blink 1.6s steps(1) infinite; }
+.d-lid { transform-origin: 64px 34px; transform: scaleY(0); }
+.d-alarm, .d-sparks, .d-trail { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
-/* right column placeholder */
-.ghost { padding: 14px; color: var(--muted); font-size: 12px; }
-.ghost .blk { height: 14px; border-radius: 4px; background: #ffffff0a; margin: 8px 0; }
+/* ===== building screen ===== */
+.bscreen { flex: 1; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 10px; min-height: 0; animation: zoomIn .22s ease-out; }
+@keyframes zoomIn { from { transform: scale(.96); opacity: 0; } }
+.bcol { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.stage { border-radius: 8px; border: 2px solid #000; aspect-ratio: 4 / 3; position: relative; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 85%, #5a4a38 0, #2c261f 45%, #12100d 100%); box-shadow: inset 0 0 40px #000c; }
+.stage svg { width: 100%; height: 100%; display: block; }
+.stage .lvbig { position: absolute; top: 10px; left: 10px; font-family: var(--head); font-size: 13px; padding: 4px 10px; border-radius: 6px; background: #0b0e11d9; border: 1px solid #5fe07a88; color: #8ff0a2; }
+.box { padding: 12px 14px; border-radius: 8px; background: #0b0e1199; border: 1px solid var(--edge); }
+.box h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #c9a45c; font-weight: 600; }
+.pips { display: flex; gap: 4px; margin-bottom: 10px; }
+.pips i { flex: 1; height: 9px; border-radius: 3px; background: #0b0e11; border: 1px solid var(--edge-hi); }
+.pips i.on { background: linear-gradient(#8ff0a2, #3fa35a); border-color: #8ff0a2; }
+.pips i.bld { background: repeating-linear-gradient(-45deg, #ffb020 0 4px, #8a5a00 4px 8px); border-color: #ffd27a; }
+.perks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+.perks ul { margin: 0; padding-left: 16px; line-height: 1.6; } .perks .nx { color: var(--good); }
+.perks .lbl { font-size: 11px; color: var(--muted); }
+.cost { display: flex; gap: 14px; align-items: center; margin-top: 10px; color: #ffd27a; font-size: 13px; }
+.cost button { margin-left: auto; }
+.note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button.on { border-color: var(--amber); background: linear-gradient(#4a3512, #2a1f0c); }
+.ptiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.ptile { position: relative; width: 58px; height: 58px; border-radius: 9px; display: grid; place-items: center; font-size: 36px; cursor: pointer;
+  background: radial-gradient(circle at 50% 35%, #2a333c, #11161a); border: 2px solid var(--rc); box-shadow: inset 0 0 12px color-mix(in srgb, var(--rc) 30%, transparent); }
+.ptile:hover, .ptile.sel { outline: 2px solid var(--amber); outline-offset: 2px; }
+.ptile .lv { position: absolute; bottom: 1px; right: 4px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 0 #000; }
+.ptile .eq { position: absolute; top: -6px; left: -6px; font-size: 10px; font-weight: 700; background: var(--amber); color: #241500; border-radius: 5px; padding: 0 4px; }
+.ptile .sig { position: absolute; top: -6px; right: -6px; font-size: 11px; }
+.sel-part { display: flex; gap: 12px; align-items: center; }
+.sel-part .ptile { cursor: default; width: 70px; height: 70px; font-size: 44px; outline: none; }
+.sel-part b { font-family: var(--head); font-weight: 400; font-size: 16px; display: block; }
+.dmg { display: inline-flex; align-items: center; gap: 4px; }
+.offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.offer { padding: 10px; border-radius: 8px; background: #11161a; border: 2px solid var(--edge-hi); text-align: center; cursor: pointer; }
+.offer:hover { border-color: var(--amber); }
+.offer .big { font-size: 30px; line-height: 1.1; }
+.offer .mx { font-size: 12px; margin-top: 4px; }
+.offer.best { border-color: #5fe07a; box-shadow: 0 0 14px #5fe07a44; }
+.good { color: var(--good); } .bad { color: #ff6b5e; }
+.fuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.slot { width: 70px; height: 70px; border-radius: 10px; border: 2px dashed var(--edge-hi); display: grid; place-items: center; color: var(--muted); }
+.slot .ptile { width: 66px; height: 66px; cursor: default; }
+.arrow { font-size: 24px; color: var(--amber); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 4px 10px; border-radius: 14px; background: #11161a; border: 1px solid var(--edge-hi); font-size: 12px; cursor: pointer; }
+.chip.on { border-color: var(--amber); color: #ffd27a; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.toggles label { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #11161a; border: 1px solid var(--edge); }
+.banner { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: repeating-linear-gradient(-45deg, #ffb02014 0 12px, transparent 12px 24px), #1a150b; border: 1px solid #ffb02066; font-size: 13px; }
 
-/* annotations */
-.notes { padding: 12px 16px; font-size: 13px; line-height: 1.55; }
-.notes ol { margin: 0; padding-left: 20px; }
-.notes b { color: #ffd27a; }
+.right .ghost { padding: 14px; color: var(--muted); font-size: 12px; }
+.right .ghost i { display: block; height: 14px; border-radius: 4px; background: #ffffff0a; margin: 8px 0; }
 
 @media (max-width: 1100px) {
-  .app { grid-template-columns: 1fr; }
+  body { overflow: auto; }
+  .app { grid-template-columns: 1fr; height: auto; }
   .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .sidebar .logo { display: none; } .side-item { width: auto; } .wallet { margin: 0 0 0 auto; }
-  .card { grid-template-columns: 1fr; } .card .pic { width: 110px; }
+  .view { flex: none; height: 72vh; min-height: 420px; }
+  .bscreen { grid-template-columns: 1fr; }
+  .view.screen { height: auto; }
+  .right { display: none; }
 }
 </style>
 </head>
@@ -132,302 +178,598 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 
   <main class="center">
     <div class="ribbon-row">
-      <div class="ribbon"><span>🏚️</span>Outpost</div>
+      <div class="ribbon" id="ribbon"></div>
       <div class="hazard"></div>
-      <div class="away-chip"><span class="dot"></span>Drone fighting · Flooded Metro 2-4 <button class="mini">🧭 Back</button></div>
     </div>
-
-    <section class="panel map-wrap">
-      <div class="map">
-        <svg id="village" viewBox="0 0 1000 560" role="img" aria-label="Outpost compound seen from above"></svg>
-        <div class="map-hud">🏚️ Scrapyard Outpost <span>2 / 6 plots built</span></div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="queue">
-        <b>🏗️ Crew</b>
-        <span>♻️ Recycler → Lv 2</span>
-        <div class="bar"><div class="fill"></div></div>
-        <span>⏱ <b id="timer">11:24</b> left</span>
-        <button class="mini" disabled title="Prototype">⚡ Finish (later)</button>
-      </div>
-    </section>
-
-    <section class="panel" id="cardPanel">
-      <div class="panel-head"><span id="cardIcon">🛠️</span><span id="cardTitle">Workshop</span>
-        <div class="ph-actions"><button class="mini" id="prevB">◀</button><button class="mini" id="nextB">▶</button></div>
-      </div>
-      <div class="card" id="card"></div>
-    </section>
-
-    <section class="panel notes">
-      <div class="col-title" style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#c9a45c;margin-bottom:6px">Prototype notes</div>
-      <ol>
-        <li><b>City view replaces Explore + Cargo</b> in the center column. The drone keeps fighting; the chip top-right shows where, and 🧭 Back returns.</li>
-        <li><b>Fixed plots inside a scrap wall</b>, Travian-style. Each building has a <b>level badge</b>: green = can upgrade, amber stripes = under construction, grey = locked.</li>
-        <li><b>Click a building</b> (or ◀ ▶) to open its card below: level pips, perks now / next, upgrade cost + time, and its tools (Retune, Re-forge, Fuse) — the current modal tabs move here.</li>
-        <li><b>One crew</b>: the queue strip shows the single build in progress, so "which first?" stays a choice. Crane + scaffolding on the map show it too.</li>
-        <li><b>Locked plots</b> tease later phases (Hydroponics, Expedition Bay) and give the compound room to grow; empty plots stay as dashed "+" pads.</li>
-        <li>The outpost <b>looks bigger as it levels</b>: building art swaps at Lv 3 and Lv 5 (e.g. the Workshop container gets a second floor and a crane arm).</li>
-      </ol>
-    </section>
+    <section class="panel view" id="view"></section>
   </main>
 
   <aside class="right">
-    <section class="panel"><div class="panel-head">🦾 Equipment</div><div class="ghost">Unchanged from Explore<div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div><div class="blk"></div></div></section>
-    <section class="panel"><div class="panel-head">📈 Attributes</div><div class="ghost"><div class="blk"></div><div class="blk"></div><div class="blk"></div></div></section>
-    <section class="panel"><div class="panel-head">📜 Battle Log</div><div class="ghost"><div class="blk"></div><div class="blk"></div></div></section>
+    <section class="panel"><div class="panel-head">🦾 Equipment</div><div class="ghost">Same as on Explore<i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="panel"><div class="panel-head">📈 Attributes</div><div class="ghost"><i></i><i></i><i></i></div></section>
+    <section class="panel"><div class="panel-head">📜 Battle Log</div><div class="ghost"><i></i><i></i></div></section>
   </aside>
 </div>
 
 <script>
-const NS = 'http://www.w3.org/2000/svg';
-const svg = document.getElementById('village');
+// ======================================================================
+// Art kit (same language as src/art.js)
+// ======================================================================
+const OL = '#14181d';
+const RAR = [['Junk', '#9aa0a8'], ['Common', '#e3e8ef'], ['Refurbished', '#5fd068'], ['Military', '#4ea8ff'], ['Prototype', '#b07cff'], ['Precursor', '#ffb830']];
+const DMG = { kinetic: ['Kinetic', '#d9dee5'], thermal: ['Thermal', '#ff7a3d'], electric: ['Electric', '#5ec8ff'], corrosive: ['Corrosive', '#8be04e'], signal: ['Signal', '#d77bff'] };
 
-// Buildings / plots (fake data for the prototype)
-const B = [
-  { id: 'dock', name: 'Drone Dock', icon: '🛸', x: 500, y: 285, kind: 'dock', lv: null,
-    sub: 'Home pad. Scrappy lands here when you visit.',
-    now: ['Shows the drone\'s current loadout', 'Later: a cosmetic hangar that grows with the outpost'], next: [] },
-  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 300, y: 215, kind: 'workshop', lv: 2, max: 5, state: 'ready',
-    sub: 'Retune arms and re-forge parts.',
-    now: ['−20% tool costs'], next: ['−30% tool costs'], cost: '🔩 4.9K', time: '30 min',
-    tools: [['🎛️', 'Retune', 'Change an arm\'s damage type'], ['⬆️', 'Re-forge', 'Raise a part to your best item level']] },
-  { id: 'recycler', name: 'Recycler', icon: '♻️', x: 700, y: 215, kind: 'recycler', lv: 1, max: 5, state: 'building',
-    sub: 'Fuse 3 parts into 1 of the next rarity.',
-    now: ['Fused parts +1 item level', '4% chance to keep an input'], next: ['Fused parts +2 item levels', '8% chance to keep an input'], cost: 'under construction', time: '11:24 left',
-    tools: [['🔀', 'Fuse', '3 full sets ready in cargo'], ['🤖', 'Auto-fuse', 'Common, Refurbished on']] },
-  { id: 'hydro', name: 'Hydroponics', icon: '🌱', x: 250, y: 370, kind: 'locked', lv: null, state: 'locked',
-    sub: 'Coming in Phase 5: grow the last plants on Earth.', now: ['Locked'], next: [] },
-  { id: 'bay', name: 'Expedition Bay', icon: '🚚', x: 750, y: 370, kind: 'locked', lv: null, state: 'locked',
-    sub: 'Coming in Phase 6: send scavenger sub-drones on timed runs.', now: ['Locked'], next: [] },
-  { id: 'plotA', name: 'Empty plot', icon: '➕', x: 500, y: 410, kind: 'empty', lv: null, state: 'empty',
-    sub: 'Room for a future building.', now: ['Nothing built yet'], next: [] },
-  { id: 'plotB', name: 'Empty plot', icon: '➕', x: 500, y: 140, kind: 'empty', lv: null, state: 'empty',
-    sub: 'Room for a future building.', now: ['Nothing built yet'], next: [] },
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const f = n => +n.toFixed(1);
+// the game's "outlined stroke": dark wide stroke under a coloured narrow one
+const ostroke = (d, c, w) => `<path d="${d}" fill="none" stroke="${OL}" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const rivets = pts => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${OL}" opacity=".55"/>`).join('');
+const hi = d => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2.5" stroke-linecap="round"/>`;
+function gear(r, teeth, fill) {
+  let p = [];
+  for (let i = 0; i < teeth * 4; i++) { const a = i / (teeth * 4) * Math.PI * 2, rr = (i % 4 < 2) ? r : r * .76; p.push(`${f(Math.cos(a) * rr)},${f(Math.sin(a) * rr)}`); }
+  return `<polygon points="${p.join(' ')}" fill="${fill}" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><circle r="${r * .32}" fill="${OL}"/>`;
+}
+const crate = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#gWood)" stroke="${OL}" stroke-width="3"/>
+  <path d="M${x + 4} ${y + 4} L${x + w - 4} ${y + h - 4} M${x + w - 4} ${y + 4} L${x + 4} ${y + h - 4}" stroke="${OL}" stroke-opacity=".45" stroke-width="2.5"/>
+  ${hi(`M${x + 4} ${y + 3} H${x + w - 4}`)}`;
+const drum = (x, c = 'url(#gRust)') => `<rect x="${x - 11}" y="-34" width="22" height="34" rx="3" fill="${c}" stroke="${OL}" stroke-width="3"/>
+  <ellipse cx="${x}" cy="-34" rx="11" ry="4" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/>
+  <path d="M${x - 11} -22 H${x + 11} M${x - 11} -11 H${x + 11}" stroke="${OL}" stroke-opacity=".5" stroke-width="2"/>${hi(`M${x - 6} -28 V-5`)}`;
+const tire = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="22" ry="8" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><ellipse cx="${x}" cy="${y - 1}" rx="10" ry="3.4" fill="${OL}"/>
+  <path d="M${x - 22} ${y} v-9 a22 8 0 0 0 44 0 v9" fill="#2a2f35" stroke="${OL}" stroke-width="3"/>`;
+const tireStack = n => Array.from({ length: n }, (_, i) => `<g transform="translate(0 ${-i * 10})"><path d="M-22 -2 v-8 a22 8 0 0 0 44 0 v8 a22 8 0 0 1 -44 0Z" fill="#2a2f35" stroke="${OL}" stroke-width="3"/>${hi('M-16 -6 a20 6 0 0 0 10 4')}</g>`).join('') +
+  `<ellipse cx="0" cy="${-n * 10}" rx="22" ry="8" fill="#353b42" stroke="${OL}" stroke-width="3"/><ellipse cx="0" cy="${-n * 10}" rx="10" ry="3.5" fill="${OL}"/>`;
+const padlock = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">
+  <path d="M-8 -6 V-13 A8 8 0 0 1 8 -13 V-6" fill="none" stroke="${OL}" stroke-width="7"/><path d="M-8 -6 V-13 A8 8 0 0 1 8 -13 V-6" fill="none" stroke="#a9b5c1" stroke-width="3"/>
+  <rect x="-13" y="-7" width="26" height="21" rx="4" fill="url(#gAmber)" stroke="${OL}" stroke-width="3"/>
+  <circle cx="0" cy="1.5" r="3" fill="${OL}"/><rect x="-1.3" y="2" width="2.6" height="6" fill="${OL}"/>${hi('M-8 -3 H6')}</g>`;
+const glow = (cx, cy, r, id, o = 1) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})" opacity="${o}"/>`;
+
+// The game's drone (droneSVG from art.js, unchanged markup)
+function droneSVG(uid) {
+  const accent = '#4ea8ff', eye = '#5fd068', arm = '#5ec8ff', flame = '#5fd068';
+  return `<svg viewBox="0 0 142 132" width="100%" height="100%" overflow="visible" aria-hidden="true">
+  <defs>
+    <linearGradient id="${uid}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f5f8"/><stop offset=".3" stop-color="#a9b5c1"/><stop offset="1" stop-color="#46505c"/></linearGradient>
+    <radialGradient id="${uid}e"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${eye}"/><stop offset="1" stop-color="${eye}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${uid}f" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="${flame}"/><stop offset="1" stop-color="${flame}" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g class="d-flame"><ellipse cx="62" cy="106" rx="15" ry="24" fill="url(#${uid}f)"/></g>
+  <rect x="51" y="86" width="22" height="11" rx="3" fill="#2a3038" stroke="#14181d" stroke-width="3"/>
+  <line x1="62" y1="22" x2="62" y2="8" stroke="#14181d" stroke-width="5" stroke-linecap="round"/><line x1="62" y1="22" x2="62" y2="8" stroke="#7d8896" stroke-width="2"/>
+  <circle class="d-blink" cx="62" cy="7" r="5" fill="#ff4d4d" stroke="#14181d" stroke-width="2"/>
+  <path d="M32 62 L18 72" stroke="#14181d" stroke-width="10" stroke-linecap="round"/><path d="M32 62 L18 72" stroke="#5d6773" stroke-width="5" stroke-linecap="round"/>
+  <rect x="22" y="18" width="80" height="72" rx="26" fill="url(#${uid}b)" stroke="#14181d" stroke-width="4"/>
+  <path d="M32 38 Q62 25 92 38" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect x="34" y="34" width="60" height="32" rx="16" fill="#0a1013" stroke="#14181d" stroke-width="4"/>
+  <circle cx="72" cy="50" r="15" fill="url(#${uid}e)"/><circle cx="72" cy="50" r="5" fill="#fff"/>
+  <rect x="40" y="72" width="44" height="12" rx="4" fill="${accent}" stroke="#14181d" stroke-width="3"/>
+  <path d="M47 72 l6 12 M57 72 l6 12 M67 72 l6 12 M77 72 l5 10" stroke="#14181d" stroke-opacity=".45" stroke-width="3"/>
+  <circle cx="31" cy="31" r="2.5" fill="#14181d" opacity=".55"/><circle cx="93" cy="31" r="2.5" fill="#14181d" opacity=".55"/>
+  <path d="M96 62 L112 66" stroke="#14181d" stroke-width="11" stroke-linecap="round"/><path d="M96 62 L112 66" stroke="#8592a0" stroke-width="6" stroke-linecap="round"/>
+  <rect x="107" y="57" width="24" height="17" rx="4" fill="#3a424c" stroke="#14181d" stroke-width="3"/>
+  <rect x="125" y="60" width="10" height="11" rx="2" fill="${arm}" stroke="#14181d" stroke-width="2.5"/>
+  <circle cx="137" cy="65.5" r="6" fill="${arm}" opacity=".55"/>
+</svg>`;
+}
+
+// Part icons (PART_ICONS from art.js)
+const PART_ICONS = {
+  sensor: a => `<path d="M12 21 L10 27" stroke="${OL}" stroke-width="5" stroke-linecap="round"/><path d="M12 21 L10 27" stroke="#7d8896" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="26" width="13" height="4" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/><path d="M4 8 A12 12 0 0 0 22 23 Z" fill="#a9b5c1" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/><path d="M7 12 A9 9 0 0 0 15 20.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/><path d="M13 15.5 L20 9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><circle cx="21" cy="8" r="2.6" fill="${a}" stroke="${OL}" stroke-width="1.8"/><path d="M24.5 3.5 A6 6 0 0 1 28.5 7.5 M24 0.5 A9.5 9.5 0 0 1 31.5 8" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>`,
+  arm: a => `<rect x="3" y="25" width="10" height="5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/><path d="M8 25 L12 14 L22 10" fill="none" stroke="${OL}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 25 L12 14 L22 10" fill="none" stroke="#a9b5c1" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="14" r="3.4" fill="#5d6773" stroke="${OL}" stroke-width="2"/><path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${a}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="10" r="3" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`,
+  utility: a => `<path d="M11 11 V6.5 H21 V11" fill="none" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/><path d="M11 11 V6.5 H21 V11" fill="none" stroke="#a9b5c1" stroke-width="1.6" stroke-linejoin="round"/><rect x="3" y="11" width="26" height="17" rx="2.5" fill="${a}" stroke="${OL}" stroke-width="2"/><path d="M3 17 H29" stroke="${OL}" stroke-width="2"/><path d="M6 14 H26" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/><rect x="13.5" y="14.5" width="5" height="6" rx="1" fill="#d9dee5" stroke="${OL}" stroke-width="1.8"/>`,
+  core: a => `<rect x="12.5" y="2.5" width="7" height="4.5" rx="1" fill="#7d8896" stroke="${OL}" stroke-width="2"/><rect x="8" y="6" width="16" height="24" rx="3.5" fill="#5d6773" stroke="${OL}" stroke-width="2"/><path d="M11 9 V26" stroke="#fff" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/><rect x="12" y="10" width="9" height="16" rx="2" fill="#0a1013" stroke="${OL}" stroke-width="1.6"/><path d="M17.5 11 L13.5 18.5 H16.5 L15.5 25 L20 16.5 H17 Z" fill="${a}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`,
+  chassis: a => `<path d="M16 2.5 L28 7 V15 C28 22 23 27 16 30 C9 27 4 22 4 15 V7 Z" fill="#a9b5c1" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/><path d="M16 6.5 L24.5 9.6 V15 C24.5 20 21 23.7 16 26 C11 23.7 7.5 20 7.5 15 V9.6 Z" fill="#6f7a86"/><path d="M7.5 14 H24.5 V17.5 H7.8 Z" fill="${a}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 9.5 L16 7" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>`,
+};
+const PART_ACCENT = { sensor: '#5ee7ff', arm: '#ffb020', utility: '#ffb020', core: '#7dffb0', chassis: '#ffb020' };
+const partSVG = (slot, accent) => `<svg viewBox="0 0 32 32" width="1em" height="1em">${PART_ICONS[slot](accent || PART_ACCENT[slot])}</svg>`;
+const DMG_ICONS = {
+  kinetic: c => `<circle cx="8" cy="8" r="5.3" fill="none" stroke="${c}" stroke-width="2.8" stroke-dasharray="2.08 2.08"/><circle cx="8" cy="8" r="4.3" fill="${c}"/><circle cx="8" cy="8" r="1.7" fill="#111"/>`,
+  thermal: c => `<path d="M8 1 C10.5 4 13 6 13 10 A5 5 0 0 1 3 10 C3 7.5 4.5 6 5.8 4 C6.5 6 7 7 8 8 C9 6 9.2 4 8 1 Z" fill="${c}"/><path d="M8 9 C9.5 10.5 10.3 11.5 10.3 12.5 A2.3 2.3 0 0 1 5.7 12.5 C5.7 11.3 6.8 10.4 8 9 Z" fill="#ffe08a"/>`,
+  electric: c => `<path d="M9.5 1 L3.5 9 H7.3 L6.3 15 L12.5 6.5 H8.8 Z" fill="${c}"/>`,
+  corrosive: c => `<path d="M8 1.5 C10 5 13 7.3 13 10.3 A5 5 0 0 1 3 10.3 C3 7.3 6 5 8 1.5 Z" fill="${c}"/><circle cx="6.3" cy="10.5" r="1.3" fill="#fff" fill-opacity=".6"/>`,
+  signal: c => `<circle cx="4" cy="12" r="1.9" fill="${c}"/><path d="M4 7.5 A4.5 4.5 0 0 1 8.5 12 M4 3.5 A8.5 8.5 0 0 1 12.5 12" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`,
+};
+const dmgSVG = d => `<svg viewBox="0 0 16 16" width="1em" height="1em">${DMG_ICONS[d](DMG[d][1])}</svg>`;
+
+const DEFS = `
+  <linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f5f8"/><stop offset=".3" stop-color="#a9b5c1"/><stop offset="1" stop-color="#46505c"/></linearGradient>
+  <linearGradient id="gSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6773"/><stop offset=".35" stop-color="#b4bec8"/><stop offset="1" stop-color="#3a424c"/></linearGradient>
+  <linearGradient id="gRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8592a0"/><stop offset="1" stop-color="#3a424c"/></linearGradient>
+  <linearGradient id="gRust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3874a"/><stop offset=".45" stop-color="#b65a26"/><stop offset="1" stop-color="#6e2e12"/></linearGradient>
+  <linearGradient id="gRustD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8562a"/><stop offset="1" stop-color="#4a1f0c"/></linearGradient>
+  <linearGradient id="gGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6caa2"/><stop offset=".35" stop-color="#5f8a62"/><stop offset="1" stop-color="#2a4230"/></linearGradient>
+  <linearGradient id="gConcrete" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#4a4f55"/></linearGradient>
+  <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0924e"/><stop offset="1" stop-color="#7a4a22"/></linearGradient>
+  <linearGradient id="gAmber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#c47a00"/></linearGradient>
+  <linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6f6ff" stop-opacity=".55"/><stop offset=".5" stop-color="#6fa8c8" stop-opacity=".25"/><stop offset="1" stop-color="#2a4a60" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="gTarp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a7ab0"/><stop offset="1" stop-color="#2a3a60"/></linearGradient>
+  <radialGradient id="gFire" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowA"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset=".4" stop-color="#ffb020" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowG"><stop offset="0" stop-color="#c8ffd8" stop-opacity=".95"/><stop offset=".4" stop-color="#6bffa8" stop-opacity=".35"/><stop offset="1" stop-color="#6bffa8" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowC"><stop offset="0" stop-color="#e0fbff" stop-opacity=".95"/><stop offset=".4" stop-color="#5ee7ff" stop-opacity=".35"/><stop offset="1" stop-color="#5ee7ff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowR"><stop offset="0" stop-color="#ffd0c8"/><stop offset=".4" stop-color="#ff4d4d" stop-opacity=".45"/><stop offset="1" stop-color="#ff4d4d" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".45"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></linearGradient>
+  <pattern id="pHaz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#ffb020"/><rect x="7" width="7" height="14" fill="${OL}"/></pattern>
+  <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11151d"/><stop offset=".55" stop-color="#2b2230"/><stop offset="1" stop-color="#9a4a24"/></linearGradient>
+  <linearGradient id="gWaste" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3129"/><stop offset="1" stop-color="#1b1714"/></linearGradient>
+  <radialGradient id="gYard" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#6b5841"/><stop offset=".7" stop-color="#4d4030"/><stop offset="1" stop-color="#3a3026"/></radialGradient>
+  <radialGradient id="gSun"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>`;
+
+// ======================================================================
+// Building sprites. Local coords: ground contact at y = 0, centred on x = 0.
+// ======================================================================
+const SPR = {};
+
+SPR.workshop = () => {
+  let s = `<ellipse cx="0" cy="3" rx="150" ry="16" fill="#000" opacity=".4"/>`;
+  // lean-to annex (left)
+  s += `<path d="M-132 0 V-72 L-62 -96 V0 Z" fill="url(#gRustD)" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>`;
+  for (let x = -124; x < -66; x += 8) s += `<line x1="${x}" y1="-4" x2="${x}" y2="${f(-72 + (x + 132) * (-24 / 70) + 4)}" stroke="#000" stroke-opacity=".25" stroke-width="3"/>`;
+  s += `<path d="M-142 -66 L-58 -100 L-56 -92 L-138 -58 Z" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`;
+  s += `<rect x="-116" y="-62" width="34" height="22" rx="2" fill="#ffcf6a" stroke="${OL}" stroke-width="3"/><path d="M-99 -62 V-40 M-116 -51 H-82" stroke="${OL}" stroke-width="2.5"/>${glow(-99, -51, 30, 'gGlowA', .7)}`;
+  s += crate(-128, -30, 32, 30) + crate(-120, -52, 22, 22);
+  // main container
+  s += `<rect x="-62" y="-124" width="176" height="124" rx="4" fill="url(#gRust)" stroke="${OL}" stroke-width="4"/>`;
+  for (let x = -54; x < 110; x += 9) s += `<line x1="${x}" y1="-118" x2="${x}" y2="-5" stroke="#000" stroke-opacity=".22" stroke-width="3"/><line x1="${x + 2.5}" y1="-118" x2="${x + 2.5}" y2="-5" stroke="#fff" stroke-opacity=".1" stroke-width="1.5"/>`;
+  s += `<path d="M90 -60 q6 20 2 50" stroke="#5a1f08" stroke-opacity=".6" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  s += `<rect x="-68" y="-134" width="188" height="14" rx="3" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>${hi('M-60 -130 H112')}`;
+  // open door + warm interior
+  s += `<rect x="-36" y="-98" width="114" height="98" fill="#1a0e07" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<ellipse cx="44" cy="-30" rx="70" ry="56" fill="url(#gFire)" opacity=".55" class="flicker"/>`;
+  s += `<path d="M-30 -74 H72" stroke="#3a424c" stroke-width="4"/>`;
+  s += `<g transform="translate(-16 -84)" opacity=".9"><g class="spin">${gear(8, 8, '#5d6773')}</g></g><rect x="0" y="-86" width="12" height="12" rx="2" fill="#4ea8ff" stroke="${OL}" stroke-width="2"/><rect x="18" y="-84" width="16" height="10" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="2"/>`;
+  // forge
+  s += `<path d="M36 -48 L80 -48 L70 -68 L46 -68 Z" fill="#5d6773" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><rect x="52" y="-98" width="12" height="30" fill="#3a424c" stroke="${OL}" stroke-width="3"/>`;
+  s += `<rect x="40" y="-48" width="36" height="48" rx="3" fill="#3a424c" stroke="${OL}" stroke-width="3"/><rect x="46" y="-38" width="24" height="16" rx="5" fill="#ffb347" stroke="${OL}" stroke-width="2.5" class="flicker"/>${glow(58, -30, 26, 'gGlowA')}`;
+  // anvil + hanging robot arm + sparks
+  s += `<path d="M-14 -24 H24 L18 -16 H10 V-6 H18 V0 H-8 V-6 H0 V-16 H-8 Z" fill="#5d6773" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>${hi('M-10 -21 H18')}`;
+  s += ostroke('M-34 -90 H76', '#7d8896', 2.5) + `<rect x="0" y="-94" width="14" height="8" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<line x1="7" y1="-86" x2="7" y2="-66" stroke="${OL}" stroke-width="2"/>` + ostroke('M7 -66 L-2 -50 L10 -38', '#a9b5c1', 4) + ostroke('M10 -38 L16 -31 M10 -38 L4 -30', '#ffb020', 2.5);
+  s += `<g class="sparks" stroke="#ffe14d" stroke-width="2.4" stroke-linecap="round"><path d="M6 -28 l-10 -8 M8 -30 l2 -12 M12 -28 l11 -6 M4 -26 l-12 2"/></g>`;
+  // roll-up door
+  s += `<rect x="-40" y="-108" width="122" height="15" rx="7" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/><path d="M-34 -100 H76" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>`;
+  // wall lamp
+  s += `<path d="M-54 -96 h12 l-3 6 h-6 z" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/><circle cx="-48" cy="-88" r="3.5" fill="#fff3c4"/>${glow(-48, -86, 26, 'gGlowA', .8)}`;
+  // chimney + smoke
+  s += `<rect x="92" y="-182" width="16" height="50" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><rect x="87" y="-190" width="26" height="9" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="3"/>`;
+  s += `<g transform="translate(100 -194)"><circle r="9" fill="#9aa3ad" class="smoke"/><circle r="8" fill="#9aa3ad" class="smoke s2"/><circle r="7" fill="#9aa3ad" class="smoke s3"/></g>`;
+  // sign
+  s += `<path d="M-4 -134 L0 -150 M70 -134 L66 -150" stroke="${OL}" stroke-width="2.5"/><rect x="-16" y="-170" width="98" height="26" rx="5" fill="#241a10" stroke="${OL}" stroke-width="3"/>`;
+  s += `<rect x="-14" y="-168" width="94" height="22" rx="4" fill="#ffb020" opacity=".08"/><text x="40" y="-152" text-anchor="middle" font-family="Russo One" font-size="13" fill="#ffb020">WORKSHOP</text>${glow(33, -157, 50, 'gGlowA', .25)}`;
+  // workbench right
+  s += `<rect x="118" y="-32" width="40" height="7" rx="2" fill="url(#gWood)" stroke="${OL}" stroke-width="2.5"/><path d="M122 -25 V0 M154 -25 V0" stroke="${OL}" stroke-width="4"/><path d="M122 -25 V0 M154 -25 V0" stroke="#7a4a22" stroke-width="1.5"/>`;
+  s += `<rect x="128" y="-42" width="12" height="10" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="2.5"/>` + ostroke('M146 -34 l6 -10', '#a9b5c1', 2);
+  s += rivets([[-56, -116], [108, -116], [-56, -8], [108, -8]]);
+  return s;
+};
+
+SPR.recycler = (building) => {
+  let s = `<ellipse cx="0" cy="3" rx="160" ry="17" fill="#000" opacity=".4"/>`;
+  // input conveyor (left, climbing into the hopper)
+  s += `<path d="M-128 0 V-60 M-104 0 V-116" stroke="${OL}" stroke-width="7"/><path d="M-128 0 V-60 M-104 0 V-116" stroke="#5d6773" stroke-width="3"/>`;
+  s += `<g transform="translate(-152 -8) rotate(-63)"><rect x="0" y="-8" width="200" height="16" rx="8" fill="#2a3038" stroke="${OL}" stroke-width="3"/>`;
+  for (let x = 10; x < 196; x += 18) s += `<circle cx="${x}" cy="0" r="4" fill="#7d8896" stroke="${OL}" stroke-width="1.5"/>`;
+  s += `<g class="belt-item"><rect x="8" y="-20" width="14" height="11" rx="2" fill="#4ea8ff" stroke="${OL}" stroke-width="2"/></g>`;
+  s += `<g class="belt-item i2"><rect x="8" y="-19" width="16" height="10" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2"/></g>`;
+  s += `<g class="belt-item i3"><circle cx="16" cy="-15" r="6" fill="#a9b5c1" stroke="${OL}" stroke-width="2"/></g></g>`;
+  // body
+  s += `<rect x="-74" y="-138" width="154" height="138" rx="8" fill="url(#gGreen)" stroke="${OL}" stroke-width="4"/>`;
+  s += `<path d="M-74 -96 H80 M-20 -138 V-44" stroke="${OL}" stroke-opacity=".35" stroke-width="2.5"/>${hi('M-66 -132 H72')}`;
+  s += `<rect x="-74" y="-46" width="154" height="16" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/>`;
+  // control panel
+  s += `<rect x="-62" y="-24" width="40" height="18" rx="3" fill="#2a3038" stroke="${OL}" stroke-width="2.5"/><circle cx="-52" cy="-15" r="3.5" fill="#ff4d4d" class="blink"/><circle cx="-40" cy="-15" r="3.5" fill="#6bffa8" class="blink b2"/><rect x="-33" y="-18" width="6" height="6" fill="#ffb020"/>`;
+  // scrap poking out of the hopper, then the hopper
+  s += `<g transform="translate(-40 -214)"><g class="spin">${gear(13, 7, '#7d8896')}</g></g>` + ostroke('M10 -206 L24 -232 L40 -228', '#a9b5c1', 4) + `<rect x="54" y="-226" width="20" height="16" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2.5" transform="rotate(18 64 -218)"/>`;
+  s += `<path d="M-100 -206 L106 -206 L62 -138 L-56 -138 Z" fill="url(#gMetal)" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>${hi('M-84 -198 L90 -198')}`;
+  s += `<rect x="-106" y="-214" width="218" height="13" rx="4" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>` + rivets([[-90, -207], [-40, -207], [10, -207], [60, -207], [100, -207]]);
+  // beacon
+  s += `<path d="M-90 -214 a10 10 0 0 1 20 0 z" fill="#ffb020" stroke="${OL}" stroke-width="2.5" class="blink"/>${glow(-80, -220, 30, 'gGlowA', .8)}`;
+  // porthole with crushing gears
+  s += `<circle cx="0" cy="-92" r="36" fill="url(#gSteel)" stroke="${OL}" stroke-width="4"/><circle cx="0" cy="-92" r="27" fill="#0a1013" stroke="${OL}" stroke-width="3"/>`;
+  s += `<g transform="translate(-9 -96)"><g class="spin">${gear(14, 8, '#a9b5c1')}</g></g><g transform="translate(12 -84)"><g class="spin rev">${gear(10, 7, '#ffb020')}</g></g>`;
+  s += `<path d="M-18 -108 A24 24 0 0 1 4 -116" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>` + rivets([[-30, -92], [30, -92], [0, -122], [0, -62]]);
+  // recycle light
+  s += `<rect x="42" y="-130" width="30" height="30" rx="5" fill="#0a1013" stroke="${OL}" stroke-width="3"/>${glow(57, -115, 34, 'gGlowG')}`;
+  s += `<circle cx="57" cy="-115" r="9" fill="none" stroke="#6bffa8" stroke-width="3.5" stroke-dasharray="12 4.8"/><path d="M63 -124 l3 5 l-6 1z M48 -112 l-1 -6 l5 3z M60 -106 l-6 0 l3 -5z" fill="#6bffa8"/>`;
+  // exhaust
+  s += ostroke('M66 -138 V-170 H86', '#7d8896', 7) + `<g transform="translate(90 -170)"><circle r="8" fill="#8a948d" class="smoke"/><circle r="7" fill="#8a948d" class="smoke s2"/></g>`;
+  // output chute + crushed cubes
+  s += `<path d="M80 -40 L118 -26 L118 -12 L80 -22 Z" fill="#3a424c" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`;
+  const cube = (x, y, c) => `<rect x="${x}" y="${y}" width="24" height="19" rx="2" fill="#7d8896" stroke="${OL}" stroke-width="3"/><path d="M${x} ${y + 8} H${x + 24}" stroke="${c}" stroke-width="4"/>${hi(`M${x + 3} ${y + 3} H${x + 20}`)}`;
+  s += cube(122, -19, '#4ea8ff') + cube(148, -19, '#c4521f') + cube(135, -38, '#5fd068');
+  if (building) {
+    // scaffolding + tarp + tape (under construction)
+    s += `<path d="M30 -150 Q60 -140 84 -150 L96 -40 Q70 -30 40 -44 Z" fill="url(#gTarp)" stroke="${OL}" stroke-width="3" opacity=".92"/><path d="M50 -140 L56 -50 M70 -142 L80 -46" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>`;
+    const pole = x => `<rect x="${x - 3}" y="-236" width="6" height="236" fill="#d0924e" stroke="${OL}" stroke-width="2.5"/>`;
+    s += [-118, -36, 50, 128].map(pole).join('');
+    const plank = y => `<rect x="-124" y="${y}" width="258" height="8" rx="1.5" fill="url(#gWood)" stroke="${OL}" stroke-width="2.5"/>`;
+    s += plank(-160) + plank(-82);
+    s += `<path d="M-118 -82 L-36 -160 M-36 -82 L50 -160 M50 -82 L128 -160" stroke="${OL}" stroke-width="5"/><path d="M-118 -82 L-36 -160 M-36 -82 L50 -160 M50 -82 L128 -160" stroke="#d0924e" stroke-width="2"/>`;
+    s += `<path d="M-130 -6 Q0 6 140 -6" fill="none" stroke="${OL}" stroke-width="8"/><path d="M-130 -6 Q0 6 140 -6" fill="none" stroke="url(#pHaz)" stroke-width="5"/>`;
+  }
+  return s;
+};
+
+SPR.crane = () => {
+  let s = `<ellipse cx="0" cy="3" rx="34" ry="7" fill="#000" opacity=".4"/><rect x="-22" y="-14" width="44" height="14" fill="#5d6773" stroke="${OL}" stroke-width="3"/>`;
+  s += `<path d="M-9 -14 V-300 M9 -14 V-300" stroke="${OL}" stroke-width="7"/><path d="M-9 -14 V-300 M9 -14 V-300" stroke="#ffb020" stroke-width="3"/>`;
+  let z = 'M-9 -14'; for (let y = -14; y > -300; y -= 18) z += ` L9 ${y - 9} L-9 ${y - 18}`;
+  s += `<path d="${z}" fill="none" stroke="${OL}" stroke-width="4"/><path d="${z}" fill="none" stroke="#e09a10" stroke-width="1.5"/>`;
+  s += ostroke('M-220 -304 H70', '#ffb020', 5) + ostroke('M-200 -300 L0 -340 L60 -304', '#e09a10', 1.5);
+  s += `<rect x="40" y="-318" width="34" height="24" rx="2" fill="#5d6773" stroke="${OL}" stroke-width="3"/>`;
+  s += `<rect x="-12" y="-322" width="26" height="20" rx="3" fill="#ffb020" stroke="${OL}" stroke-width="3"/><rect x="-6" y="-318" width="12" height="9" fill="#cfefff" stroke="${OL}" stroke-width="2"/>`;
+  s += `<circle cx="0" cy="-344" r="4" fill="#ff4d4d" class="blink"/>${glow(0, -344, 18, 'gGlowR')}`;
+  s += `<rect x="-160" y="-310" width="14" height="10" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`;
+  s += `<g transform="translate(-153 -300)"><g class="swing"><line x1="0" y1="0" x2="0" y2="90" stroke="${OL}" stroke-width="2"/>`;
+  s += `<path d="M0 90 l-26 6 M0 90 l26 6" stroke="${OL}" stroke-width="1.5"/><rect x="-40" y="94" width="80" height="12" rx="2" fill="#7d8896" stroke="${OL}" stroke-width="3"/>${hi('M-34 97 H34')}</g></g>`;
+  return s;
+};
+
+SPR.dock = () => {
+  let s = `<ellipse cx="0" cy="3" rx="130" ry="18" fill="#000" opacity=".4"/>`;
+  [-84, -34, 34, 84].forEach(x => { s += `<rect x="${x - 5}" y="-44" width="10" height="44" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/>`; });
+  s += `<path d="M-79 -8 L-39 -36 M-29 -8 L29 -36 M39 -8 L79 -36" stroke="${OL}" stroke-width="3"/>`;
+  s += `<path d="M-116 -52 A116 32 0 0 0 116 -52 V-38 A116 32 0 0 1 -116 -38 Z" fill="#3a424c" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<ellipse cx="0" cy="-52" rx="116" ry="32" fill="url(#gConcrete)" stroke="${OL}" stroke-width="4"/>`;
+  s += `<ellipse cx="0" cy="-52" rx="96" ry="25" fill="none" stroke="${OL}" stroke-width="11"/><ellipse cx="0" cy="-52" rx="96" ry="25" fill="none" stroke="url(#pHaz)" stroke-width="7"/>`;
+  s += `<g transform="translate(0 -52) scale(1 .27)" fill="#ffb020" stroke="${OL}" stroke-width="5"><path d="M-32 -42 h14 v34 h36 v-34 h14 v84 h-14 v-36 h-36 v36 h-14 z"/></g>`;
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, x = f(Math.cos(a) * 108), y = f(-52 + Math.sin(a) * 29); s += `<circle cx="${x}" cy="${y}" r="3.2" fill="#5ee7ff" stroke="${OL}" stroke-width="1.5" class="blink ${i % 2 ? 'b2' : ''}"/>`; }
+  s += glow(0, -52, 120, 'gGlowC', .18);
+  // charging pylon
+  s += `<path d="M138 -46 C150 -40 120 -30 98 -44" fill="none" stroke="${OL}" stroke-width="6"/><path d="M138 -46 C150 -40 120 -30 98 -44" fill="none" stroke="#2a3038" stroke-width="3"/>`;
+  s += `<rect x="126" y="-112" width="28" height="112" rx="4" fill="url(#gMetal)" stroke="${OL}" stroke-width="3.5"/><rect x="131" y="-100" width="18" height="30" rx="3" fill="#0a1013" stroke="${OL}" stroke-width="2"/>`;
+  s += `<rect x="134" y="-82" width="12" height="9" fill="#5ee7ff" class="flicker"/><rect x="134" y="-92" width="12" height="6" fill="#5ee7ff" opacity=".5"/>${glow(140, -86, 26, 'gGlowC', .8)}`;
+  s += `<path d="M126 -118 h28 l-4 -8 h-20 z" fill="#3a424c" stroke="${OL}" stroke-width="2.5"/>` + rivets([[131, -60], [149, -60], [131, -10], [149, -10]]);
+  // drone
+  s += `<ellipse cx="0" cy="-54" rx="30" ry="8" fill="#000" opacity=".35"/><g class="hover"><svg x="-55" y="-162" width="110" height="102" viewBox="0 0 142 132" overflow="visible">${droneSVG('dk').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`;
+  return s;
+};
+
+SPR.hydro = () => {
+  let s = `<ellipse cx="0" cy="3" rx="118" ry="14" fill="#000" opacity=".4"/>`;
+  s += `<path d="M-104 0 L104 0 L94 -16 L-94 -16 Z" fill="url(#gConcrete)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`;
+  // planters + dead stems + one surviving sprout (teaser)
+  s += `<rect x="-70" y="-34" width="60" height="18" rx="2" fill="#5a3a22" stroke="${OL}" stroke-width="3"/><rect x="14" y="-34" width="60" height="18" rx="2" fill="#5a3a22" stroke="${OL}" stroke-width="3"/>`;
+  s += `<path d="M-58 -34 q-4 -14 -12 -18 M-44 -34 q2 -16 8 -20 M-26 -34 q-2 -10 -8 -12 M30 -34 q4 -12 -2 -20 M56 -34 q-2 -12 6 -16" stroke="#6e5a40" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  s += `<path d="M44 -34 q-2 -10 0 -16 q-8 -2 -10 -8 q8 -1 10 6 q2 -9 12 -10 q-2 8 -12 12" fill="#5fe07a" stroke="${OL}" stroke-width="2"/>${glow(44, -46, 26, 'gGlowG', .7)}`;
+  // glass dome
+  s += `<path d="M-90 -16 Q-92 -136 0 -140 Q92 -136 90 -16 Z" fill="url(#gGlass)" stroke="${OL}" stroke-width="4"/>`;
+  s += `<path d="M-46 -16 Q-52 -118 0 -140 M46 -16 Q52 -118 0 -140 M0 -16 V-140 M-86 -66 Q0 -92 86 -66 M-72 -106 Q0 -128 72 -106" fill="none" stroke="${OL}" stroke-width="4"/>`;
+  s += `<path d="M-46 -16 Q-52 -118 0 -140 M46 -16 Q52 -118 0 -140 M0 -16 V-140 M-86 -66 Q0 -92 86 -66 M-72 -106 Q0 -128 72 -106" fill="none" stroke="#9fb4c0" stroke-width="1.5"/>`;
+  s += `<path d="M-40 -86 L-20 -90 L-28 -72 L-12 -76" fill="#0a1013" opacity=".75" stroke="${OL}" stroke-width="1.5"/>`;
+  s += `<path d="M10 -120 l8 10 l-4 8 M60 -84 l-8 6 l2 10" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/>`;
+  s += `<path d="M-74 -100 Q-60 -130 -30 -134" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`;
+  // torn tarp
+  s += `<path d="M20 -138 Q70 -126 92 -60 L84 -38 L72 -56 L62 -40 L52 -64 Q40 -100 20 -138 Z" fill="url(#gTarp)" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`;
+  // chain + padlock
+  s += `<path d="M-90 -40 Q0 -10 90 -40" fill="none" stroke="${OL}" stroke-width="6"/><path d="M-90 -40 Q0 -10 90 -40" fill="none" stroke="#a9b5c1" stroke-width="3" stroke-dasharray="5 3"/>`;
+  s += padlock(0, -22, 1.2);
+  return s;
+};
+
+SPR.bay = () => {
+  let s = `<ellipse cx="0" cy="3" rx="128" ry="15" fill="#000" opacity=".4"/>`;
+  s += `<rect x="-106" y="-116" width="212" height="116" rx="4" fill="url(#gConcrete)" stroke="${OL}" stroke-width="4"/>`;
+  s += `<path d="M-106 -80 H106 M-106 -40 H106" stroke="${OL}" stroke-opacity=".18" stroke-width="2"/><path d="M80 -112 q4 30 -2 60" stroke="#6e2e12" stroke-opacity=".5" stroke-width="4" fill="none"/>`;
+  s += `<rect x="-114" y="-128" width="228" height="15" rx="3" fill="url(#gRoof)" stroke="${OL}" stroke-width="3.5"/>${hi('M-106 -124 H106')}`;
+  // hazard door frame + dark opening + half-closed shutter
+  s += `<rect x="-82" y="-92" width="164" height="92" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/><rect x="-72" y="-86" width="144" height="86" fill="#0a0d10" stroke="${OL}" stroke-width="3"/>`;
+  s += `<circle cx="-40" cy="-11" r="13" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="-40" cy="-11" r="5" fill="#7d8896" stroke="${OL}" stroke-width="2"/><circle cx="40" cy="-11" r="13" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="40" cy="-11" r="5" fill="#7d8896" stroke="${OL}" stroke-width="2"/>`;
+  s += `<rect x="-60" y="-30" width="120" height="10" rx="3" fill="#c4521f" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<rect x="-72" y="-86" width="144" height="52" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/>`;
+  for (let y = -80; y < -34; y += 7) s += `<line x1="-70" y1="${y}" x2="70" y2="${y}" stroke="${OL}" stroke-opacity=".3" stroke-width="2"/>`;
+  s += `<rect x="-14" y="-40" width="28" height="6" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`;
+  s += `<rect x="-52" y="-112" width="104" height="18" rx="3" fill="#20160e" stroke="${OL}" stroke-width="2.5"/><text x="0" y="-99" text-anchor="middle" font-family="Russo One" font-size="11" fill="#8b97a4">EXPEDITIONS</text>`;
+  s += padlock(0, -54, 1.2);
+  return s;
+};
+
+SPR.empty = () => {
+  let s = `<ellipse cx="0" cy="3" rx="96" ry="12" fill="#000" opacity=".35"/>`;
+  s += `<path d="M-88 -8 L88 -8 L68 -40 L-68 -40 Z" fill="#7d838a" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/><path d="M-88 -8 H88 V2 H-88 Z" fill="#4a4f55" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<path d="M-60 -24 H60 M-30 -38 L-40 -10 M30 -38 L40 -10" stroke="${OL}" stroke-opacity=".25" stroke-width="2"/>`;
+  [[-56, -14], [-30, -36], [26, -36], [54, -14], [0, -24]].forEach(([x, y], i) => { s += ostroke(`M${x} ${y} l${i % 2 ? 3 : -2} -18`, '#b0532a', 2); });
+  const cone = x => `<path d="M${x - 9} -2 L${x} -28 L${x + 9} -2 Z" fill="#ff7a1f" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - 5} -12 H${x + 5}" stroke="#fff" stroke-width="3"/><rect x="${x - 12}" y="-3" width="24" height="4" rx="1" fill="#ff7a1f" stroke="${OL}" stroke-width="2"/>`;
+  s += cone(-96) + cone(98);
+  return s;
+};
+
+// decor
+const DEC = {
+  mast: () => {
+    let s = `<path d="M-14 0 L-3 -190 M14 0 L3 -190" stroke="${OL}" stroke-width="6"/><path d="M-14 0 L-3 -190 M14 0 L3 -190" stroke="#7d8896" stroke-width="2.5"/>`;
+    let z = 'M-13 -6'; for (let y = -6; y > -186; y -= 20) { const w = 13 - (-y / 190) * 10; z += ` L${f(w)} ${y - 10} L${f(-w + 1)} ${y - 20}`; }
+    s += `<path d="${z}" fill="none" stroke="${OL}" stroke-width="3"/><path d="${z}" fill="none" stroke="#7d8896" stroke-width="1.2"/>`;
+    s += `<g transform="translate(6 -140) rotate(-25)"><path d="M0 -20 A22 22 0 0 1 0 20 Z" fill="url(#gMetal)" stroke="${OL}" stroke-width="3"/><path d="M4 0 H18" stroke="${OL}" stroke-width="3"/></g>`;
+    s += `<circle cx="0" cy="-196" r="5" fill="#ff4d4d" stroke="${OL}" stroke-width="2" class="blink"/>${glow(0, -196, 26, 'gGlowR')}`;
+    return s;
+  },
+  flood: (flip) => `<g transform="scale(${flip ? -1 : 1} 1)"><polygon points="12,-104 80,-6 -20,-6" fill="url(#gCone)" opacity=".55"/>` + ostroke('M0 0 V-100', '#5d6773', 4) +
+    `<rect x="-6" y="-112" width="22" height="14" rx="3" fill="#3a424c" stroke="${OL}" stroke-width="3" transform="rotate(20 4 -105)"/><circle cx="12" cy="-102" r="4" fill="#fff3c4"/>${glow(12, -102, 24, 'gGlowA')}</g>`,
+  solar: () => `<path d="M-30 0 V-26 M30 0 V-38" stroke="${OL}" stroke-width="5"/><path d="M-30 0 V-26 M30 0 V-38" stroke="#7d8896" stroke-width="2"/>
+    <path d="M-44 -22 L44 -42 L40 -64 L-48 -44 Z" fill="#1d3a6a" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-2 -32 L-6 -54 M-25 -27 L-29 -49 M21 -37 L17 -59 M-46 -33 L42 -53" stroke="#5ec8ff" stroke-opacity=".5" stroke-width="1.5"/>${hi('M-40 -46 L36 -63')}`,
+  generator: () => `<rect x="-34" y="-36" width="68" height="36" rx="5" fill="url(#gAmber)" stroke="${OL}" stroke-width="3.5"/>
+    <rect x="-24" y="-28" width="30" height="16" rx="2" fill="${OL}" opacity=".4"/><path d="M-22 -24 H4 M-22 -19 H4 M-22 -14 H4" stroke="#ffd27a" stroke-width="1.5"/>
+    ${ostroke('M22 -36 V-52', '#5d6773', 4)}<g transform="translate(22 -56)"><circle r="6" fill="#6a6a6a" class="smoke"/><circle r="5" fill="#6a6a6a" class="smoke s2"/></g>
+    <circle cx="20" cy="-20" r="4" fill="#6bffa8" class="blink"/>${hi('M-28 -32 H28')}`,
+  drums: () => drum(-14) + drum(12, 'url(#gGreen)') + `<g transform="translate(0 -34)">${drum(-1, 'url(#gAmber)').replace(/-34/g, '-34')}</g>`,
+  tires: () => tireStack(3),
+  scrap: () => `<path d="M-50 0 Q-40 -30 -16 -36 Q0 -50 20 -38 Q44 -32 52 0 Z" fill="#4f4540" stroke="${OL}" stroke-width="3.5"/>
+    ${ostroke('M-30 -20 L-14 -46', '#a9b5c1', 3)}<rect x="0" y="-48" width="20" height="14" rx="2" fill="#c4521f" stroke="${OL}" stroke-width="2.5" transform="rotate(-14 10 -41)"/>
+    <g transform="translate(26 -24)">${gear(9, 6, '#7d8896')}</g><circle cx="-10" cy="-14" r="6" fill="#2a2f35" stroke="${OL}" stroke-width="2.5"/>`,
+  tower: () => {
+    let s = `<path d="M-20 0 L-12 -90 M20 0 L12 -90 M-20 0 L12 -60 M20 0 L-12 -60" stroke="${OL}" stroke-width="6"/><path d="M-20 0 L-12 -90 M20 0 L12 -90" stroke="#7a4a22" stroke-width="3"/>`;
+    s += `<rect x="-26" y="-96" width="52" height="10" fill="url(#gWood)" stroke="${OL}" stroke-width="3"/><rect x="-22" y="-128" width="44" height="32" rx="2" fill="url(#gRustD)" stroke="${OL}" stroke-width="3"/>`;
+    s += `<rect x="-14" y="-122" width="28" height="12" fill="#ffcf6a" stroke="${OL}" stroke-width="2"/>${glow(0, -116, 30, 'gGlowA', .7)}`;
+    s += `<path d="M-30 -126 L0 -144 L30 -126 Z" fill="url(#gRoof)" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><circle cx="0" cy="-148" r="3.5" fill="#ff4d4d" class="blink"/>`;
+    return s;
+  },
+  car: () => `<path d="M-60 -10 L-52 -26 L-26 -30 L-14 -46 L28 -46 L44 -28 L62 -24 L64 -10 Z" fill="url(#gRustD)" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M-10 -42 L-20 -30 L6 -30 L6 -42 Z M12 -42 V-30 L36 -30 L26 -42 Z" fill="#0a1013" stroke="${OL}" stroke-width="2"/>
+    <circle cx="-34" cy="-8" r="10" fill="#2a2f35" stroke="${OL}" stroke-width="3"/><circle cx="40" cy="-6" r="8" fill="#2a2f35" stroke="${OL}" stroke-width="3" transform="rotate(10 40 -6)"/>`,
+  tree: () => ostroke('M0 0 Q4 -40 -2 -70 M-1 -46 L-20 -62 M1 -58 L18 -76 M-2 -70 L-10 -88', '#3a2f28', 4),
+};
+
+// ======================================================================
+// City map
+// ======================================================================
+const W = 1200, H = 700, CX = 600, CY = 455, RX = 540, RY = 215;
+const depth = y => 0.7 + (y - 240) / (665 - 240) * 0.45;
+
+const PLOTS = [
+  { id: 'workshop', name: 'Workshop', icon: '🛠️', x: 330, y: 398, lv: 2, max: 5, badge: [104, -150], open: true },
+  { id: 'recycler', name: 'Recycler', icon: '♻️', x: 870, y: 398, lv: 1, max: 5, building: true, badge: [112, -158], open: true },
+  { id: 'dock', name: 'Drone Dock', icon: '🛸', x: 600, y: 492, badge: null, open: true },
+  { id: 'empty', name: 'Empty plot', icon: '🏗️', x: 600, y: 300, badge: [80, -50], empty: true, pop: 'Cleared ground for a future building. New buildings arrive with later updates.' },
+  { id: 'hydro', name: 'Hydroponics', icon: '🌱', x: 330, y: 572, locked: true, pop: 'Phase 5: grow the last plants on Earth for slow, permanent bonuses. One sprout is still alive in there…' },
+  { id: 'bay', name: 'Expedition Bay', icon: '🚚', x: 870, y: 572, locked: true, pop: 'Phase 6: send scavenger sub-drones on timed runs for crafting materials.' },
 ];
 
-const el = (tag, attrs = {}, parent) => {
-  const n = document.createElementNS(NS, tag);
-  for (const k in attrs) n.setAttribute(k, attrs[k]);
-  if (parent) parent.appendChild(n);
-  return n;
-};
-const pts = a => a.map(p => p.join(',')).join(' ');
+// click areas per sprite (x, y, w, h in local coords), kept tight so neighbours don't steal clicks
+const HIT = { workshop: [-150, -195, 312, 200], recycler: [-160, -240, 330, 245], dock: [-130, -170, 290, 175],
+  empty: [-100, -50, 200, 55], hydro: [-110, -145, 220, 150], bay: [-120, -135, 240, 140] };
 
-// Isometric box: square footprint of half-width s, height h, centred at (cx, cy)
-function isoBox(g, cx, cy, s, h, top, left, right) {
-  const N = [cx, cy - s / 2], E = [cx + s, cy], S = [cx, cy + s / 2], W = [cx - s, cy];
-  const up = p => [p[0], p[1] - h];
-  el('polygon', { points: pts([W, S, up(S), up(W)]), fill: left }, g);
-  el('polygon', { points: pts([S, E, up(E), up(S)]), fill: right }, g);
-  el('polygon', { points: pts([up(N), up(E), up(S), up(W)]), fill: top }, g);
-}
-const diamond = (cx, cy, s) => pts([[cx, cy - s / 2], [cx + s, cy], [cx, cy + s / 2], [cx - s, cy]]);
-
-// ---------- defs ----------
-const defs = el('defs', {}, svg);
-defs.innerHTML = `
-  <radialGradient id="dirt" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#4a3f33"/><stop offset="1" stop-color="#2c2620"/></radialGradient>
-  <linearGradient id="waste" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2026"/><stop offset="1" stop-color="#2a2420"/></linearGradient>
-  <pattern id="stripes" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#ffb020"/><rect x="6" width="6" height="12" fill="#3a2a08"/></pattern>
-  <pattern id="cracks" width="80" height="60" patternUnits="userSpaceOnUse"><path d="M5 10 l15 8 l10 -4 M50 40 l12 6 l6 12 M40 5 l-6 10" stroke="#00000055" fill="none" stroke-width="1.5"/></pattern>`;
-
-// ---------- wasteland outside the wall ----------
-el('rect', { width: 1000, height: 560, fill: 'url(#waste)' }, svg);
-el('rect', { width: 1000, height: 560, fill: 'url(#cracks)' }, svg);
-// ruined blocks in the corners
-[[40, 60, 50, 70], [110, 40, 40, 50], [880, 70, 55, 80], [940, 120, 35, 40], [60, 470, 50, 40], [900, 470, 45, 55]].forEach(([x, y, s, h]) =>
-  isoBox(svg, x, y + h, s * .6, h, '#2f363f', '#232a31', '#1b2127'));
-// road to the gate
-el('path', { d: 'M 470 560 L 485 500 L 515 500 L 530 560 Z', fill: '#3a352f' }, svg);
-el('path', { d: 'M 500 560 L 500 505', stroke: '#ffb02066', 'stroke-dasharray': '8 8', 'stroke-width': 3 }, svg);
-
-// ---------- compound ground + wall ----------
-el('ellipse', { cx: 500, cy: 285, rx: 440, ry: 225, fill: 'url(#dirt)' }, svg);
-el('ellipse', { cx: 500, cy: 285, rx: 440, ry: 225, fill: 'url(#cracks)' }, svg);
-// paths from dock to plots
-const paths = el('g', { stroke: '#5a4d3e', 'stroke-width': 14, 'stroke-linecap': 'round', fill: 'none', opacity: .7 }, svg);
-B.filter(b => b.id !== 'dock').forEach(b => el('path', { d: `M500 285 L${b.x} ${b.y}` }, paths));
-el('path', { d: 'M500 285 L500 505' }, paths);
-
-// scrap wall: corrugated panels around the ellipse, gate gap at the bottom
-const wall = el('g', {}, svg);
-const cols = ['#6b4a35', '#7a5238', '#5a4a3f', '#8a5a32', '#4f4540'];
-for (let i = 0; i < 64; i++) {
-  const a = (i / 64) * Math.PI * 2;
-  if (Math.abs(a - Math.PI / 2) < 0.1) continue; // gate gap
-  const x = 500 + Math.cos(a) * 440, y = 285 + Math.sin(a) * 225;
-  const h = 22 + ((i * 37) % 11);
-  el('rect', { x: x - 11, y: y - h, width: 22, height: h, rx: 2, fill: cols[i % cols.length], stroke: '#00000088' }, wall);
-  el('line', { x1: x - 4, y1: y - h + 2, x2: x - 4, y2: y - 2, stroke: '#00000044', 'stroke-width': 2 }, wall);
-  el('line', { x1: x + 4, y1: y - h + 2, x2: x + 4, y2: y - 2, stroke: '#00000044', 'stroke-width': 2 }, wall);
-}
-// watch towers
-[[0.15], [Math.PI - 0.15], [Math.PI * 1.25], [Math.PI * 1.75]].forEach(([a]) => {
-  const x = 500 + Math.cos(a) * 440, y = 285 + Math.sin(a) * 225;
-  isoBox(wall, x, y, 16, 56, '#5a4a3f', '#3a2f28', '#2c241f');
-  el('circle', { cx: x, cy: y - 64, r: 4, fill: '#ff5a4e', class: 'beacon' }, wall);
-});
-// gate with hazard barrier
-el('rect', { x: 466, y: 488, width: 68, height: 10, fill: 'url(#stripes)', stroke: '#000' }, svg);
-el('text', { x: 500, y: 528, class: 'label dim' }, svg).textContent = '▼ to the city (Explore)';
-
-// ---------- buildings ----------
-const layer = el('g', {}, svg);
-let selected = 'workshop';
-
-function drawDock(g, b) {
-  el('polygon', { points: diamond(b.x, b.y, 70), fill: '#3a3f46', stroke: '#000', class: 'plot' }, g);
-  el('polygon', { points: diamond(b.x, b.y, 58), fill: 'none', stroke: 'url(#stripes)', 'stroke-width': 6 }, g);
-  const t = el('text', { x: b.x, y: b.y + 6, 'text-anchor': 'middle', 'font-family': 'Russo One', 'font-size': 20, fill: '#ffb02099', transform: `rotate(0)` }, g);
-  t.textContent = 'H';
-  // antenna mast
-  el('line', { x1: b.x + 52, y1: b.y - 4, x2: b.x + 52, y2: b.y - 110, stroke: '#7a838d', 'stroke-width': 3 }, g);
-  el('path', { d: `M${b.x + 44} ${b.y - 4} L${b.x + 52} ${b.y - 110} L${b.x + 60} ${b.y - 4}`, stroke: '#5a636d', fill: 'none' }, g);
-  el('circle', { cx: b.x + 52, cy: b.y - 112, r: 4, fill: '#ff5a4e', class: 'beacon' }, g);
-  // hovering drone
-  const d = el('g', { class: 'hover-drone' }, g);
-  el('ellipse', { cx: b.x, cy: b.y + 4, rx: 22, ry: 7, fill: '#0006' }, g);
-  el('ellipse', { cx: b.x, cy: b.y - 38, rx: 22, ry: 13, fill: '#c4521f', stroke: '#000' }, d);
-  el('ellipse', { cx: b.x, cy: b.y - 42, rx: 14, ry: 6, fill: '#e07a3a' }, d);
-  el('circle', { cx: b.x + 8, cy: b.y - 36, r: 5, fill: '#4aa8ff', stroke: '#000' }, d);
-  [[-26, -48], [26, -48]].forEach(([dx, dy]) => {
-    el('line', { x1: b.x + dx * .6, y1: b.y - 42, x2: b.x + dx, y2: b.y + dy, stroke: '#333', 'stroke-width': 3 }, d);
-    el('ellipse', { cx: b.x + dx, cy: b.y + dy, rx: 14, ry: 3, fill: '#ffffff44' }, d);
-  });
-}
-
-function drawWorkshop(g, b) {
-  el('polygon', { points: diamond(b.x, b.y, 80), fill: '#3a3229', stroke: '#000', class: 'plot' }, g);
-  const a = el('g', { class: 'art' }, g);
-  // shipping container
-  isoBox(a, b.x - 6, b.y + 6, 50, 42, '#a65a2c', '#7a3e1c', '#5e2f15');
-  // ribs on container
-  for (let i = 1; i < 6; i++) el('line', { x1: b.x - 56 + i * 8.3, y1: b.y + 6 + i * 4.15, x2: b.x - 56 + i * 8.3, y2: b.y - 36 + i * 4.15, stroke: '#00000033', 'stroke-width': 2 }, a);
-  // open door with forge glow
-  el('polygon', { points: pts([[b.x + 8, b.y + 24], [b.x + 32, b.y + 12], [b.x + 32, b.y - 18], [b.x + 8, b.y - 6]]), fill: '#1a0d06' }, a);
-  el('ellipse', { cx: b.x + 20, cy: b.y + 8, rx: 8, ry: 6, fill: '#ff8a1f' }, a);
-  el('ellipse', { cx: b.x + 20, cy: b.y + 8, rx: 14, ry: 10, fill: '#ff8a1f33' }, a);
-  // chimney + smoke
-  isoBox(a, b.x - 22, b.y - 30, 6, 22, '#555', '#3a3a3a', '#2a2a2a');
-  el('circle', { cx: b.x - 22, cy: b.y - 60, r: 7, fill: '#9aa3ad55', class: 'smoke' }, a);
-  el('circle', { cx: b.x - 20, cy: b.y - 60, r: 6, fill: '#9aa3ad44', class: 'smoke d2' }, a);
-  // anvil + hanging arm outside
-  isoBox(a, b.x + 54, b.y + 12, 9, 10, '#7a838d', '#4f5760', '#3a4148');
-  el('path', { d: `M${b.x - 60} ${b.y - 8} l-10 -26 l18 -4`, stroke: '#b0b8c0', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }, a);
-}
-
-function drawRecycler(g, b) {
-  el('polygon', { points: diamond(b.x, b.y, 80), fill: '#2f3530', stroke: '#000', class: 'plot' }, g);
-  const a = el('g', { class: 'art' }, g);
-  // body
-  isoBox(a, b.x, b.y + 6, 40, 46, '#5f7a62', '#3e5341', '#2e3f31');
-  // hopper (funnel) on top
-  el('polygon', { points: pts([[b.x - 34, b.y - 52], [b.x + 34, b.y - 52], [b.x + 18, b.y - 36], [b.x - 18, b.y - 36]]), fill: '#7a8b7c', stroke: '#000' }, a);
-  el('ellipse', { cx: b.x, cy: b.y - 52, rx: 34, ry: 10, fill: '#1c221d', stroke: '#000' }, a);
-  // conveyor + parts pile
-  el('polygon', { points: pts([[b.x - 40, b.y + 6], [b.x - 86, b.y + 30], [b.x - 80, b.y + 36], [b.x - 34, b.y + 12]]), fill: '#444', stroke: '#000' }, a);
-  [[-92, 40, '#9aa3ad'], [-84, 44, '#4aa8ff'], [-100, 46, '#c4521f'], [-90, 50, '#ffb020']].forEach(([dx, dy, c]) =>
-    el('rect', { x: b.x + dx, y: b.y + dy - 6, width: 10, height: 7, fill: c, stroke: '#000', transform: `rotate(${dx % 30} ${b.x + dx} ${b.y + dy})` }, a));
-  // green ♻ light
-  el('circle', { cx: b.x + 20, cy: b.y - 6, r: 6, fill: '#5fe07a', stroke: '#000' }, a);
-  // scaffolding (under construction)
-  const sc = el('g', { stroke: '#ffb020', 'stroke-width': 2, opacity: .9 }, g);
-  [[-46, 4], [-2, 26], [44, 4]].forEach(([dx, dy]) => el('line', { x1: b.x + dx, y1: b.y + dy, x2: b.x + dx, y2: b.y + dy - 70 }, sc));
-  el('polyline', { points: pts([[b.x - 46, b.y - 30], [b.x - 2, b.y - 8], [b.x + 44, b.y - 30]]), fill: 'none' }, sc);
-  el('polyline', { points: pts([[b.x - 46, b.y - 60], [b.x - 2, b.y - 38], [b.x + 44, b.y - 60]]), fill: 'none' }, sc);
-  // crane
-  el('line', { x1: b.x + 70, y1: b.y + 10, x2: b.x + 70, y2: b.y - 120, stroke: '#ffb020', 'stroke-width': 4 }, g);
-  const arm = el('g', { transform: `translate(${b.x + 70} ${b.y - 118})` }, g);
-  const sw = el('g', { class: 'crane-arm' }, arm);
-  el('line', { x1: 20, y1: 0, x2: -90, y2: 0, stroke: '#ffb020', 'stroke-width': 4 }, sw);
-  el('line', { x1: -70, y1: 0, x2: -70, y2: 40, stroke: '#ccc', 'stroke-width': 1.5 }, sw);
-  el('rect', { x: -78, y: 40, width: 16, height: 10, fill: '#7a838d', stroke: '#000' }, sw);
-}
-
-function drawLocked(g, b) {
-  el('polygon', { points: diamond(b.x, b.y, 70), fill: '#26221e', stroke: '#000', 'stroke-dasharray': '6 4', class: 'plot' }, g);
-  const a = el('g', { class: 'art' }, g);
-  if (b.id === 'hydro') {
-    // greenhouse frame under a torn tarp
-    el('path', { d: `M${b.x - 46} ${b.y + 8} Q${b.x} ${b.y - 70} ${b.x + 46} ${b.y + 8}`, fill: '#4a6a5a66', stroke: '#8aa898', 'stroke-width': 2 }, a);
-    el('path', { d: `M${b.x - 24} ${b.y + 16} Q${b.x + 20} ${b.y - 60} ${b.x + 56} ${b.y}`, fill: 'none', stroke: '#8aa898', 'stroke-width': 2 }, a);
-    el('path', { d: `M${b.x - 40} ${b.y - 20} l30 -14 l24 10 l-10 20 z`, fill: '#3a4f7a' }, a);
-  } else {
-    // shuttered garage
-    isoBox(a, b.x, b.y + 4, 44, 40, '#4f5760', '#3a4148', '#2c3238');
-    for (let i = 0; i < 5; i++) el('line', { x1: b.x + 6, y1: b.y + 2 - i * 7 + 18, x2: b.x + 38, y2: b.y - 14 - i * 7 + 18, stroke: '#00000066', 'stroke-width': 2 }, a);
+function buildMap() {
+  const rnd = mulberry32(7);
+  let s = `<defs>${DEFS}</defs>`;
+  // sky + sun + skyline
+  s += `<rect width="${W}" height="280" fill="url(#gSky)"/><circle cx="930" cy="250" r="140" fill="url(#gSun)"/>`;
+  for (const [base, col, light, hMin, hVar] of [[262, '#262a33', .35, 40, 110], [270, '#1d2027', .55, 20, 60]]) {
+    let x = -10;
+    while (x < W) {
+      const w = 40 + rnd() * 80, h = hMin + rnd() * hVar, top = base - h;
+      s += `<path d="M${f(x)} ${base} L${f(x)} ${f(top + rnd() * 14)} L${f(x + w * .3)} ${f(top)} L${f(x + w * .55)} ${f(top + rnd() * 22)} L${f(x + w * .8)} ${f(top + rnd() * 8)} L${f(x + w)} ${f(top + 10 + rnd() * 10)} L${f(x + w)} ${base}Z" fill="${col}"/>`;
+      for (let wy = top + 18; wy < base - 8; wy += 14) for (let wx = x + 6; wx < x + w - 8; wx += 11)
+        if (rnd() < .08) s += `<rect x="${f(wx)}" y="${f(wy)}" width="5" height="7" fill="#ffb347" opacity="${f(light * (.3 + rnd() * .7))}"/>`;
+      x += w + rnd() * 16;
+    }
   }
-  const t = el('text', { x: b.x, y: b.y - 14, 'text-anchor': 'middle', 'font-size': 26 }, g);
-  t.textContent = '🔒';
+  // wasteland
+  s += `<rect y="258" width="${W}" height="${H - 258}" fill="url(#gWaste)"/><rect y="258" width="${W}" height="3" fill="#fff" opacity=".08"/>`;
+  for (let i = 0; i < 60; i++) { const x = rnd() * W, y = 270 + rnd() * 430; s += `<path d="M${f(x)} ${f(y)} l${f(8 + rnd() * 20)} ${f(rnd() * 6 - 3)} l${f(6 + rnd() * 10)} ${f(rnd() * 8)}" stroke="#000" stroke-opacity=".3" stroke-width="1.5" fill="none"/>`; }
+  // road to the gate
+  s += `<path d="M560 ${H} L580 660 L620 660 L640 ${H} Z" fill="#2e2924"/><path d="M600 ${H} V664" stroke="#ffb020" stroke-opacity=".35" stroke-width="4" stroke-dasharray="10 10"/>`;
+  // outside decor
+  const place = (str, x, y, sc = depth(y)) => `<g transform="translate(${x} ${y}) scale(${f(sc * 100) / 100})">${str}</g>`;
+  s += place(DEC.car(), 80, 650, 1.1) + place(DEC.tree(), 40, 330) + place(DEC.tree(), 1160, 640, 1.1) + place(DEC.scrap(), 1150, 330) + place(DEC.car(), 1120, 290, .7);
+  s += place(`<path d="M-4 0 V-50" stroke="${OL}" stroke-width="5"/><path d="M-4 0 V-50" stroke="#7a4a22" stroke-width="2"/><path d="M-4 -50 h46 l8 9 l-8 9 h-46 z" fill="url(#gWood)" stroke="${OL}" stroke-width="3"/><text x="18" y="-37" text-anchor="middle" font-family="Russo One" font-size="11" fill="#2a1505">CITY ▶</text>`, 680, 690, 1.05);
+
+  // yard
+  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX + 14}" ry="${RY + 8}" fill="#000" opacity=".3"/><ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="url(#gYard)"/>`;
+  for (let i = 0; i < 220; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); s += `<circle cx="${f(CX + Math.cos(a) * RX * r)}" cy="${f(CY + Math.sin(a) * RY * r)}" r="${f(.8 + rnd() * 1.8)}" fill="${rnd() < .5 ? '#2a231b' : '#8a7458'}" opacity=".5"/>`; }
+  s += `<ellipse cx="760" cy="540" rx="40" ry="10" fill="#1a1612" opacity=".6"/><ellipse cx="450" cy="440" rx="30" ry="8" fill="#5a6a80" opacity=".35"/><ellipse cx="452" cy="438" rx="18" ry="3" fill="#fff" opacity=".12"/>`;
+  // dirt lanes from the dock
+  const lanes = PLOTS.filter(p => p.id !== 'dock').map(p => `M${CX} ${CY + 37} L${p.x} ${p.y}`).join(' ') + ` M${CX} ${CY + 37} L${CX} 670`;
+  s += `<path d="${lanes}" stroke="#7a6548" stroke-width="30" stroke-linecap="round" opacity=".45"/><path d="${lanes}" stroke="#3a3026" stroke-width="2" stroke-dasharray="6 9" opacity=".6"/>`;
+
+  // wall (back half now, front half after the buildings)
+  const panelCols = ['url(#gRust)', 'url(#gRustD)', 'url(#gRoof)', 'url(#gConcrete)', 'url(#gRust)'];
+  let back = '', front = '';
+  const N = 96;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    if (Math.abs(a - Math.PI / 2) < .085) continue; // gate gap
+    const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY, sc = depth(y), h = (30 + rnd() * 14) * sc, w = 38 * sc;
+    let p = `<rect x="${f(x - w / 2)}" y="${f(y - h)}" width="${f(w)}" height="${f(h)}" rx="2" fill="${panelCols[Math.floor(rnd() * 5)]}" stroke="${OL}" stroke-width="${f(2.5 * sc)}"/>`;
+    for (let k = 1; k < 4; k++) p += `<line x1="${f(x - w / 2 + k * w / 4)}" y1="${f(y - h + 3)}" x2="${f(x - w / 2 + k * w / 4)}" y2="${f(y - 3)}" stroke="#000" stroke-opacity=".28" stroke-width="${f(2 * sc)}"/>`;
+    p += `<line x1="${f(x - w / 2 + 3)}" y1="${f(y - h + 3)}" x2="${f(x + w / 2 - 3)}" y2="${f(y - h + 3)}" stroke="#fff" stroke-opacity=".25" stroke-width="${f(1.5 * sc)}"/>`;
+    if (i % 6 === 0) p += `<rect x="${f(x - 3 * sc)}" y="${f(y - h - 8 * sc)}" width="${f(6 * sc)}" height="${f(h + 8 * sc)}" fill="#3a424c" stroke="${OL}" stroke-width="${f(2 * sc)}"/>`;
+    if (Math.sin(a) < 0.05) back += p; else front += `<g data-y="${f(y)}">${p}</g>`;
+  }
+  s += back;
+  // towers on the back wall
+  for (const a of [Math.PI * 1.13, Math.PI * 1.87]) { const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY; s += place(DEC.tower(), f(x), f(y)); }
+
+  // depth-sorted contents: buildings + decor
+  const items = [];
+  PLOTS.forEach(p => items.push({ y: p.y, plot: p }));
+  items.push({ y: 386, str: place(SPR.crane(), 1040, 386) });
+  [[DEC.mast(), 462, 330], [DEC.flood(false), 448, 516], [DEC.flood(true), 752, 516], [DEC.generator(), 175, 476], [DEC.tires(), 205, 418],
+   [DEC.drums(), 740, 436], [DEC.solar(), 1035, 520], [DEC.tires(), 1060, 470]]
+    .forEach(([str, x, y]) => items.push({ y, str: place(str, x, y) }));
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) {
+    if (!it.plot) { s += it.str; continue; }
+    const p = it.plot, sc = depth(p.y), kind = p.locked ? 'locked' : p.empty ? 'empty' : '';
+    const spr = SPR[p.id === 'empty' ? 'empty' : p.id](p.building);
+    s += `<g class="bld ${kind}" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}">`;
+    s += `<g transform="translate(${p.x} ${p.y}) scale(${f(sc * 100) / 100})"><g class="lift">${spr}</g><rect x="${HIT[p.id][0]}" y="${HIT[p.id][1]}" width="${HIT[p.id][2]}" height="${HIT[p.id][3]}" fill="transparent"/></g></g>`;
+  }
+  s += front;
+  // gate: posts, raised barrier, floodlights
+  s += place(`<rect x="-6" y="-60" width="12" height="60" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><circle cx="0" cy="-64" r="5" fill="#ffb020" class="blink"/>${glow(0, -64, 24, 'gGlowA')}`, 556, 668, 1.15);
+  s += place(`<rect x="-6" y="-60" width="12" height="60" fill="url(#gSteel)" stroke="${OL}" stroke-width="3"/><circle cx="0" cy="-64" r="5" fill="#ffb020" class="blink b2"/>${glow(0, -64, 24, 'gGlowA')}`, 644, 668, 1.15);
+  s += place(`<g transform="rotate(-28)"><rect x="0" y="-5" width="86" height="10" rx="3" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/></g>`, 560, 640, 1.15);
+  s += place(`<path d="M-30 0 q0 -12 12 -12 h36 q12 0 12 12 z M-24 -12 q0 -10 10 -10 h28 q10 0 10 10" fill="#7a6a4a" stroke="${OL}" stroke-width="3"/>`, 520, 676, 1.1);
+  s += place(`<path d="M-30 0 q0 -12 12 -12 h36 q12 0 12 12 z M-24 -12 q0 -10 10 -10 h28 q10 0 10 10" fill="#7a6a4a" stroke="${OL}" stroke-width="3"/>`, 682, 676, 1.1);
+  // towers on the front wall
+  for (const a of [Math.PI * .2, Math.PI * .8]) { const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY; s += place(DEC.tower(), f(x), f(y)); }
+
+  // name tags + level badges, always on top
+  for (const p of PLOTS) {
+    const sc = depth(p.y), tw = p.name.length * 7.6 + 24, ty = p.y + 22 * sc;
+    s += `<g class="bld ${p.locked ? 'locked' : ''}" data-id="${p.id}"><g class="tag ${p.locked || p.empty ? 'dim' : ''}"><rect x="${f(p.x - tw / 2)}" y="${f(ty - 11)}" width="${f(tw)}" height="22" rx="7"/><text x="${p.x}" y="${f(ty)}">${p.locked ? '🔒 ' : ''}${p.name}</text></g>`;
+    if (p.badge) {
+      const bx = p.x + p.badge[0] * sc, by = p.y + p.badge[1] * sc;
+      if (p.empty) s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="15" fill="#11161a" stroke="#8b97a4" stroke-width="2.5" stroke-dasharray="4 3"/><text x="${f(bx)}" y="${f(by)}" fill="#8b97a4">+</text></g>`;
+      else if (p.building) s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="18" fill="url(#pHaz)" stroke="${OL}" stroke-width="3"/><circle cx="${f(bx)}" cy="${f(by)}" r="12" fill="#3a2600" stroke="${OL}" stroke-width="2"/><text x="${f(bx)}" y="${f(by)}">${p.lv}</text></g>`;
+      else s += `<g class="lvb"><circle cx="${f(bx)}" cy="${f(by)}" r="17" fill="#2b7a40" stroke="${OL}" stroke-width="3"/><circle cx="${f(bx)}" cy="${f(by)}" r="13" fill="none" stroke="#8ff0a2" stroke-width="1.5"/><text x="${f(bx)}" y="${f(by)}">${p.lv}</text></g>`;
+    }
+    s += `</g>`;
+  }
+  return s;
 }
 
-function drawEmpty(g, b) {
-  el('polygon', { points: diamond(b.x, b.y, 60), fill: '#ffffff08', stroke: '#8b97a4', 'stroke-dasharray': '6 5', 'stroke-width': 2, class: 'plot' }, g);
-  const t = el('text', { x: b.x, y: b.y + 8, 'text-anchor': 'middle', 'font-family': 'Russo One', 'font-size': 26, fill: '#8b97a4' }, g);
-  t.textContent = '+';
-}
+// ======================================================================
+// Screens
+// ======================================================================
+const view = document.getElementById('view'), ribbon = document.getElementById('ribbon');
+let crewLeft = 11 * 60 + 24;
+const fmt = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
-function badge(g, b) {
-  if (b.lv == null) return;
-  const c = el('g', { class: 'badge', transform: `translate(${b.x + 52} ${b.y + 28})` }, g);
-  const st = b.state === 'building' ? ['url(#stripes)', '#ffd27a'] : ['#2b6b3a', '#5fe07a'];
-  el('circle', { r: 15, fill: st[0], stroke: st[1] }, c);
-  if (b.state === 'building') el('circle', { r: 10, fill: '#241500' }, c);
-  el('text', {}, c).textContent = b.lv;
-}
-
-function draw() {
-  layer.innerHTML = '';
-  // back-to-front by y so plots overlap properly
-  [...B].sort((a, b) => a.y - b.y).forEach(b => {
-    const g = el('g', { class: `bld ${b.kind === 'locked' ? 'locked' : ''} ${b.id === selected ? 'sel' : ''}`, 'data-id': b.id }, layer);
-    ({ dock: drawDock, workshop: drawWorkshop, recycler: drawRecycler, locked: drawLocked, empty: drawEmpty })[b.kind](g, b);
-    badge(g, b);
-    const lab = el('text', { x: b.x, y: b.y + (b.kind === 'empty' ? 50 : 62), class: `label ${b.kind === 'locked' || b.kind === 'empty' ? 'dim' : ''}` }, g);
-    lab.textContent = b.kind === 'locked' ? `${b.name} · soon` : b.name;
-    el('ellipse', { cx: b.x, cy: b.y - 20, rx: 90, ry: 70, class: 'hit' }, g);
-    g.addEventListener('click', () => select(b.id));
+function showCity() {
+  ribbon.innerHTML = '<span>🏚️</span>Outpost';
+  view.className = 'panel view';
+  view.innerHTML = `<div class="map" id="map">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${buildMap()}</svg>
+    <div class="hud title">🏚️ Scrapyard Outpost <small>3 of 6 plots in use</small></div>
+    <div class="hud away"><span class="dot"></span>Scrappy fighting · Flooded Metro 2-4 <button class="mini">🧭 Explore</button></div>
+    <div class="hud crew" data-open="recycler" title="Open the Recycler">🏗️ Recycler → Lv 2 <span class="bar"><span class="fill" style="display:block"></span></span> <b class="crewT">${fmt(crewLeft)}</b></div>
+    <div class="hud hint">Tap a building</div>
+  </div>`;
+  const map = document.getElementById('map'), svg = map.querySelector('svg');
+  map.querySelector('.hud.crew').onclick = () => openBuilding('recycler');
+  map.querySelectorAll('.bld').forEach(g => {
+    const p = PLOTS.find(x => x.id === g.dataset.id);
+    const act = e => { e.stopPropagation(); p.open ? openBuilding(p.id) : popover(map, svg, p); };
+    g.addEventListener('click', act);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') act(e); });
   });
+  map.addEventListener('click', () => map.querySelector('.pop')?.remove());
 }
 
-function select(id) {
-  selected = id;
-  draw();
-  const b = B.find(x => x.id === id);
-  document.getElementById('cardIcon').textContent = b.icon;
-  document.getElementById('cardTitle').textContent = b.name;
-  const pips = b.max ? `<div class="pips">${Array.from({ length: b.max }, (_, i) =>
-    `<i class="${i < b.lv ? 'on' : (b.state === 'building' && i === b.lv ? 'bld' : '')}"></i>`).join('')}</div>` : '';
-  const upgrade = b.max ? (b.state === 'building'
-    ? `<div class="cost">🏗️ Building Lv ${b.lv + 1} · ⏱ ${b.time}</div><div class="actions"><button disabled>🏗️ Upgrading…</button></div>`
-    : `<div class="cost"><span>${b.cost}</span><span>⏱ ${b.time}</span></div><div class="actions"><button class="primary" disabled title="Crew is busy with the Recycler">🏗️ Upgrade to Lv ${b.lv + 1}</button></div><div class="note">Crew busy: Recycler finishes first.</div>`) : '';
-  const tools = b.tools ? b.tools.map(([i, n, d]) => `<div class="tool"><span style="font-size:22px">${i}</span><div><b>${n}</b><small>${d}</small></div><button class="mini">Open</button></div>`).join('')
-    : `<div class="note">${b.kind === 'locked' ? 'Unlocks with a later update. The plot is reserved so the compound has room to grow.' : 'Nothing to do here yet.'}</div>`;
-  document.getElementById('card').innerHTML = `
-    <div><div class="pic">${b.icon}${b.lv != null ? `<div class="lv">${b.lv}</div>` : ''}</div></div>
-    <div>
-      <h3>${b.name}${b.lv != null ? ` <span style="color:var(--muted);font-size:13px">Lv ${b.lv} / ${b.max}</span>` : ''}</h3>
-      <div class="sub">${b.sub}</div>
-      ${pips}
-      <div class="col-title">Now</div><ul>${b.now.map(x => `<li>${x}</li>`).join('')}</ul>
-      ${b.next.length ? `<div class="col-title" style="margin-top:8px">Next level</div><ul class="next">${b.next.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
-      ${upgrade}
+function popover(map, svg, p) {
+  map.querySelector('.pop')?.remove();
+  const pt = svg.createSVGPoint(); pt.x = p.x; pt.y = p.y - 120 * depth(p.y);
+  const sp = pt.matrixTransform(svg.getScreenCTM()), r = map.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'pop';
+  d.style.left = Math.min(Math.max(sp.x - r.left, 125), r.width - 125) + 'px';
+  d.style.top = (sp.y - r.top) + 'px';
+  d.innerHTML = `<b>${p.icon} ${p.name}</b>${p.pop}`;
+  map.appendChild(d);
+}
+
+// fake save data for the building screens
+const PARTS = [
+  { id: 1, name: 'Hardened Shock Arm', slot: 'arm', r: 3, dmg: 'electric', lv: 34, eq: true },
+  { id: 2, name: 'Mil-Spec Plate Chassis', slot: 'chassis', r: 3, lv: 31, eq: true },
+  { id: 3, name: 'Tuned Fusion Core', slot: 'core', r: 2, lv: 28, eq: true },
+  { id: 4, name: 'Refurbished Lens', slot: 'sensor', r: 2, lv: 30, eq: true },
+  { id: 5, name: 'Patched Toolkit', slot: 'utility', r: 1, lv: 26, eq: true },
+  { id: 6, name: "Warlord's Blade", slot: 'arm', r: 3, dmg: 'electric', lv: 16, sig: true },
+  { id: 7, name: 'Rusty Torch Arm', slot: 'arm', r: 0, dmg: 'thermal', lv: 22 },
+  { id: 8, name: 'Basic Acid Arm', slot: 'arm', r: 1, dmg: 'corrosive', lv: 27 },
+];
+const tile = (p, extra = '') => `<div class="ptile ${extra}" data-pid="${p.id}" style="--rc:${RAR[p.r][1]}" title="${p.name}">${partSVG(p.slot, p.dmg && DMG[p.dmg][1])}<span class="lv">${p.lv}</span>${p.eq ? '<span class="eq">E</span>' : ''}${p.sig ? '<span class="sig">⭐</span>' : ''}</div>`;
+const dmgTag = d => `<span class="dmg" style="color:${DMG[d][1]}">${dmgSVG(d)} ${DMG[d][0]}</span>`;
+
+const INFO = {
+  workshop: { sub: 'Retune arms and re-forge parts.', now: ['−20% tool costs'], next: ['−30% tool costs'], cost: '🔩 4.9K', time: '30 min', vb: '-170 -215 345 235' },
+  recycler: { sub: 'Fuse 3 parts into 1 of the next rarity.', now: ['Fused parts +1 item level', '4% chance to keep an input'], next: ['Fused parts +2 item levels', '8% chance to keep an input'], cost: '🔩 4.9K', time: '30 min', vb: '-185 -268 380 290' },
+  dock: { vb: '-140 -215 300 235' },
+};
+let wsTab = 'retune', wsPart = 1, fzSet = 0;
+
+function levelBox(p) {
+  const i = INFO[p.id];
+  const pips = Array.from({ length: p.max }, (_, k) => `<i class="${k < p.lv ? 'on' : (p.building && k === p.lv ? 'bld' : '')}"></i>`).join('');
+  const action = p.building
+    ? `<div class="cost">🏗️ Lv ${p.lv + 1} in <b class="crewT">${fmt(crewLeft)}</b><button disabled>Upgrading…</button></div>`
+    : `<div class="cost"><span>${i.cost}</span><span>⏱ ${i.time}</span><button class="primary" disabled>🏗️ Upgrade</button></div><div class="note">The crew is busy with the Recycler (${fmt(crewLeft)}).</div>`;
+  return `<div class="box"><h4>Level ${p.lv} / ${p.max}</h4><div class="pips">${pips}</div>
+    <div class="perks"><div><div class="lbl">Now</div><ul>${i.now.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div><div class="lbl">Level ${p.lv + 1}</div><ul class="nx">${i.next.map(x => `<li>${x}</li>`).join('')}</ul></div></div>${action}</div>`;
+}
+
+function workshopTools() {
+  const p = PARTS.find(x => x.id === wsPart);
+  let body = '';
+  if (wsTab === 'retune') {
+    if (p.slot !== 'arm') body = `<div class="note">Retune changes an arm's damage type. Pick an arm.</div>`;
+    else body = `<div class="sel-part">${tile(p)}<div><b>${p.name}</b>${dmgTag(p.dmg)} · ${RAR[p.r][0]} · iLv ${p.lv}<div class="note">Retuned once before: cost ×1.5</div></div></div>
+      <div class="cost">Paid 🔩 820 · pick one, or keep the current type</div>
+      <div class="offers">
+        <div class="offer"><div class="big">${dmgSVG(p.dmg)}</div>Keep ${DMG[p.dmg][0]}<div class="mx">vs Tunnel Leviathan <b>×1.0</b></div></div>
+        <div class="offer"><div class="big">${dmgSVG('thermal')}</div>Thermal<div class="mx bad">vs Tunnel Leviathan <b>×0.6</b></div></div>
+        <div class="offer best"><div class="big">${dmgSVG('corrosive')}</div>Corrosive<div class="mx good">vs Tunnel Leviathan <b>×1.5</b></div></div>
+      </div><div class="note">Matchups are for the frontier zone, Flooded Metro.</div>`;
+  } else {
+    body = `<div class="sel-part">${tile(p)}<div><b>${p.name}</b>${p.dmg ? dmgTag(p.dmg) + ' · ' : ''}${RAR[p.r][0]}</div></div>
+      <div class="box" style="margin-top:10px"><div class="perks"><div><div class="lbl">Item level</div><b style="font-size:20px">${p.lv}</b> → <b class="good" style="font-size:20px">41</b></div>
+      <div><div class="lbl">Main stat</div>412 → <span class="good">486</span></div></div>
+      <div class="note">41 is the best reachable: Tunnel Leviathan drops. Rarity, upgrades and perks stay.</div>
+      <div class="cost"><span>🔩 1.6K</span><button class="primary">⬆️ Re-forge</button></div></div>`;
+  }
+  return `<div class="box"><div class="tabs"><button class="${wsTab === 'retune' ? 'on' : ''}" data-tab="retune">🎛️ Retune</button><button class="${wsTab === 'reforge' ? 'on' : ''}" data-tab="reforge">⬆️ Re-forge</button></div></div>
+    <div class="box"><h4>Pick a part · equipped and cargo</h4><div class="ptiles">${PARTS.map(x => tile(x, x.id === wsPart ? 'sel' : '')).join('')}</div></div>
+    <div class="box">${body}</div>`;
+}
+
+const SETS = [
+  { label: '🔋 Core · Refurbished', parts: [{ slot: 'core', r: 2, lv: 24 }, { slot: 'core', r: 2, lv: 27 }, { slot: 'core', r: 2, lv: 29 }], out: 'Military core', odds: '' },
+  { label: '🦾 Arm · Common', parts: [{ slot: 'arm', r: 1, lv: 21, dmg: 'kinetic' }, { slot: 'arm', r: 1, lv: 25, dmg: 'electric' }, { slot: 'arm', r: 1, lv: 27, dmg: 'electric' }], out: 'Refurbished arm', odds: `${dmgSVG('electric')} 67% · ${dmgSVG('kinetic')} 33%` },
+  { label: '👁️ Sensor · Junk', parts: [{ slot: 'sensor', r: 0, lv: 18 }, { slot: 'sensor', r: 0, lv: 20 }, { slot: 'sensor', r: 0, lv: 22 }], out: 'Common sensor', odds: '' },
+];
+function recyclerTools() {
+  const set = SETS[fzSet], best = Math.max(...set.parts.map(x => x.lv));
+  const outR = set.parts[0].r + 1;
+  return `<div class="banner">🏗️ Upgrading to Lv 2 · <b class="crewT">${fmt(crewLeft)}</b> left. Fusing still works meanwhile.</div>
+    <div class="box"><h4>Full sets in cargo</h4><div class="chips">${SETS.map((s, i) => `<span class="chip ${i === fzSet ? 'on' : ''}" data-set="${i}">${s.label} ×3</span>`).join('')}</div></div>
+    <div class="box"><h4>Fuse</h4><div class="fuse">
+      ${set.parts.map((x, i) => `<div class="slot">${tile({ ...x, id: 'f' + i })}</div>`).join('')}
+      <span class="arrow">➜</span>
+      <div class="slot" style="border-style:solid;border-color:${RAR[outR][1]}"><div class="ptile" style="--rc:${RAR[outR][1]}">${partSVG(set.parts[0].slot)}<span class="lv">${best + 1}</span></div></div>
+      <div><b style="color:${RAR[outR][1]}">${set.out}</b><div class="note">iLv ${best} +1 (Recycler Lv 1)${set.odds ? '<br>' + set.odds : ''}</div></div>
+    </div><div class="cost"><span>Free · 4% to keep an input</span><button class="primary">🔀 Fuse</button></div></div>
+    <div class="box"><h4>Auto-fuse (weakest 3 of a full set, never loadout parts)</h4><div class="toggles">
+      ${RAR.slice(0, 5).map(([n, c], i) => `<label><input type="checkbox" ${i < 2 ? 'checked' : ''}><span style="color:${c}">${n}</span></label>`).join('')}</div></div>`;
+}
+
+function dockTools() {
+  return `<div class="box"><h4>Scrappy · LV 23</h4><div class="note" style="margin:0 0 10px">Out fighting at Flooded Metro 2-4. The Dock is where the drone rests while you work on the outpost.</div>
+    <div class="ptiles">${PARTS.filter(p => p.eq).map(p => tile(p)).join('')}</div>
+    <div class="actions" style="margin-top:12px;display:flex;gap:8px"><button class="primary">🧭 Back to Explore</button><button>🔁 Loadouts</button></div></div>
+    <div class="box"><h4>Later</h4><div class="note" style="margin:0">Hangar upgrades could unlock drone cosmetics (paint, trails) as the outpost grows, never stats.</div></div>`;
+}
+
+function openBuilding(id) {
+  const p = PLOTS.find(x => x.id === id), i = INFO[id];
+  ribbon.innerHTML = `<span class="crumb" id="crumb">🏚️ Outpost</span><span>›</span><span>${p.icon}</span>${p.name}`;
+  view.className = 'panel view screen';
+  const tools = id === 'workshop' ? workshopTools() : id === 'recycler' ? recyclerTools() : dockTools();
+  view.innerHTML = `<div class="bscreen">
+    <div class="bcol">
+      <button id="back" style="align-self:flex-start">◀ Back to the outpost</button>
+      <div class="stage"><svg viewBox="${i.vb}"><defs>${DEFS}</defs>${SPR[id](p.building)}</svg>${p.lv ? `<div class="lvbig">LV ${p.lv}</div>` : ''}</div>
+      ${p.max ? levelBox(p) : ''}
+      ${i.sub ? `<div class="note">${i.sub}</div>` : ''}
     </div>
-    <div><div class="col-title">Tools</div>${tools}</div>`;
+    <div class="bcol">${tools}</div>
+  </div>`;
+  document.getElementById('back').onclick = showCity;
+  document.getElementById('crumb').onclick = showCity;
+  view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { wsTab = b.dataset.tab; openBuilding('workshop'); });
+  if (id === 'workshop') view.querySelectorAll('.bcol:last-child .ptiles .ptile').forEach(t => t.onclick = () => { wsPart = +t.dataset.pid; openBuilding('workshop'); });
+  view.querySelectorAll('[data-set]').forEach(c => c.onclick = () => { fzSet = +c.dataset.set; openBuilding('recycler'); });
 }
 
-const order = B.map(b => b.id);
-document.getElementById('prevB').onclick = () => select(order[(order.indexOf(selected) + order.length - 1) % order.length]);
-document.getElementById('nextB').onclick = () => select(order[(order.indexOf(selected) + 1) % order.length]);
-
-// fake construction timer
-let left = 11 * 60 + 24;
-setInterval(() => { left = Math.max(0, left - 1); document.getElementById('timer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }, 1000);
-
-select('workshop');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') showCity(); });
+setInterval(() => { crewLeft = Math.max(0, crewLeft - 1); document.querySelectorAll('.crewT').forEach(n => n.textContent = fmt(crewLeft)); }, 1000);
+showCity();
 </script>
 </body>
 </html>

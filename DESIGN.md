@@ -1,14 +1,15 @@
 # Salvage Drone — Design Doc (v0.1)
 
 > A lone salvage drone wakes up in a dead city. Fight the feral machines, strip them for parts,
-> keep the last plants on Earth alive, and when this body hits its limits — upload into a new one.
+> keep the last plants on Earth alive, and rebuild yourself stronger every time the city pushes back.
 
-Inspiration: Super Turtle Idle (single hero, auto-combat, loot rarities, garden, garrison, prestige).
+Inspiration: Super Turtle Idle (single hero, auto-combat, loot rarities, garden, garrison).
 
 ## MVP scope
 
 Only the core loop: **auto-fight → loot parts → equip or salvage → spend scrap upgrading parts → push deeper stages.**
-No garden, outpost or prestige in the MVP — those live under "Later ideas".
+No garden or outpost in the MVP — those live under "Later ideas". No prestige/reset at all for now
+(see *Progression*).
 
 ```
 fight (auto) ──► scrap + XP + parts ──► equip best parts / salvage the rest
@@ -57,6 +58,18 @@ Dying = reboot (3 s) and retreat one stage.
 After 3 failures in a row at the frontier boss, auto-advance stops retrying it and a *Retry boss*
 button appears; the scene shows a 🧱 wall hint with the boss's weakness.
 
+## Progression
+
+- **Gear-gated, no resets.** Some stages — every zone boss, at minimum — can't be passed by drone
+  levels alone. Getting past them means better parts: farm older stages and bosses, equip the right
+  damage type, upgrade. There is no prestige/reset loop for now.
+- **Full run = all current content.** The goal is clearing every zone that exists; that run gets
+  longer as zones and systems are added.
+- **Planned (Phase 2):** boss signature parts and per-boss mastery to make farming old bosses worth
+  it, a farm mode to repeat a cleared stage or boss, and growth curves retuned so levels can't break
+  gates. Draft pacing targets for a full run: 8–12 h of active play, or about a week of checking in
+  every few hours.
+
 ## Loadouts
 
 Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can
@@ -81,10 +94,10 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 - **Outpost:** buildings bought with scrap (Weapon Bench +ATK%, Armor Bay +HP%, Generator +speed, Scrap Magnet).
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
-- **Upload (prestige):** after Zone 2, reset for Memory Chips (+10% ATK/HP/Scrap each).
-- **Chip tree:** spend chips on perks (start with a Military arm, auto-equip upgrades, extra slot).
+- **Boss signature parts & set bonuses:** named drops per boss, 2/3-piece bonuses (Phase 2).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.
 - **Story logs:** short terminal entries found in each zone about what happened to the city.
-- **Endless zones** after the Reactor, scaling forever, for long-term prestige pushing.
+- **Endless zones** after the Reactor, scaling forever.
+- *Parked:* **Upload (prestige)** — reset for Memory Chips and a perk tree. Not planned for now.

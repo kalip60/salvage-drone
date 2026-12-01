@@ -19,12 +19,17 @@ step should either add a long-term goal or make the moment-to-moment loop more i
 ## Guiding principles
 
 1. **One new system at a time.** Each phase should be playable and fun on its own before the next starts.
-2. **Every system feeds the core loop.** Garden, outpost, prestige — all must end up making the drone
+2. **Every system feeds the core loop.** Garden, outpost, expeditions — all must end up making the drone
    push deeper, faster. No side games that don't connect.
 3. **Decisions over numbers.** Damage-type swapping is our best mechanic; new systems should create
    similar "which one do I pick?" moments, not just bigger multipliers.
 4. **Respect the idle player.** Everything must progress offline or be clearly an "active bonus".
 5. **Keep it a single static page.** No build step, no backend (GitHub Pages via `.nojekyll`).
+6. **Progress is gated by getting stronger, not by waiting.** Some stages can't be passed with drone
+   levels alone — you need better parts, which means going back to farm older stages and bosses.
+   No reset/prestige for now. *(decided 2026-12-01)*
+7. **A "full run" = finishing all current content.** It gets longer every time we add zones or systems;
+   pacing targets are always "time to clear everything that exists today".
 
 ---
 
@@ -96,7 +101,7 @@ tools/sim.mjs   headless balance simulator (Node)
 - 🚩 **An active player finishes all content in under 3 hours.** Against the draft targets (Zone 2 in
   ~3 h active) the game is ~5× too fast for active play. Idle pacing is closer to the targets.
 - The gap between active and idle is huge (~13×). Most of it is upgrades: idle players sit on piles of
-  scrap between check-ins. Phase 2+ systems that spend scrap automatically (or Upload perks) would close it.
+  scrap between check-ins. Later systems that spend scrap automatically (Outpost) would close part of it.
 - Walls are real for idle players (Dead Mall, Server Farm, Reactor 8 each 3–8 h).
 - The boss timer bites: the active bot logs ~20 escapes in its 2¾ h run, mostly before its gear catches up.
 
@@ -131,43 +136,83 @@ tools/sim.mjs   headless balance simulator (Node)
 ### Decisions
 
 - ✔️ Boss timeout → drone **drops back one stage** (no reboot delay). *(2026-12-01)*
-- ✔️ Offline progress **does not advance stages** for now; maybe an Upload perk later. *(2026-12-01)*
+- ✔️ Offline progress **does not advance stages** for now; maybe a later unlock. *(2026-12-01)*
 - ✔️ **Full loadouts** (3 sets, auto-switch on boss/normal stages) instead of a spare arm. *(2026-12-01)*
 
-### Next: balance pass (before Phase 2)
+---
 
-Use `npm run sim` to retune, then re-measure:
-1. Decide the pacing targets (open question below) — the sim now gives real numbers to react to.
-2. Slow the active curve: enemy HP/ATK growth (`1.19` / `1.16` per stage) vs. upgrade growth (+10%
-   per level, cost ×1.45) is where most of the speed comes from.
-3. Then tune `BOSS_TIME` so a bot with the right arm at "expected" gear wins most first attempts.
+## Phase 2 — Gear-gated progression & pacing (next)
+
+**Decided (2026-12-01):** no reset/prestige yet. Progress should stop at certain stages until the drone
+is genuinely stronger, and the way to get stronger is to **go back and farm older stages and bosses for
+better parts**. A full run = clearing all 5 zones.
+
+### Why the current game doesn't do this
+
+The simulator shows an active player clearing everything in ~2¾ h. Drone levels and cheap upgrades
+carry you through; a wall only lasts until the next few level-ups. Old bosses drop parts at their own
+(low) item level, so there's no reason to ever go back.
+
+### Design
+
+**1. Gates** — a few stages per zone where levels alone stop working.
+- Every **zone boss** is a hard gate; optionally a **mid-zone elite** at stage 5 as a soft one.
+- Make the drone's own level growth (`1.08`/level for HP and ATK) clearly weaker than enemy growth
+  (`1.19`/stage), so most power has to come from parts. XP keeps flowing, but a level-up alone shouldn't
+  break a gate.
+- Gate bosses get a **stat check** that rewards the right build, not just bigger numbers:
+  - weakness/resistance (already there) — the right arm is close to required;
+  - optionally a boss trait (armored: needs DEF-piercing / high single hits; regenerating: needs DPS
+    burst; hits hard: needs Chassis HP/DEF).
+
+**2. Reasons to farm older bosses**
+- **Boss signature parts:** each boss has 1–2 named parts it can drop (e.g. *Warlord's Blade* — arm,
+  +25% damage vs bosses; *Leviathan Coil* — core, chain lightning). Percent-based perks stay useful
+  later even if the base stats fall behind.
+- **Set bonuses** (moved up from Phase 6): 2/3-piece bonuses for parts from the same zone's boss.
+- **Better boss drops on repeat kills:** boss drops are already Refurbished+; add a "mastery" counter
+  per boss (kills 1/5/10/25) that raises rarity odds and signature drop chance.
+- **Item level:** loot level = stage level, so new zones still matter for raw stats. To keep signature
+  parts relevant, either let **upgrades** push them further, or add a later **Re-forge** (Outpost
+  Workshop) that raises a part's item level for scrap.
+
+**3. Farming UX**
+- **🔁 Farm mode** on any cleared stage or boss: repeat it instead of auto-advancing (boss gets a short
+  respawn delay). Visible kill count and drop odds for that boss.
+- Wall hint (1.7) points to *where* to farm: "Tunnel Leviathan drops Thermal arms — farm it for
+  Santa-Tron 9000".
+- Loadouts (1.6) already let a "Farm" set and a "Boss" set coexist.
+
+**4. Simulator**
+- New bot behaviour: when it hits a wall, pick the best farm target (previous boss with useful drops),
+  farm until a gear score goal is met, then retry.
+- Report per gate: how long it held the player, and what broke it (levels, upgrades, or new parts).
+  **Success = gates are broken by parts, not by levels.**
+
+### Pacing targets (proposal — to confirm)
+
+| Full run (all 5 zones) | Proposal |
+|---|---|
+| Active player (checks every ~30 s while playing) | 8–12 h of play time |
+| Checks in every ~4 h, tab open | 4–7 days |
+| Plays 15 min every ~4 h, tab closed | 5–8 days |
+| Longest single gate | ≤ ~25% of total run time |
+
+Measured today: 2¾ h / 36 h / 12–20 h. These targets grow as new zones and systems are added.
+
+### Steps
+
+1. Boss signature parts + mastery counter (data + drop logic + tooltip).
+2. Farm mode (repeat stage/boss) + wall hint that names a farm target.
+3. Retune growth curves so levels can't break gates; tune `BOSS_TIME` with the sim.
+4. Sim: farming bot, gate report; iterate until the targets above are met.
+5. Optional: boss traits, mid-zone elites, set bonuses.
 
 ### Open questions
 
-- Pacing targets: how long should the first full run take for an active vs. an idle player?
-
-## Phase 2 — Upload (prestige)
-
-The biggest missing piece: a reason to keep playing after the wall. Do this before outpost/garden
-because it defines the long-term pacing every other system must fit.
-
-- Unlocks after beating the Zone 2 boss (Tunnel Leviathan).
-- Reset stage, level, scrap, parts → gain **Memory Chips** based on highest stage reached
-  (e.g. `floor((maxStage / 10) ^ 1.6)`).
-- Each chip: small passive bonus (+5% ATK/HP/Scrap) — and spendable in the **Chip Tree**:
-  - Start with a Refurbished arm of your choice of damage type
-  - Auto-equip better parts
-  - Auto-swap arm to enemy weakness
-  - Keep one equipped part through Upload ("memory backup")
-  - +1 cargo rows, longer offline cap
-  - 6th equipment slot (🦿 Legs? 🧠 AI module?)
-- **Flavour:** every upload, the drone gets a new body — visually change the drone SVG per upload
-  count / dominant damage type. Nice payoff for little work.
-
-**Open questions**
-- Chips spent vs. chips kept? (Spending = more decisions; keeping = simpler. Maybe both: tree costs
-  nothing, chips just unlock nodes at thresholds.)
-- How fast should the 2nd run feel? Target: reach the old wall in ~25% of the time.
+- Do the pacing targets above feel right?
+- Signature parts: fixed named items per boss, or random parts with a boss "affix"?
+- Keep signature parts relevant via upgrades only, or add Re-forge with the Outpost?
 
 ## Phase 3 — Outpost (scrap sink)
 
@@ -183,14 +228,13 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
 | Workshop | reroll a part's damage type / one stat | strong decision tool |
 | Comms Tower | unlocks Expeditions (Phase 5) | |
 
-- Buildings reset on Upload but chip perks can make them cheaper / keep a level.
+- **Workshop → Re-forge:** raise an older part's item level for scrap (keeps boss signature parts useful).
 
 ## Phase 4 — Hydroponics (the heart of the theme)
 
-"Keep the last plants on Earth alive." Slow, permanent, *not* reset by Upload — this is the
-long-term emotional anchor.
+"Keep the last plants on Earth alive." Slow, permanent progress — the long-term emotional anchor.
 
-- A small grid of plots (start 2×2, expand with chips). Plant seeds, they grow in real time (minutes →
+- A small grid of plots (start 2×2, expand with scrap or rare drops). Plant seeds, they grow in real time (minutes →
   hours), harvest for permanent % bonuses.
 - Seeds drop rarely from enemies; each zone drops its own species (Rust Moss, Sewer Lotus, Mall Fern,
   Server Ivy, Glow Bloom…).
@@ -208,14 +252,21 @@ long-term emotional anchor.
 ## Phase 6 — Content & endgame
 
 - **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, …, then **endless zones**
-  with procedurally mixed enemy pools and scaling for prestige pushing.
+  with procedurally mixed enemy pools and scaling.
 - **Elite enemies** with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal).
-- **Set bonuses:** parts from the same zone boss = 2/3/5-piece bonus. Gives a reason to farm specific bosses.
 - **Story logs:** terminal entries per zone telling what happened to the city — drop on first
   boss kill. Cheap, adds a lot of atmosphere.
 - **Achievements** with tiny permanent bonuses.
 
 ---
+
+## Parked: Upload (prestige) — not now *(decided 2026-12-01)*
+
+Kept for reference; revisit only if gear-gated pacing runs out of steam or endless zones arrive.
+Idea was: after Zone 2, reset stage/level/scrap/parts for **Memory Chips** (passive % bonuses) and a
+chip tree (starter arm, auto-equip, auto-swap arm, keep one part, extra slot), with a new drone body
+per upload. Some chip-tree ideas (extra loadout slots, 6th equipment slot, longer offline cap) can
+become normal unlocks instead.
 
 ## Wilder ideas (unsorted, not committed)
 
@@ -235,20 +286,19 @@ long-term emotional anchor.
   progress can reuse the same `tick()`.
 - Big numbers: if endless zones arrive, `Math.pow(1.19, lvl)` overflows around lvl ~4000 —
   plan for log-space or a `break_infinity`-style lib (via CDN) before then.
-- Consider a tiny test harness for formulas (upgrade cost, salvage value, chip gain).
+- Consider a tiny test harness for formulas (upgrade cost, salvage value, drop odds).
 
 ## Suggested order
 
-1. ~~Phase 1~~ ✅ — then a balance pass with the simulator
-2. Phase 2: Upload + small chip tree
-3. Phase 3: Outpost (3–4 buildings)
+1. ~~Phase 1~~ ✅
+2. Phase 2: gear-gated progression & pacing (boss signature parts, farm mode, retune with the sim)
+3. Phase 3: Outpost (3–4 buildings, incl. Workshop re-forge)
 4. Phase 4: Hydroponics
-5. Re-balance with the sim, then Phase 5/6 content
+5. Re-balance with the sim after each phase, then Phase 5/6 content
 
 ## Open questions for us
 
 - Target session pattern: check-in every few hours, or active play sessions? (Affects offline cap,
   active abilities, timer lengths.)
-- How long should a "full" first run (to The Meltdown) take? 3 days? 2 weeks?
-- Should Hydroponics come *before* Upload because it's the theme's hook?
+- Pacing targets for a full run — see the Phase 2 proposal.
 - Keep emoji icons, or move to custom SVG icons for a more consistent look?

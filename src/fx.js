@@ -1,7 +1,6 @@
 // Combat visuals. Subscribes to simulation events; never changes game state.
 
-import { DMG, SLOTS, STATUSES } from './data.js';
-import { TIERS } from './parts.js';
+import { DMG, RARITIES, SLOTS } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { $, fmt } from './util.js';
@@ -80,7 +79,7 @@ function fxPlayerHit(type, dmg, tag) {
   setTimeout(() => {
     fxSparks(to.x, to.y, color, tag === 'crit' ? 14 : 7, tag === 'crit' ? 60 : 36);
     restartClass($('enemyUnit'), 'hurt');
-    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' ? '⚡ ' : tag === 'pulse' ? '🔋 ' : '') + fmt(dmg), 'enemyUnit', tag || '');
+    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
     if (tag === 'crit') restartClass($('scene'), 'shake');
   }, 60);
 }
@@ -138,7 +137,7 @@ function flyTo(el, fromRect, toRect, duration, delay = 0) {
 }
 export function fxCoins(fromEl, n) {
   if (!fxOn()) return;
-  const from = (fromEl || $('partsGrid')).getBoundingClientRect();
+  const from = (fromEl || $('cargoGrid')).getBoundingClientRect();
   const target = $('scrapIcon');
   for (let i = 0; i < n; i++) {
     const c = document.createElement('div');
@@ -153,19 +152,17 @@ export function fxCoins(fromEl, n) {
 }
 function fxLoot(it) {
   if (!fxOn()) return;
-  const t = TIERS[it.tier];
+  const rar = RARITIES[it.r];
   const el = document.createElement('div');
-  el.className = `flyer tile ${t.id}`;
-  el.style.setProperty('--rc', t.color);
+  el.className = `flyer tile ${rar.id}`;
+  el.style.setProperty('--rc', rar.color);
   el.innerHTML = `<span class="ticon">${SLOTS[it.slot].icon}</span>`;
   const from = $('enemyUnit').querySelector('.sprite').getBoundingClientRect();
-  flyTo(el, from, $('partsCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
+  flyTo(el, from, $('cargoCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
 }
 
 on('hit', ({ type, dmg, tag }) => fxPlayerHit(type, dmg, tag));
 on('hurt', fxEnemyHit);
-on('dot', ({ id, dmg }) => fxNumber(fmt(dmg), 'enemyUnit', 'dot ' + id));
-on('status', ({ id, fresh }) => { if (fresh) fxNumber(`${STATUSES[id].icon} ${STATUSES[id].name}`, 'enemyUnit', 'status ' + id); });
 on('spawn', fxSpawn);
 on('kill', fxKill);
 on('death', fxDown);

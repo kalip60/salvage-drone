@@ -1,18 +1,14 @@
 // DOM rendering: HUD, panels, tooltips, context menu, modals, battle log.
 
 import {
-  DMG, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, BOSS_TIME, LOADOUT_TRIGGERS,
-  zoneOf, stageOf, xpNeeded, upgradeCost, itemStats,
-  EFFECTS, STATUSES, MASTERY, MASTERY_NAMES, masteryTier,
+  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
+  zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL,
 } from './data.js';
-import {
-  PARTS, TIERS, dropPool, precursorOf, starCopies, MAX_STARS, partIlvl,
-  DROP_CHANCE, DRY_MAX, BOSS_DROP, PRE_CHANCE, PRE_PITY,
-} from './parts.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget, item, ownedItems,
+  isCleared, farmTarget,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt } from './art.js';
 import { on } from './events.js';
@@ -21,7 +17,7 @@ import { $, fmt, fmtTime } from './util.js';
 const fmtStat = (k, v) => fmt(v) + (STAT_INFO[k].suffix || '');
 
 // UI-only bookkeeping (never saved, never read by the simulation).
-const ui = { log: [], logDirty: false, newIds: new Set(), sceneZone: null, droneLook: null, reveals: [] };
+const ui = { log: [], logDirty: false, newIds: new Set(), sceneZone: null, droneLook: null };
 
 on('log', (html, cls = '') => {
   ui.log.unshift(`<div class="${cls}">${html}</div>`);
@@ -29,10 +25,7 @@ on('log', (html, cls = '') => {
   ui.logDirty = true;
 });
 on('loot', it => ui.newIds.add(it.id));
-// First drops get a reveal card (not the ones found offline — the welcome-back screen lists those).
-on('newPart', (id, quiet) => { if (!quiet) ui.reveals.push(id); });
-// Every catalog part except the starter kit.
-const CATALOG = Object.values(PARTS).filter(p => p.from !== 'starter' && !p.id.startsWith('__'));
+on('newItem', it => ui.newIds.add(it.id));
 
 // Touch screens have no hover, so the context menu carries the tooltip's stats.
 const noHover = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
@@ -54,14 +47,10 @@ function statLines(it, compareTo) {
     }
     html += `<div><span class="muted">${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span><span>${fmtStat(k, st[k])}${delta}</span></div>`;
   }
-  html += fxLines(it.fx);
+  if (it.sig) html += `<div class="perk">${perkText(it.sig)}</div>`;
   return html;
 }
-const fxLines = fx => fx.map(f => `<div class="perk">${EFFECTS[f.id].icon} ${EFFECTS[f.id].text(f.v)}</div>`).join('');
-const starsHTML = it => `<span class="stars">${'★'.repeat(it.stars)}<span class="dim">${'★'.repeat(MAX_STARS - it.stars)}</span></span>`;
-const sourceText = p => p.from === 'boss' ? `${ZONES[p.zone].boss.icon} ${ZONES[p.zone].boss.name}`
-  : p.from === 'starter' ? 'Starting kit'
-  : `${ZONES[p.zone].enemies.find(e => e.name === p.from).icon} ${p.from} · ${ZONES[p.zone].name}`;
+const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
 const bossName = lvl => ZONES[zoneOf(lvl)].boss.name;
 const stageLabel = lvl => stageOf(lvl) === 10 ? `${ZONES[zoneOf(lvl)].boss.icon} ${bossName(lvl)}` : `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl)}`;
 const masteryLabel = z => {
@@ -70,38 +59,37 @@ const masteryLabel = z => {
 };
 
 function tileHTML(it, attrs = '', extra = '', badge = '') {
-  const t = TIERS[it.tier];
-  return `<div class="tile ${t.id}${extra}" style="--rc:${t.color}" ${attrs}>
+  const rar = RARITIES[it.r];
+  return `<div class="tile ${rar.id}${it.sig ? ' sig' : ''}${extra}" style="--rc:${rar.color}" ${attrs}>
     <span class="ticon">${SLOTS[it.slot].icon}</span>
     <span class="tlv">L${it.lvl}</span>
     ${it.up ? `<span class="tup">+${it.up}</span>` : ''}
     ${it.dmg ? `<span class="tdmg" style="--dc:${DMG[it.dmg].color}">${DMG[it.dmg].icon}</span>` : ''}
-    <span class="tstar">${'★'.repeat(it.stars)}</span>
+    ${it.sig ? '<span class="tsig" title="Boss signature part">✦</span>' : ''}
     ${badge}
   </div>`;
 }
 
-const SLOT_ORDER = ['arm', 'chassis', 'core', 'sensor', 'utility'];
-function renderParts() {
-  const sorted = ownedItems().sort((a, b) =>
-    SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) || b.tier - a.tier || b.lvl - a.lvl || a.name.localeCompare(b.name));
+function renderCargo() {
+  const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const inSet = loadoutIds();
   let html = '';
   for (const it of sorted) {
-    const on = state.equipped[it.slot] === it.id;
-    const badges = (on ? '<span class="ton" title="Equipped">✔</span>' : '') +
+    const eq = state.equipped[it.slot];
+    const better = !eq || itemScore(it) > itemScore(eq);
+    const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (on ? ' on' : '') + (ui.newIds.has(it.id) ? ' new' : ''), badges);
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
   }
-  setHTML($('partsGrid'), html);
+  for (let i = state.inv.length; i < INV_MAX; i++) html += '<div class="tile empty"></div>';
+  setHTML($('cargoGrid'), html);
   ui.newIds.clear();
-  const found = CATALOG.filter(p => state.parts[p.id]).length;
-  $('partsCount').textContent = `${found} / ${CATALOG.length} found`;
+  $('cargoCount').textContent = `${state.inv.length} / ${INV_MAX}`;
 }
 
 function renderDoll() {
   const slotHTML = slot => {
-    const it = item(state.equipped[slot]);
+    const it = state.equipped[slot];
     const tile = it
       ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`)
       : `<div class="tile ghost"><span class="ticon">${SLOTS[slot].icon}</span></div>`;
@@ -124,13 +112,13 @@ function renderLoadouts() {
     const parts = Object.keys(l.parts).map(k => {
       const id = l.parts[k];
       if (id == null) return `${SLOTS[k].name}: (keep current)`;
-      const it = item(id);
+      const it = state.inv.find(x => x.id === id) || Object.values(state.equipped).find(x => x && x.id === id);
       return `${SLOTS[k].name}: ${it ? it.name + (it.up ? ' +' + it.up : '') : 'missing!'}`;
     }).join('\n');
     const title = empty ? 'Empty set — open the menu to save your current parts here' : `${l.name}${trig.icon ? ' · auto on ' + trig.name.toLowerCase() : ''}\n${parts}`;
     return `<div class="lset${state.activeLoadout === i ? ' active' : ''}${empty ? ' empty' : ''}">
       <button class="lset-main" data-action="loadout" data-i="${i}" title="${escapeAttr(title)}">
-        ${trig.icon ? `<span class="lset-trig">${trig.icon}</span>` : ''}<span class="lset-name">${escapeHTML(l.name)}</span>${missing ? '<span class="lset-warn" title="Some parts are missing">⚠️</span>' : ''}
+        ${trig.icon ? `<span class="lset-trig">${trig.icon}</span>` : ''}<span class="lset-name">${escapeHTML(l.name)}</span>${missing ? '<span class="lset-warn" title="Some parts were salvaged">⚠️</span>' : ''}
       </button>
       <button class="lset-more" data-action="loadoutMenu" data-i="${i}" title="Loadout options">⋯</button>
     </div>`;
@@ -215,6 +203,10 @@ export function renderHUD() {
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
     : need === 1 ? 'Destroy the enemy to clear the stage'
     : `Enemies destroyed ${state.kills} / ${need}`;
+  // Farming with a full hold quietly turns every drop into scrap — make that impossible to miss.
+  const full = state.inv.length >= INV_MAX;
+  $('cargoAlert').hidden = !(full && (farming || cleared));
+  $('cargoCount').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   const fb = $('farmBtn'), canFarm = isCleared(state.lvl);
   fb.disabled = !canFarm && !farming;
@@ -238,10 +230,6 @@ export function renderHUD() {
   if (e) {
     $('enemyHp').style.width = Math.max(0, e.hp / e.maxHp * 100) + '%';
     $('enemyHpText').textContent = `${fmt(Math.max(0, e.hp))} / ${fmt(e.maxHp)}`;
-    setHTML($('enemyStatus'), Object.keys(e.st || {}).map(id => {
-      const d = STATUSES[id], st = e.st[id];
-      return `<span class="stchip" style="--sc:${d.color};--p:${Math.round(st.t / st.max * 100)}%" title="${d.name}: ${d.text(st)}">${d.icon}${st.stacks > 1 ? `<b>${st.stacks}</b>` : ''}</span>`;
-    }).join(''));
     $('bossTimerBar').hidden = !e.boss;
     if (e.boss) {
       const left = Math.max(0, e.timeLeft);
@@ -259,8 +247,9 @@ export function renderHUD() {
       const ft = farmTarget(w);
       m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
       if (ft && state.farm !== ft.lvl) {
-        const what = ft.part ? `a ${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arm (${PARTS[ft.part].name})` : 'better parts';
-        m += `<button class="chip farmchip" data-action="farmAt" data-lvl="${ft.lvl}">🔁 Farm ${stageLabel(ft.lvl)} for ${what}</button>`;
+        const what = ft.dmg && ft.armChance ? `${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arms` : 'better parts';
+        const sig = ft.sig ? ` (and ✦ ${SIGNATURES[ft.sig].name})` : '';
+        m += `<button class="chip farmchip" data-action="farmAt" data-lvl="${ft.lvl}">🔁 Farm ${stageLabel(ft.lvl)} for ${what}${sig}</button>`;
       }
     }
     setHTML($('matchup'), m);
@@ -273,51 +262,61 @@ export function renderHUD() {
   $('missionSub').textContent = `Furthest: ${ZONES[zoneOf(state.maxLvl)].name} ${stageOf(state.maxLvl)}/10`;
 
   if (ui.logDirty) { $('log').innerHTML = ui.log.join(''); ui.logDirty = false; }
-  if (ui.reveals.length && $('modal').hidden) revealModal(ui.reveals.shift());
 }
 
 export function renderPanels() {
-  renderParts();
+  renderCargo();
   renderDoll();
   renderLoadouts();
   renderAttrs();
   renderStageNav();
   renderScene();
+  const sel = $('autoSalvage');
+  if (document.activeElement !== sel) {
+    const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
+    setHTML(sel, opts.map((o, i) => `<option value="${i}" ${state.autoSalvage === i ? 'selected' : ''}>${o}</option>`).join(''));
+  }
 }
 
 // ============================================================
 //  Tooltip & context menu
 // ============================================================
 function findItem(el) {
-  if (el.dataset.id) { const it = item(el.dataset.id); return { it, equipped: !!it && state.equipped[it.slot] === it.id }; }
-  if (el.dataset.slot) return { it: item(state.equipped[el.dataset.slot]), equipped: true };
+  if (el.dataset.id) return { it: state.inv.find(i => i.id === +el.dataset.id), equipped: false };
+  if (el.dataset.slot) return { it: state.equipped[el.dataset.slot], equipped: true };
   return {};
 }
 function tooltipHTML(it, equipped) {
-  const p = PARTS[it.id], t = TIERS[it.tier];
-  const eq = item(state.equipped[it.slot]);
-  const cmp = equipped ? undefined : eq;
-  const need = it.stars < MAX_STARS ? starCopies(p, it.stars) : 0;
+  const rar = RARITIES[it.r];
+  const cmp = equipped ? undefined : state.equipped[it.slot];
   const foot = equipped
     ? `Upgrade cost 🔩${fmt(upgradeCost(it))} · click for actions`
-    : 'Click for actions · double-click to equip';
+    : `Salvage 🔩${fmt(salvageValue(it))} · click for actions · double-click to equip`;
   return `<div class="tt-head"><span class="tt-icon">${SLOTS[it.slot].icon}</span>
       <div><div class="tt-name">${it.name}${it.up ? ` +${it.up}` : ''}</div>
-      <div class="tt-sub">${t.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div>
-      <div class="tt-sub">${starsHTML(it)} ${need ? `<span class="muted">${it.copies}/${need} copies to ★${it.stars + 1}</span>` : '<span class="muted">max stars</span>'}</div></div></div>
-    ${p.flavor ? `<div class="tt-flavor">“${p.flavor}”</div>` : ''}
+      <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div>
+      ${it.sig ? `<div class="tt-sub sigsrc">✦ Signature part of ${ZONES[SIGNATURES[it.sig].zone].boss.icon} ${ZONES[SIGNATURES[it.sig].zone].boss.name}</div>` : ''}</div></div>
     <div class="tt-stats">${statLines(it, cmp)}</div>
     ${!equipped && !cmp ? '<div class="tt-note up">Empty slot — free upgrade!</div>' : ''}
-    <div class="tt-note muted">From ${sourceText(p)}</div>
+    ${!equipped && cmp ? scoreNote(it, cmp) : ''}
     ${loadoutsUsing(it.id).length ? `<div class="tt-note muted">🔖 In ${loadoutsUsing(it.id).map(l => escapeHTML(l.name)).join(', ')}</div>` : ''}
     <div class="tt-foot">${foot}</div>`;
+}
+// "Overall" verdict from the same weights as the green ▲ (data.js SCORE_W).
+function scoreNote(it, cmp) {
+  const a = itemScore(it), b = itemScore(cmp);
+  const pct = b > 0 ? (a / b - 1) * 100 : 100;
+  const cls = Math.abs(pct) < 1 ? 'muted' : pct > 0 ? 'up' : 'down';
+  const verdict = Math.abs(pct) < 1 ? 'About the same' : `${pct > 0 ? '▲' : '▼'} ${fmt(Math.abs(pct))}% ${pct > 0 ? 'better' : 'worse'} overall`;
+  return `<div class="tt-note ${cls}">${verdict}</div>
+    <div class="tt-note muted">vs. your ${cmp.name}${cmp.up ? ' +' + cmp.up : ''} · weights: ATK×1, DEF×3, Regen×3, HP×0.2…</div>`;
 }
 
 export function showTip(el, x, y) {
   const { it, equipped } = findItem(el);
   if (!it) return hideTip();
   const tip = $('tooltip');
-  tip.style.setProperty('--rc', TIERS[it.tier].color);
+  tip.style.setProperty('--rc', RARITIES[it.r].color);
   tip.innerHTML = tooltipHTML(it, equipped);
   tip.hidden = false;
   placeFloating(tip, x + 16, y + 16);
@@ -332,14 +331,16 @@ export function placeFloating(el, x, y) {
 export function openMenu(el, x, y) {
   const { it, equipped } = findItem(el);
   if (!it) return closeMenu();
-  let html = `<div class="ctx-title" style="color:${TIERS[it.tier].color}">${SLOTS[it.slot].icon} ${it.name}${it.up ? ' +' + it.up : ''} ${starsHTML(it)}</div>`;
-  if (noHover) html += `<div class="ctx-stats tt-stats">${statLines(it, equipped ? undefined : item(state.equipped[it.slot]))}</div>`;
+  const rar = RARITIES[it.r];
+  let html = `<div class="ctx-title" style="color:${rar.color}">${SLOTS[it.slot].icon} ${it.name}${it.up ? ' +' + it.up : ''}</div>`;
+  if (noHover) html += `<div class="ctx-stats tt-stats">${statLines(it, equipped ? undefined : state.equipped[it.slot])}</div>`;
   if (equipped) {
     const c = upgradeCost(it);
     html += `<button class="primary" data-action="upgrade" data-slot="${it.slot}" ${state.scrap < c ? 'disabled' : ''}>🔧 Upgrade (🔩${fmt(c)})</button>`;
-    html += `<button data-action="unequip" data-slot="${it.slot}">⬇ Unequip</button>`;
+    html += `<button data-action="unequip" data-slot="${it.slot}" ${state.inv.length >= INV_MAX ? 'disabled' : ''}>⬇ Unequip</button>`;
   } else {
     html += `<button class="primary" data-action="equip" data-id="${it.id}">⬆ Equip</button>`;
+    html += `<button data-action="salvage" data-id="${it.id}">♻ Salvage (+🔩${fmt(salvageValue(it))})</button>`;
   }
   showMenu(html, x, y);
 }
@@ -378,8 +379,7 @@ export function statsModal() {
     ['Bosses destroyed', fmt(state.bossKills)],
     ['Bosses escaped', fmt(state.bossEscapes)],
     ['Times rebooted', fmt(state.deaths)],
-    ['Parts found', `${CATALOG.filter(p => state.parts[p.id]).length} / ${CATALOG.length}`],
-    ['Part drops', fmt(state.partDrops)],
+    ['Parts salvaged', fmt(state.salvaged)],
     ['Time played', fmtTime(state.playTime)],
   ];
   const mastery = ZONES.map((z, i) => state.mastery[i]
@@ -387,69 +387,42 @@ export function statsModal() {
   showModal(`<h2>📊 Statistics</h2>${rows.map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}
     ${mastery ? `<h3>🏅 Boss mastery</h3>${mastery}` : ''}`);
 }
-// What one stage can drop: each enemy's (or the boss's) parts, the chances, and bad-luck counters.
-// Parts you haven't found show as ??? with their tier.
+// Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
-function partRow(p, chance) {
-  const own = state.parts[p.id], t = TIERS[p.tier];
-  const name = own ? `${SLOTS[p.slot].icon} ${p.name}${p.dmg ? ` <span style="color:${DMG[p.dmg].color}">${DMG[p.dmg].icon}</span>` : ''} ${starsHTML(item(p.id))}`
-    : `${SLOTS[p.slot].icon} <span class="muted">???</span>${p.dmg ? ` <span style="color:${DMG[p.dmg].color}">${DMG[p.dmg].icon}</span>` : ''}`;
-  return `<div class="lrow"><span>${name}</span><span class="ltier" style="color:${t.color}">${t.name}</span><b>${chance == null ? '' : pct(chance)}</b></div>`;
-}
 export function lootModal(lvl = state.lvl) {
   lvl = Math.max(1, Math.min(MAX_LVL, lvl));
-  const zi = zoneOf(lvl), z = ZONES[zi], boss = stageOf(lvl) === 10;
+  const z = ZONES[zoneOf(lvl)];
+  const t = lootTable(lvl, stageOf(lvl) === 10 ? masteryTier(state.mastery[zoneOf(lvl)] || 0) : 0);
   const find = calcStats().find;
+  const foe = t.boss ? `${z.boss.icon} ${z.boss.name}` : z.enemies.map(e => e.icon).join(' ');
+  const bar = (p, color) => `<span class="lbar"><span style="width:${(p * 100).toFixed(1)}%;background:${color}"></span></span>`;
+  const parts = t.parts.map(p => {
+    const name = p.dmg ? `${DMG[p.dmg].icon} ${DMG[p.dmg].name} Arm` : `${SLOTS[p.slot].icon} ${SLOTS[p.slot].name}`;
+    return `<div class="lrow"><span>${name}</span>${bar(p.chance, p.dmg ? DMG[p.dmg].color : '#8fa3b8')}<b>${pct(p.chance)}</b></div>`;
+  }).join('');
+  const rars = t.rarities.map((p, i) => p > 0
+    ? `<div class="lrow"><span style="color:${RARITIES[i].color}">${RARITIES[i].name}</span>${bar(p, RARITIES[i].color)}<b>${pct(p)}</b></div>` : '').join('');
   const locked = lvl > state.maxLvl;
-  let body;
-  if (boss) {
-    const tier = masteryTier(state.mastery[zi] || 0), pre = precursorOf(zi);
-    body = `<div class="kv"><span>Part drop per kill</span><b>${pct(Math.min(1, BOSS_DROP * (1 + find / 100)))}${find ? ` <span class="muted">(${pct(BOSS_DROP)} + ${fmt(find)}% find)</span>` : ''}</b></div>
-      ${dropPool(zi, 'boss').map(x => partRow(x.part, x.chance)).join('')}
-      <h3>✦ Precursor</h3>
-      ${partRow(pre, PRE_CHANCE[tier])}
-      <div class="kv"><span>Guaranteed in</span><b>${PRE_PITY - (state.pity[zi] || 0)} kills</b></div>
-      <div class="kv"><span>🏅 ${masteryLabel(zi)}</span><b></b></div>
-      <p class="muted" style="font-size:12px">Each mastery tier (${MASTERY.join(' / ')} kills) raises the Precursor chance: ${PRE_CHANCE.map(pct).join(' → ')}.</p>`;
-  } else {
-    body = `<div class="kv"><span>Part drop per kill</span><b>${pct(Math.min(1, DROP_CHANCE * (1 + find / 100)))}${find ? ` <span class="muted">(${pct(DROP_CHANCE)} + ${fmt(find)}% find)</span>` : ''}</b></div>
-      <div class="kv"><span>Guaranteed in</span><b>${DRY_MAX - state.dry} kills</b></div>
-      ${z.enemies.map(e => `<h3>${e.icon} ${e.name}</h3>${dropPool(zi, e.name).map(x => partRow(x.part, x.chance)).join('')}`).join('')}`;
-  }
-  const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${boss ? z.boss.name : 'this stage'}</button>` : '';
+  const sigs = t.boss ? `<h3>✦ Signature parts</h3>
+    <div class="kv"><span>Chance per kill <span class="muted">(extra drop)</span></span><b>${pct(t.sigChance)}</b></div>
+    ${t.sigs.map(k => { const g = SIGNATURES[k]; return `<div class="sigrow"><b>${SLOTS[g.slot].icon} ${g.name}</b>${g.dmg ? ` <span style="color:${DMG[g.dmg].color}">${DMG[g.dmg].icon}</span>` : ''} <span class="muted">${RARITIES[SIG_MIN_RARITY].name}+</span><div class="perk">${perkText(k)}</div></div>`; }).join('')}
+    <div class="kv"><span>🏅 ${masteryLabel(zoneOf(lvl))}</span><b></b></div>
+    <p class="muted" style="font-size:12px">Each mastery tier (${MASTERY.join(' / ')} kills) raises rarity odds and the signature chance.</p>` : '';
+  const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : 'this stage'}</button>` : '';
   showModal(`<h2>🎁 Loot table</h2>
     <div class="lnav">
       <button class="mini" data-action="lootStage" data-lvl="${lvl - 1}" ${lvl <= 1 ? 'disabled' : ''}>◀</button>
-      <b>${z.icon} ${z.name} ${stageOf(lvl)}/10${boss ? ' 👑' : ''}</b>
+      <b>${z.icon} ${z.name} ${stageOf(lvl)}/10${t.boss ? ' 👑' : ''}</b>
       <button class="mini" data-action="lootStage" data-lvl="${lvl + 1}" ${lvl >= MAX_LVL ? 'disabled' : ''}>▶</button>
     </div>
-    <p class="muted" style="font-size:12px;text-align:center">${boss ? `${z.boss.icon} ${z.boss.name}` : z.enemies.map(e => e.icon).join(' ')} · part level ${boss ? partIlvl({ from: 'boss', zone: zi }) : partIlvl({ from: '', zone: zi })}${locked ? ' · 🔒 not reached yet' : ''}</p>
-    ${body}
-    <p class="muted" style="font-size:12px">Part odds are given that a part drops. A copy of a part you own adds toward its next ★.</p>
+    <p class="muted" style="font-size:12px;text-align:center">${foe} · part level ${partLevel(lvl)}${t.boss ? ` <span class="muted">(+${BOSS_ILVL} for bosses)</span>` : ''}${locked ? ' · 🔒 not reached yet' : ''}</p>
+    <div class="kv"><span>Drop chance per kill</span><b>${t.boss ? '100% (boss)' : `${pct(dropChanceWith(t, find))}${find ? ` <span class="muted">(${pct(t.dropChance)} base + ${fmt(find)}% find)</span>` : ''}`}</b></div>
+    <h3>Part type</h3>${parts}
+    <h3>Rarity</h3>${rars}
+    ${sigs}
+    <p class="muted" style="font-size:12px">Odds are per part dropped. Arms are split by damage type.</p>
     ${farmBtn}`);
 }
-
-// The first time a part drops: a full card before you equip it.
-export function revealModal(id) {
-  const it = item(id);
-  if (!it) return;
-  const p = PARTS[id], t = TIERS[it.tier];
-  const eq = item(state.equipped[it.slot]);
-  showModal(`<div class="reveal ${t.id}" style="--rc:${t.color}">
-    <div class="rv-kicker">New part · ${t.name}</div>
-    <div class="rv-icon">${SLOTS[it.slot].icon}</div>
-    <div class="rv-name">${it.name}</div>
-    <div class="rv-sub">${SLOTS[it.slot].name}${it.dmg ? ` · <span style="color:${DMG[it.dmg].color}">${DMG[it.dmg].icon} ${DMG[it.dmg].name}</span>` : ''} · Level ${it.lvl}</div>
-    <div class="rv-flavor">“${p.flavor}”</div>
-    <div class="tt-stats">${statLines(it, eq || undefined)}</div>
-    <div class="rv-src muted">From ${sourceText(p)}</div>
-    <div class="row2">
-      <button class="primary" data-action="revealEquip" data-id="${id}">⬆ Equip${eq ? ` <span class="muted">(replaces ${escapeHTML(eq.name)})</span>` : ''}</button>
-      <button data-action="closeModal">Keep current</button>
-    </div>
-  </div>`);
-}
-
 export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>
     <div class="kv"><span>Combat effects</span><label class="switch"><input type="checkbox" id="fxToggle" ${state.fx ? 'checked' : ''}><span class="knob"></span></label></div>

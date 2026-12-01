@@ -1,10 +1,9 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, MASTERY_NAMES } from './data.js';
-import { PARTS, TIERS } from './parts.js';
+import { TICK, RARITIES, MASTERY_NAMES } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
-  rt, tick, spawn, travel, equip, unequip, upgrade,
+  rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm,
 } from './sim.js';
@@ -33,9 +32,13 @@ document.addEventListener('click', ev => {
     case 'goto': travel(+el.dataset.lvl); break;
     case 'zone': travel(+el.dataset.z * 10 + 1); break;
     case 'itemMenu': case 'eqMenu': openMenu(el, ev.clientX + 4, ev.clientY + 4); return;
-    case 'equip': equip(el.dataset.id); closeMenu(); break;
-    case 'revealEquip': equip(el.dataset.id); $('modal').hidden = true; break;
+    case 'equip': equip(+el.dataset.id); closeMenu(); break;
     case 'unequip': unequip(el.dataset.slot); closeMenu(); break;
+    case 'salvage': {
+      const sets = loadoutsUsing(+el.dataset.id);
+      if (sets.length && !confirm(`This part is used in ${sets.map(l => l.name).join(', ')}. Salvage it anyway?`)) return;
+      salvage(+el.dataset.id); closeMenu(); break;
+    }
     case 'retryBoss': travel(state.maxLvl); break;
     case 'toggleFarm': if (state.farm && state.farm === state.lvl) stopFarm(); else startFarm(); break;
     case 'farmAt': startFarm(+el.dataset.lvl); $('modal').hidden = true; break;
@@ -72,12 +75,13 @@ document.addEventListener('click', ev => {
     case 'importSave': {
       let s;
       try { s = parseImport($('saveText').value); } catch (err) { $('saveMsg').textContent = '✖ ' + err.message; return; }
-      if (!confirm(`Replace your current save with this one (drone LV ${s.level}, ${Object.keys(s.parts).length} parts)?`)) return;
+      if (!confirm(`Replace your current save with this one (drone LV ${s.level}, ${s.inv.length} parts in cargo)?`)) return;
       setState(s);
       save();
       location.reload();
       return;
     }
+    case 'salvageBelow': salvageBelow(+el.dataset.r); break;
     case 'upgrade': {
       // Keep the menu open so repeated upgrades are quick.
       const m = $('ctx'), x = parseFloat(m.style.left), y = parseFloat(m.style.top);
@@ -100,7 +104,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('dblclick', ev => {
   const el = ev.target.closest('[data-action="itemMenu"]');
   if (!el) return;
-  equip(el.dataset.id); closeMenu(); hideTip(); renderPanels();
+  equip(+el.dataset.id); closeMenu(); hideTip(); renderPanels();
 });
 document.addEventListener('mouseover', ev => {
   const el = ev.target.closest('[data-action="itemMenu"],[data-action="eqMenu"]');
@@ -119,6 +123,7 @@ document.addEventListener('keydown', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
+  if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
   if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
 });
@@ -155,19 +160,18 @@ function resetGame() {
 window.resetGame = resetGame;
 
 function showOfflineSummary(r) {
-  const name = id => `<span style="color:${TIERS[PARTS[id].tier].color}">${escapeHTML(PARTS[id].name)}</span>`;
+  const best = r.bestKept;
   showModal(`<h2>🛰️ While you were away</h2>
     <p class="muted">Scrappy kept ${r.boss ? `farming ${r.boss.icon} <b>${escapeHTML(r.boss.name)}</b>` : 'scavenging'} for ${fmtTime(r.elapsed)}.</p>
     ${r.farmFailed ? '<p class="muted" style="font-size:12px">⚠️ The farmed boss was too tough to beat in time, so Scrappy farmed the stage before it.</p>' : ''}
     <div class="kv"><span>🎯 Machines destroyed</span><b>${fmt(r.kills)}</b></div>
     <div class="kv"><span>🔩 Scrap collected</span><b>+${fmt(r.scrap)}</b></div>
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
-    ${r.newParts.length ? `<div class="kv"><span>✨ New parts</span><b>${r.newParts.map(name).join(', ')}</b></div>` : ''}
-    ${r.stars.length ? `<div class="kv"><span>⭐ New stars</span><b>${r.stars.map(name).join(', ')}</b></div>` : ''}
-    ${r.copies ? `<div class="kv"><span>📦 Copies toward stars</span><b>${fmt(r.copies)}</b></div>` : ''}
-    ${r.recycled ? `<div class="kv"><span>♻ Copies past ★5 (scrap)</span><b>${fmt(r.recycled)}</b></div>` : ''}
-    ${!r.newParts.length && !r.stars.length && !r.copies && !r.recycled ? '<p class="muted" style="font-size:12px">No parts this time — they are rare.</p>' : ''}
-    ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}`);
+    <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
+    ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
+    ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}
+    ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}
+    ${r.found > r.kept ? '<p class="muted" style="font-size:12px">The rest was salvaged for scrap.</p>' : ''}`);
 }
 
 function start() {

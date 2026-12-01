@@ -1,4 +1,4 @@
-// Persistent game state, save/load and export/import.
+// Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
 import { LOADOUT_COUNT } from './data.js';
@@ -6,10 +6,7 @@ import { LOADOUT_COUNT } from './data.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 4;
-// Saves older than this are not migrated: the game starts fresh (the old save is kept in BACKUP_KEY).
-// v4 = named parts (Phase 3). Hard reset decided 2026-12-01 — the game isn't public yet.
-const OLDEST_V = 4;
+export const CURRENT_V = 3;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -27,11 +24,11 @@ export function newState() {
     maxLvl: 1,       // highest unlocked stage
     kills: 0,
     autoAdvance: true,
-    parts: {},       // owned parts: part id → { stars, copies (toward the next star), up (upgrades) }
-    equipped: emptyParts(),       // slot → part id
-    dry: 0,                       // normal kills since the last part drop (bad-luck protection)
-    pity: {},                     // zone index → boss kills since that boss's last Precursor
-    loadouts: newLoadouts(),      // each: { name, parts: slot → part id, trigger }
+    autoSalvage: 0,  // salvage drops with rarity index below this
+    equipped: emptyParts(),
+    inv: [],
+    nextId: 1,
+    loadouts: newLoadouts(),
     activeLoadout: null,          // index of the last loadout applied, or null
     wall: { lvl: 0, fails: 0 },   // consecutive deaths / boss escapes at one stage
     farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
@@ -40,7 +37,7 @@ export function newState() {
     bossKills: 0,
     bossEscapes: 0,
     deaths: 0,
-    partDrops: 0,                 // every part drop, new or copy
+    salvaged: 0,
     playTime: 0,
     fx: true,
     musicVol: 0.5,
@@ -54,24 +51,39 @@ export let state = newState();
 
 export function setState(s) { state = s; }
 
-// Turn any parsed save object into a complete current-version state. Throws on garbage and on saves
-// from before OLDEST_V (load() then starts fresh; import shows the message).
+// ---- Migrations: MIGRATIONS[n] upgrades a v-n save to v-(n+1). Never edit a shipped step. ----
+const MIGRATIONS = {
+  // v2: loadouts, wall tracking, boss escapes. All new top-level fields — defaults fill them in,
+  // this step only exists so the chain is explicit.
+  1: s => { s.loadouts = newLoadouts(); s.activeLoadout = null; },
+  // v3: farm mode + per-boss mastery. Per-boss kills weren't tracked before, so every boss the
+  // save has already beaten starts at 1 kill (mastery tier I).
+  2: s => {
+    s.farm = 0;
+    s.mastery = {};
+    for (let z = 0; z < 5; z++) if ((s.maxLvl || 1) > (z + 1) * 10) s.mastery[z] = 1;
+  },
+};
+
+// Turn any parsed save object into a complete current-version state. Throws on garbage.
 export function migrate(data) {
-  if (!data || typeof data !== 'object' || typeof data.v !== 'number' || !data.equipped || typeof data.equipped !== 'object') {
+  if (!data || typeof data !== 'object' || typeof data.v !== 'number' || !Array.isArray(data.inv) ||
+      !data.equipped || typeof data.equipped !== 'object') {
     throw new Error('This does not look like a Salvage Drone save.');
   }
   if (data.v > CURRENT_V) throw new Error('This save is from a newer version of the game.');
-  if (data.v < OLDEST_V) throw new Error('This save is from before named parts and can no longer be loaded.');
+  for (let v = data.v; v < CURRENT_V; v++) {
+    MIGRATIONS[v](data);
+    data.v = v + 1;
+  }
   const s = Object.assign(newState(), data);
   s.equipped = Object.assign(emptyParts(), data.equipped);
-  s.parts = Object.assign({}, data.parts);
   s.loadouts = newLoadouts().map((d, i) => {
     const l = data.loadouts && data.loadouts[i];
     return l ? { ...d, ...l, parts: Object.assign(emptyParts(), l.parts) } : d;
   });
   s.wall = Object.assign({ lvl: 0, fails: 0 }, data.wall);
   s.mastery = Object.assign({}, data.mastery);
-  s.pity = Object.assign({}, data.pity);
   return s;
 }
 
@@ -86,9 +98,8 @@ export function load() {
   if (!raw) return false;
   try {
     const data = JSON.parse(raw);
-    if (typeof data.v === 'number' && data.v < OLDEST_V) {
+    if (typeof data.v === 'number' && data.v < CURRENT_V) {
       try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) { /* ignore */ }
-      return false;    // pre-named-parts save: start fresh
     }
     state = migrate(data);
     return true;

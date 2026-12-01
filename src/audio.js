@@ -178,13 +178,12 @@ const sfxLevelUp = () => sfx('levelUp', 0.5, t => {
   [0, 4, 7, 12, 16].forEach((n, i) => tone({ t: t + i * 0.07, type: 'square', f0: mtof(72 + n), dur: 0.22, peak: 0.08, filter: 4000, send: 0.35 }));
   tone({ t: t + 0.35, type: 'triangle', f0: mtof(84), dur: 0.5, peak: 0.12, send: 0.4 });
 });
-// Every part drop chimes; new parts and new stars get a sparkle that grows with the tier.
-const sfxLoot = (it, kind) => sfx('loot', 0.08, t => {
-  const base = 78 + it.tier * 3;
+const sfxLoot = it => sfx('loot', 0.08, t => {
+  const base = 76 + it.r * 2;
   tone({ t, type: 'triangle', f0: mtof(base), dur: 0.08, peak: 0.12 });
   tone({ t: t + 0.06, type: 'triangle', f0: mtof(base + 7), dur: 0.12, peak: 0.12, send: 0.2 });
-  if (kind === 'new' || kind === 'star') {
-    const notes = it.tier >= 3 ? [12, 16, 19, 24, 28] : it.tier >= 2 ? [12, 16, 19, 24] : [12, 19];
+  if (it.r >= 3) {   // Military and up get a sparkle
+    const notes = it.r >= 5 ? [12, 16, 19, 24, 28] : it.r >= 4 ? [12, 16, 19, 24] : [12, 19];
     notes.forEach((n, i) => tone({ t: t + 0.14 + i * 0.06, type: 'sine', f0: mtof(base + n), dur: 0.35, peak: 0.09, send: 0.5 }));
   }
 });

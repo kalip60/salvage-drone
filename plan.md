@@ -13,7 +13,7 @@ a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
 Phase 2 (Dec 2026) added: boss signature parts, boss mastery, farm mode (online and offline),
 a farming bot with a gate report, and a retune. An active full run is ~2 h and its gates are broken
-by better parts, not levels. Next: named parts (Phase 3), then the Outpost (Phase 4).
+by better parts, not levels. Next: the Outpost (Phase 3) as a scrap sink.
 
 ---
 
@@ -223,206 +223,14 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 ### Still open (step 6, optional)
 
 - Boss traits (armored / regenerating / hits hard), mid-zone elites at stage 5, set bonuses.
-- Re-forge to raise an old part's item level — now part of Phase 3 (named parts).
+- Re-forge (Outpost Workshop) to raise an old signature part's item level — see Phase 3.
 
 ### Decisions
 
 - ✔️ Signature parts are **fixed named items** with fixed perks (not random affixes). *(2026-12-01)*
 - ✔️ Signature parts stay relevant via upgrades for now; Re-forge comes with the Outpost. *(2026-12-01)*
 
-## Phase 3 — Named parts: fewer drops, each one memorable
-
-**Decided (2026-12-01).** Gear should be memorable: getting a part should feel like an event. To
-balance far fewer drops, drone levels come faster and matter more. Inspired by Super Turtle Idle, where
-gear pieces are fixed named items that you level up and register in an Armory for permanent bonuses.
-
-### Why
-
-Measured with `tools/sim.mjs` (active, seed 1): a full ~2h10m run **keeps 515 parts, 144 of them
-Precursor** (the top tier) plus 103 boss signature parts, and equips only ~20. Rarity, item level and
-stats are all rolled, and better rarities get likelier every zone, so a Precursor is just the baseline
-and almost every drop is scrap waiting to happen.
-
-### The part
-
-About **40 hand-made parts**: 1–2 per normal enemy, 2–3 per boss. A part is the same item every time
-it drops, except for its affix rolls.
-
-| Layer | Fixed or rolled | Job |
-|---|---|---|
-| Name + flavor line | Fixed | Makes it memorable |
-| Tier | Fixed | How special it is (replaces the rarity roll) |
-| Base stats (by slot) | Fixed, scale with item level | The slot's role (arm = ATK, chassis = HP/DEF…) |
-| Signature effect | Fixed, grows with stars | The reason you want *this* part |
-| Affixes | Rolled per copy, 1–3, **all different on one part** | Your copy vs. another copy |
-
-Power split: base stats ~60%, affixes ~40%. A great roll is noticeable but never beats the right part.
-
-Example:
-
-> **Leviathan Coil** · 🔋 Core · Precursor — *"Static builds in the deep."*
-> Effect: every 5 s, discharge for 150% ATK as ⚡ Electric (every 3.5 s at ★5)
-> +12% Atk Speed · +3 Regen *(fixed)*
-> ▸ +18% damage vs bosses · ▸ Crits deal +40% damage *(rolled)*
-
-More example parts (one per kind of effect):
-- **Gnawed Wire** (Rust Rat, Salvaged sensor). *"Still sparks. Sometimes."* 5% on hit: stun 0.5 s.
-- **Rotary Deck** (Lawnmower Warlord, chassis). *"It never stopped mowing."* Each hit you take adds a
-  Shred stack to the attacker (+3% damage taken, max 10).
-- **Clearance Tag** (Mall-Cop Bot, utility). *"Everything must go."* +25% scrap; first kill each stage pays double.
-- **Naughty List** (Santa-Tron, utility). *"He checked it twice."* A boss that escaped you takes +20% next time.
-- **sudo Shell** (Root Process, chassis). *"Permission denied."* Blocks the first hit of every fight.
-- **Half-Life Lens** (The Meltdown, sensor). *"It decays. So do they."* Crits apply Decay: 2% of max HP/s for 3 s.
-
-### Tiers (fixed per part)
-
-| Tier | Color | Count | Source | Affix cap | Effect style |
-|---|---|---|---|---|---|
-| Salvaged | Gray | ~16 | Normal enemies, often | 1 | Simple proc ("5% stun") |
-| Mil-Spec | Blue | ~12 | Normal enemies (rarely), bosses | 2 | Stacks and statuses |
-| Prototype | Purple | ~8 | Bosses | 3 | Combos ("Shocked enemies take…") |
-| Precursor | Gold | ~5, one per boss | Its boss only, 1–3% | 3 + one from a Precursor-only pool | Breaks a rule |
-
-Tier also sets the power budget and how many copies stars need (Precursor needs half as many).
-
-**Showing the tier**
-- Drop: a light beam in the tier's color rises from the wreck, plus a sound sting per tier. Precursor
-  adds a short fanfare, a moment of slow motion and a screen flash.
-- First-ever drop of any part: a **reveal card** (art, flavor line, effect) before you equip it.
-- Card frames by tier; Precursor gets an animated gold border. Equipped slots show a tier gem.
-- Prototype and Precursor parts change the drone's art (glowing core, arm particle trail).
-- Precursor parts get a longer lore entry (a terminal log about what the part was before the fall).
-
-### Stars (copies)
-
-- The first drop of a part is always a reveal, never a copy. Later drops are copies.
-- Copies per star: ★2/★3/★4/★5 take **1/2/3/4** (10 for ★5); Precursor needs half.
-- Stars raise the effect's strength (not just stats) and unlock affix slots: a fresh drop has **1 affix**,
-  ★3 unlocks the 2nd, ★5 the 3rd (up to the tier's cap). A new slot rolls immediately and the result
-  arrives as a crate, so you can keep the part as it was.
-- Copies after ★5 become scrap, with a small chance of a reroll token.
-
-### Crates (undecided copies)
-
-A copy is a decision: keep your current affixes or take the new ones. Either way the other copy adds a star.
-- **Watching:** a swap card shows the two side by side.
-- **Idle or offline:** the copy goes to the **Unopened crates shelf (5 slots)**. Crates wait forever.
-- A copy whose rolls are all worse than yours skips the shelf and just adds a star.
-- Shelf full: keep whichever copy has the higher average roll quality, star the other, log it.
-- Offline progress fills the shelf, then applies the full-shelf rule. Welcome-back shows "3 crates waiting".
-
-### Affixes
-
-- Every affix shows a **roll-quality bar** (where it landed in its range); top-range rolls get a gold sparkle.
-- Common affixes are flat (+ATK, +HP…). Rarer ones change fights: +30% vs enemies above 80% HP,
-  +2% ATK per second in a fight, on crit gain a 1 s shield, first hit on a boss stuns 1 s,
-  +X% per damage type across your loadouts.
-- **Zone-themed affix pools:** Metro rolls ⚡/water affixes, Mall rolls "sale" ones (+scrap, +loot),
-  Server Farm rolls proc/glitch ones.
-- **Lock and reroll:** scrap + one copy rerolls one affix, keeping the rest.
-
-### Item level and re-forge
-
-- Item level is fixed by the part's source: its stage, or boss stage +6 (`BOSS_ILVL`).
-- **Re-forge** raises a part's item level for scrap. Caps: never above your highest cleared boss
-  level, and raising a part past its own zone needs ★3. (Moves Re-forge here from the Outpost.)
-
-### Collection
-
-- A parts collection with one entry per part; it replaces the cargo hold.
-- Parts you don't own show as silhouettes in their tier frame with a hint:
-  *"??? · Precursor · something deep in the Flooded Metro."*
-- Completion per zone and per tier ("Precursor 1/5").
-- Small permanent bonus for owning each part and for taking it to ★5; a bigger one for a full zone set.
-
-### Drops, scrap and levels
-
-- Target: **one part drop every 3–5 min of active play** (~30–40 part moments in a full run instead of 515),
-  with bad-luck protection. Precursor: 1–3% per kill of its boss, guaranteed by 40 kills.
-- Mastery tiers raise the Precursor chance (replaces raising boss rarity odds).
-- No more salvaging most drops, so kills give **×2–3 scrap**. The sim checks this against upgrade + re-forge costs.
-- **Faster, stronger levels:** starting points to tune with the sim are drone growth `1.05` → ~`1.10`
-  per level and `xpNeeded` ×1.2 → ~×1.12 per level, so a level-up arrives every minute or two.
-- Gates stay gear-gated by **what parts do**, not stat totals: a boss resists everything but one damage
-  type, or needs a chain or boss-timer effect. Levels get you to the gate; the right part gets you through.
-
-### Effects in combat
-
-Today's perks are passive percentages. Signature effects and conditional affixes need a small effect
-system in `sim.js`: hooks for on-hit, on-crit, on-hurt, fight-start and a timed pulse, plus stacks and
-statuses. First statuses: **Shock, Burn, Corrode, Stun** (Jam and Decay later). Enemies don't get
-effects yet (that's step 6's boss traits). After this, a new part is just data in `data.js`.
-
-### Removed
-
-Random rarity rolls, the 6-rarity table (→ 4 fixed tiers), the 30-slot cargo hold, auto-salvage,
-"Salvage below", the cargo-full alert, `itemScore`'s ▲ hint (replaced by the swap card). Loadouts stay.
-
-### Migration
-
-Hard reset (save v4) — the game isn't public yet. Boss signature parts become each boss's Prototype and
-Precursor parts.
-
-### Build order
-
-1. ✅ Effect system in `sim.js` (hooks, statuses) with the existing signature perks moved onto it.
-   - `EFFECTS` (data.js) replaces `PERKS`. Hooks: `stats`, `dealMult`, `takenMult`, `onHit`, `onCrit`,
-     `onHurt`, `fightStart`, `pulse`, plus `est` so `fightEstimate` (offline, farm checks, sim bot)
-     counts them. Same-effect values from several parts add up, then the hooks run once.
-   - `STATUSES`: Shock (+20% damage taken, 3s), Burn (DoT, 3s, strongest wins), Corrode (−6% enemy
-     attack per stack, max 5, 6s), Stun (no enemy attacks; half as long on bosses).
-   - Status effects ready for parts: `shockOnHit`, `burnOnHit`, `stunOnCrit`, `corrodeOnHurt`, `discharge` (pulse).
-   - Parts can carry `fx: [{ id, v }]`; signature parts keep their effect via `SIGNATURES[key].effect`.
-   - Enemy plate shows status chips with a timer underline; Burn ticks and discharges float numbers.
-   - `npm test` (tools/test-effects.mjs): 20 checks on statuses, hooks, stacking and estimates.
-   - Simulator results for all three policies are identical to before (no balance change).
-2. ✅ *(draft, for editing)* Part catalog in `src/parts.js`: tiers, parts, affixes and affix pools.
-   - **45 parts**, by tier 17 Salvaged / 17 Mil-Spec / 6 Prototype / 5 Precursor. Each enemy drops 2;
-     each boss 3 (one Precursor). Prototype and Precursor only drop from bosses.
-   - The 10 old signature parts are kept as boss parts (Mower Deck → Rotary Deck, Root Shell → sudo Shell);
-     Abyssal Lens, Naughty List, Kernel Spike and Meltdown Core keep their effects.
-   - Every boss's weakness is on an earlier non-Precursor arm (checked by `npm test`).
-   - Item level by source: enemy parts = the zone's stage 8, boss parts = boss stage + 6.
-   - Tier stat multipliers 1.2 / 1.8 / 2.5 / 3.4 (vs. 1.0–4.5 for the old rarities) — tune in step 7.
-   - 24 affixes + 4 elite (Precursor-only) affixes; per-zone theme weights on top of a shared pool.
-   - New effects: `critAdd spdAdd scrapAdd findAdd xpAdd regenPct freshDmg executeDmg rampAtk stunOnHit
-     corrodeOnHit burnOnCrit statusDur shockPulse thorns repairPulse firstBlock lastStand allWeak thirdCrit`.
-     New hooks: `incoming` (block) and `lethal` (last stand); fight state on the enemy (`age`, `fight`).
-   - Not used by the game yet — step 3 swaps drops over.
-3. ✅ Drops: one table per enemy/boss, first-drop reveal, stars, bad-luck protection; remove cargo and salvage.
-   - Save **v4**, hard reset: older saves are backed up and ignored (no migration). `state.parts`
-     (id → stars, copies, up), `state.equipped` / loadouts hold part ids, `state.dry`, `state.pity`.
-   - Drops (parts.js): normal 1.5% × Loot Find, guaranteed after 120 dry kills (Salvaged 3 : Mil-Spec 1);
-     bosses 12% × Loot Find (Mil-Spec 2 : Prototype 1) + Precursor 1–3% by mastery, guaranteed by kill 40.
-   - Stars: +15% effect per star; copies past ★5 → 3× kill scrap.
-   - **Level curve moved up from step 7** — with rare drops the run took 5½ h+ or didn't finish:
-     drone HP/ATK growth `1.05` → `1.10`, `xpNeeded` ×1.2 → ×1.12.
-   - Measured (seed 1, 48 h cap): active **2h31m** (seeds 2–3: 2h05m, 1h52m), one drop per 2½–4 min,
-     31–43 drops, 14–20 of 45 parts found; idle **9h51m** (was: not in 48 h); returning **12h08m**
-     (was 16–20 h). 1–3 gates per run are now broken by levels alone — revisit in step 7.
-   - UI: Parts panel (owned parts, ✔ equipped, ★), reveal card for first drops (queued; offline finds
-     go to the welcome-back list), loot table per enemy with ??? for unfound parts and both
-     bad-luck counters, farm hint names the arm to hunt. `npm test`: 45 checks.
-4. Affixes with roll quality, crates shelf and swap card, offline crate handling.
-5. Collection screen with silhouettes and bonuses; tier presentation (beams, stings, frames, drone art).
-6. Re-forge and lock/reroll.
-7. Retune with the sim: drop pacing, scrap income, level curve, gates still broken by parts.
-
-### Later
-
-- **Overclocked copies** (~2%): one extra strong affix plus a drawback, name turns red.
-- Jam and Decay statuses; enemy statuses with boss traits.
-
-### Decisions
-
-- ✔️ Parts are **fixed named items** with a fixed tier, base stats and effect, plus **rolled affixes**
-  (unique per part). Replaces Phase 2's "fixed perks, no random affixes". *(2026-12-01)*
-- ✔️ Tiers are fixed per part; no rarity roll. 4 tiers. *(2026-12-01)*
-- ✔️ Option B: fixed item level by source + capped re-forge (not stats scaling with drone level). *(2026-12-01)*
-- ✔️ Idle copies go to a 5-slot Unopened crates shelf. *(2026-12-01)*
-- ✔️ The open-question defaults above are accepted as listed. *(2026-12-01)*
-
-## Phase 4 — Outpost (scrap sink)
+## Phase 3 — Outpost (scrap sink)
 
 Late-game scrap piles up with nothing to buy. Buildings fix that.
 
@@ -432,13 +240,13 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
 | Armor Bay | +HP% / +DEF% | |
 | Generator | +Atk speed | |
 | Scrap Magnet | +Scrap% & passive scrap/sec | makes offline feel better |
-| Recycler | ~~salvage gives more; crafting 3 → 1 of next rarity~~ — superseded by Phase 3 (no salvage, fixed tiers); rethink | |
-| Workshop | home for Phase 3's re-forge and lock/reroll | |
-| Comms Tower | unlocks Expeditions (Phase 6) | |
+| Recycler | salvage gives more; unlock **crafting** (3 → 1 of next rarity) | |
+| Workshop | reroll a part's damage type / one stat | strong decision tool |
+| Comms Tower | unlocks Expeditions (Phase 5) | |
 
-- Re-forge moved to Phase 3 (named parts); the Workshop can house it later.
+- **Workshop → Re-forge:** raise an older part's item level for scrap (keeps boss signature parts useful).
 
-## Phase 5 — Hydroponics (the heart of the theme)
+## Phase 4 — Hydroponics (the heart of the theme)
 
 "Keep the last plants on Earth alive." Slow, permanent progress — the long-term emotional anchor.
 
@@ -448,16 +256,16 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
   Server Ivy, Glow Bloom…).
 - **Mutations:** adjacent plots of different species have a chance to cross into a hybrid seed.
   Collectible "seed book" with silhouettes for undiscovered ones — great completionist hook.
-- Plants need **water/power** produced by the outpost → ties Phase 4 and 5 together.
+- Plants need **water/power** produced by the outpost → ties Phase 3 and 4 together.
 
-## Phase 6 — Expeditions & crafting materials
+## Phase 5 — Expeditions & crafting materials
 
 - Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.
 - Return with materials: Copper, Coolant, Rare Earth, Data Shards, Seeds.
 - Materials feed crafting at the Recycler/Workshop and outpost upgrades.
 - Good "check back in 2 hours" loop for idle players.
 
-## Phase 7 — Content & endgame
+## Phase 6 — Content & endgame
 
 - **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … — each new zone extends the
   full run and needs its own gates and boss signature parts.
@@ -488,7 +296,7 @@ become normal unlocks instead.
 - **Radio:** occasional transmissions from other surviving drones; choose to reply → small events.
 - **Overclock:** active ability — 10 s of double speed, then a cooldown/overheat. Rewards attention
   without punishing idling.
-- ~~**Part affixes:** "of the Leviathan" (+% vs bosses), "Leaky" (corrosive DoT) — Diablo-lite.~~ → Phase 3.
+- **Part affixes:** "of the Leviathan" (+% vs bosses), "Leaky" (corrosive DoT) — Diablo-lite.
 - **Sound:** subtle synth bleeps for hits/crits/loot, off by default.
 
 ## Tech notes
@@ -503,10 +311,9 @@ become normal unlocks instead.
 
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, elites, set bonuses — open)
-3. Phase 3: Named parts (fewer, memorable drops; faster levels)
-4. Phase 4: Outpost (3–4 buildings)
-5. Phase 5: Hydroponics
-6. Re-balance with the sim after each phase, then Phase 6/7 content
+3. Phase 3: Outpost (3–4 buildings, incl. Workshop re-forge)
+4. Phase 4: Hydroponics
+5. Re-balance with the sim after each phase, then Phase 5/6 content
 
 ## Open questions for us
 

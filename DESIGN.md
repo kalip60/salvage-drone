@@ -165,7 +165,12 @@ about parts, never raw stats.
   per hit, stacking), heal on kill, Loot Find, attack speed after a crit, or crit damage. Strength runs
   from half at item level 1 to full at your best item level (re-forging restores it); the same plant on
   two parts counts once. A new graft replaces the old; signature parts have no socket; grafted parts
-  can't be fused or bulk-salvaged. The plant grows on the drone where that part sits.
+  can't be fused or bulk-salvaged. The plant grows on the drone where that part sits. The same perk
+  from two grafts counts once (the strongest).
+- **Mutations + seed book** (plan 5.3): harvesting a plant rolls 12% per planted neighbour of another
+  species (pollen arcs show the pairs) for one hybrid seed. Ten hybrids, one per pair; they grow 2.5×
+  both parents' time, can't cross again, and graft both parents' perks at 60%. The 📗 seed book lists
+  every plant and hybrid (silhouettes with hints until found) and gives +0.3% Scrap Gain per entry.
 
 - **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
   level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
@@ -191,7 +196,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Hydroponics:** greenhouse (5.1) and grafting (5.2) shipped; next: mutations and a seed book, building levels, Vault G (plan Phase 5).
+- **Hydroponics:** greenhouse (5.1), grafting (5.2), mutations and the seed book (5.3) shipped; next: building levels, nutrients, Vault G (plan Phase 5).
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.

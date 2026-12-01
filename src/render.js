@@ -7,7 +7,8 @@ import {
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
-  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress, GRAFT, GRAFT_SAP, GRAFT_MIN, graftable, graftValue, graftPower,
+  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
+  BASE_SEEDS, isHybrid, canCross, hybridOf, TROUGH_NB, MUT_CHANCE, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -17,7 +18,7 @@ import {
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
-import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG } from './greenhouse.js';
+import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { $, fmt, fmtTime } from './util.js';
@@ -57,7 +58,7 @@ function statLines(it, compareTo) {
     html += `<div><span class="muted">${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span><span>${fmtStat(k, st[k])}${delta}</span></div>`;
   }
   if (it.sig) html += `<div class="perk">${perkText(it.sig)}</div>`;
-  if (it.graft) html += `<div class="perk graft" style="--gc:${SEEDS[it.graft].color}">${SEEDS[it.graft].icon} ${GRAFT[it.graft].text(graftValue(it, state))}</div>`;
+  if (it.graft) html += `<div class="perk graft" style="--gc:${SEEDS[it.graft].color}">${SEEDS[it.graft].icon} ${graftText(it, state)}</div>`;
   return html;
 }
 const perkText = key => { const g = SIGNATURES[key]; return `✦ ${PERKS[g.perk].text(g.value)}`; };
@@ -656,7 +657,8 @@ export function statsModal() {
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
-    ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Grafts', fmt(state.workshop.grafts || 0)]] : []),
+    ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Hybrids crossed', fmt(state.hydro.hybrids || 0)],
+      ['Seed book', `${state.hydro.found.length} / ${Object.keys(SEEDS).length}`], ['Grafts', fmt(state.workshop.grafts || 0)]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Parts fused', fmt(state.workshop.fused)],
@@ -944,7 +946,8 @@ function refreshGreenhouse(view, enter) {
     setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}">
       <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel)}
         <button class="op-hud gh-back" data-action="opBack" title="Back to the Outpost (Esc)">◀ Outpost</button>
-        <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div></div></div>
+        <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div>
+        <button class="op-hud gh-bookbtn" data-action="ghBook" title="Every species and hybrid found">📗 Seed book <b id="ghBookN"></b></button></div></div>
       <div class="gh-bottom"><div class="panel gh-tray" id="ghTray"></div><div class="panel gh-store" id="ghStore"></div></div>
     </div>`);
   }
@@ -956,7 +959,7 @@ function refreshGreenhouse(view, enter) {
     const grew = ui.ghSeen ? now.map((k, i) => !!k && k !== ui.ghSeen[i]) : [];
     ui.ghSeen = now;
     ui.ghPlotsKey = key;
-    $('ghPlots').innerHTML = plotsSVG(h.troughs, sel, grew);
+    $('ghPlots').innerHTML = plotsSVG(h.troughs, sel, grew, h.found);
     $('ghScrappy').style.transform = scrappyAt(sel);
     const t = h.troughs[sel];
     $('ghMist').style.display = t && plantStage(t) < 4 ? '' : 'none';
@@ -974,6 +977,37 @@ function refreshGreenhouse(view, enter) {
     fill.style.width = Math.min(100, p * 100) + '%';
   }
   if (ui.ghFx) { ghHarvestFx(ui.ghFx, calm); ui.ghFx = null; }
+  const bn = $('ghBookN');
+  if (bn) bn.textContent = `${h.found.length}/${Object.keys(SEEDS).length}`;
+  if (ui.ghFound) { showModal(ghFoundHTML(ui.ghFound)); ui.ghFound = null; }
+}
+on('hybrid', (k, first) => { if (first) ui.ghFound = k; });
+// A new hybrid: its silhouette fills in with colour.
+function ghFoundHTML(k) {
+  const S = SEEDS[k], [a, b] = S.parents;
+  return `<div class="gh-found"><svg width="0" height="0" style="position:absolute">${GH_DEFS}</svg>
+    <div class="gh-kick">🧬 New hybrid</div>${bookPlantSVG(k)}<h2>${S.name}</h2>
+    <p class="muted">${SEEDS[a].icon} ${SEEDS[a].name} × ${SEEDS[b].icon} ${SEEDS[b].name} · grows in ${fmtTime(S.grow)}</p>
+    <p>Graft: <b class="gh-hy">${S.perk}</b> <span class="muted">(both at ${Math.round(HYBRID_GRAFT * 100)}%)</span></p>
+    <p class="muted ws-note">Added to the 📗 seed book: +${BOOK_SCRAP}% Scrap Gain.</p></div>`;
+}
+// The seed book (plan 5.3): every species and hybrid, found ones drawn, the rest as silhouettes with a hint.
+export function bookModal() {
+  const h = state.hydro, all = Object.keys(SEEDS);
+  const card = k => {
+    const S = SEEDS[k], got = h.found.includes(k), hy = isHybrid(k);
+    const hint = hy ? S.hint : `Drops in ${ZONES[S.zone].icon} ${ZONES[S.zone].name}`;
+    return `<div class="gh-card${got ? '' : ' unk'}${hy ? ' hyb' : ''}" title="${escapeAttr(got ? `${S.name}: ${S.perk}` : hint)}">
+      ${bookPlantSVG(k)}<span class="nm">${got ? `${S.icon} ${S.name}` : '???'}</span><span class="ds">${got ? S.perk : hint}</span></div>`;
+  };
+  const vault = '<div class="gh-card vault" title="Beat The Meltdown to open Vault G"><div class="lock">🔒</div><span class="nm">Vault G</span><span class="ds">Beat The Meltdown</span></div>';
+  showModal(`<svg width="0" height="0" style="position:absolute">${GH_DEFS}</svg>
+    <h2>📗 Seed book</h2>
+    <p class="muted">${h.found.length} of ${all.length} found · each one adds <b>+${BOOK_SCRAP}%</b> Scrap Gain (now +${fmt(bookScrap(state))}%).
+      Cross two different plants in neighbouring troughs to find hybrids.</p>
+    <div class="ws-label">Plants</div><div class="gh-book">${BASE_SEEDS.map(card).join('')}</div>
+    <div class="ws-label">Hybrids</div><div class="gh-book">${all.filter(isHybrid).map(card).join('')}</div>
+    <div class="ws-label">Vault G</div><div class="gh-book">${vault.repeat(3)}</div>`, 'book-box');
 }
 // Sap droplets arc from the trough to its jar, and the jar bumps as they land.
 function ghHarvestFx({ i, sp, n }, calm) {
@@ -999,10 +1033,21 @@ function ghTrayHTML(sel) {
         : '<span class="muted">No seeds in the pouch. A harvest gives the seed back, sometimes a spare.</span>'}</div>`;
   }
   const S = SEEDS[t.sp], st = plantStage(t), z = ZONES[S.zone];
-  return `<h3>${S.icon} ${S.name} <span class="gh-zone">${z.icon} ${z.name}</span></h3>
+  const from = isHybrid(t.sp) ? `🧬 ${S.parents.map(p => SEEDS[p].name).join(' × ')}` : `${z.icon} ${z.name}`;
+  // Cross odds with each neighbour (plan 5.3)
+  const cross = isHybrid(t.sp) ? '<div class="muted">Hybrids don\'t cross again.</div>'
+    : TROUGH_NB.filter(p => p.includes(sel)).map(p => {
+      const o = h.troughs[p[0] === sel ? p[1] : p[0]], j = p[0] === sel ? p[1] : p[0];
+      if (!o) return `<div class="muted">Trough 0${j + 1} is empty</div>`;
+      if (!canCross(t.sp, o.sp)) return `<div class="muted">${SEEDS[o.sp].icon} ${SEEDS[o.sp].name}: ${o.sp === t.sp ? 'same plant' : 'a hybrid'}, no cross</div>`;
+      const k = hybridOf(t.sp, o.sp);
+      return `<div class="gh-x">🧬 ${Math.round(MUT_CHANCE * 100)}% with ${SEEDS[o.sp].icon} ${SEEDS[o.sp].name} → ${h.found.includes(k) ? SEEDS[k].name : '???'}</div>`;
+    }).join('');
+  return `<h3>${S.icon} ${S.name} <span class="gh-zone">${from}</span></h3>
     <p class="gh-sub">${STAGE_NAMES[st]} · <span id="ghLeft"></span></p>
     <div class="gh-bar"><div class="fill${st >= 4 ? ' ready' : ''}" id="ghFill"></div></div>
     <p class="gh-perk">Its sap will graft <b>${S.perk}</b> onto a part <span class="muted">· 🛠️ Workshop → 🌿 Graft</span></p>
+    <div class="gh-cross"><span class="muted">On harvest it may cross with its neighbours:</span>${cross}</div>
     <div class="gh-row">${st >= 4 ? `<button class="primary" data-action="ghHarvest" data-i="${sel}">🌿 Harvest</button>` : ''}
       <button class="ghost mini gh-dig" data-action="ghDig" data-i="${sel}">Dig up (keep the seed)</button></div>`;
 }
@@ -1123,19 +1168,19 @@ function workshopHTML() {
   if (hydroOpen(state)) {
     if (!graftable(sel)) graftCard = act('🌿 Graft', '', '<p class="muted ws-note">Signature parts have no graft socket.</p>', true);
     else {
-      const found = Object.keys(GRAFT).filter(sp => state.hydro.found.includes(sp));
+      const found = Object.keys(SEEDS).filter(sp => state.hydro.found.includes(sp));
       const pct = Math.round(graftPower(sel, state) * 100), cap = reforgeCap(state);
       const opt = sp => {
         const have = state.hydro.sap[sp] || 0, cur = sel.graft === sp, short = have < GRAFT_SAP;
         return `<button class="ws-graft${cur ? ' cur' : ''}" style="--gc:${SEEDS[sp].color}" data-action="wsGraft" data-id="${sel.id}" data-sp="${sp}" ${cur || short ? 'disabled' : ''}>
           <span class="wg-name">${SEEDS[sp].icon} ${SEEDS[sp].name}${cur ? ' <span class="muted">· grafted</span>' : ''}</span>
-          <span class="wg-perk">${GRAFT[sp].text(graftValue(sel, state, sp))}</span>
+          <span class="wg-perk">${graftText(sel, state, sp)}</span>
           <span class="wg-cost${short ? ' short' : ''}">🧴 ${GRAFT_SAP} sap · you have ${have}</span></button>`;
       };
       graftCard = act('🌿 Graft', '', `${sel.graft ? '' : '<p class="muted ws-note">No graft yet — pick a plant to grow into this part.</p>'}
         ${found.length ? `<div class="ws-grafts">${found.map(opt).join('')}</div>` : '<p class="muted ws-note">Find seeds and harvest sap in the greenhouse first.</p>'}
         <p class="muted ws-note">Strength follows item level: <b>${pct}%</b> at L${sel.lvl}${sel.lvl < cap ? ` (full at L${cap} — re-forge it)` : ' (full)'}.
-        One graft per part; a new one replaces it. The same plant on two parts counts once (the stronger).</p>`);
+        One graft per part; a new one replaces it. The same perk from two grafts counts once (the stronger); a 🧬 hybrid carries both its parents' perks at ${Math.round(HYBRID_GRAFT * 100)}%.</p>`);
     }
   }
 

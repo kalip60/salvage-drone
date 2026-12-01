@@ -14,7 +14,7 @@ const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
 
-export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [] });
+export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0 });
 
 export function newState() {
   return {
@@ -199,6 +199,7 @@ export function migrate(data) {
       return t && SEEDS[t.sp] && Number.isFinite(+t.age) ? { sp: t.sp, age: Math.max(0, +t.age) } : null;
     }),
     seeds: counts(hd.seeds), sap: counts(hd.sap), harvests: Math.max(0, Math.floor(+hd.harvests || 0)),
+    hybrids: Math.max(0, Math.floor(+hd.hybrids || 0)),
   };
   // Species ever found (first-find log lines); saves from before 5.2 count what they hold.
   const h = s.hydro, held = [...Object.keys(h.seeds), ...Object.keys(h.sap), ...h.troughs.filter(Boolean).map(t => t.sp)];

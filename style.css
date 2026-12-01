@@ -1472,3 +1472,31 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 .wg-perk { font-size: 12px; color: var(--text); }
 .wg-cost { font-size: 11px; color: var(--muted); }
 .wg-cost.short { color: var(--bad); }
+
+/* ===== Hydroponics: mutations + seed book (plan 5.3) ===== */
+.gh-pollen { animation: gh-dash 1.6s linear infinite; }
+.gh-bookbtn { top: 10px; right: 10px; cursor: pointer; font-family: var(--head); font-size: 13px; }
+.gh-bookbtn b { color: #c8a2ff; font-family: var(--body); }
+.gh-cross { margin-top: 6px; font-size: 12px; display: grid; gap: 2px; }
+.gh-x { color: #c8a2ff; }
+.gh-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.gh-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 6px 8px; border-radius: 8px; text-align: center;
+  border: 1px solid var(--edge); background: radial-gradient(ellipse at 50% 80%, #4a3626 0, #241a12 72%); font-size: 11px; line-height: 1.2;
+}
+.gh-card svg { width: 100%; height: 64px; }
+.gh-card .nm { font-weight: 700; font-size: 12px; }
+.gh-card .ds { color: var(--muted); }
+.gh-card.unk svg { filter: brightness(0); opacity: .7; }
+.gh-card.unk .nm { color: var(--muted); }
+.gh-card.hyb { border-color: #6a54a0; }
+.gh-card.vault { background: radial-gradient(ellipse at 50% 70%, #3a1414 0, #160b0b 75%); border-color: #6e2510; }
+.gh-card.vault .nm { color: #ff8a6a; }
+.gh-card .lock { height: 64px; display: grid; place-items: center; font-size: 26px; }
+.gh-found { text-align: center; }
+.gh-found .gh-kick { font: 13px var(--head); letter-spacing: 1px; color: #c8a2ff; text-transform: uppercase; }
+.gh-found svg { width: 100%; max-width: 320px; height: 150px; animation: gh-reveal 1.4s ease-out both; }
+@keyframes gh-reveal { 0%, 30% { filter: brightness(0); } 100% { filter: none; } }
+.gh-found h2 { margin: 4px 0; }
+.gh-hy { color: #c8a2ff; }
+.modalbox.book-box { width: min(760px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }

@@ -258,10 +258,14 @@ const SPRIG = {
     + [0, 72, 144, 216, 288].map(a => gLeaf(0, -12, 6, 2.6, a, '#d8ff5e')).join('') + `<circle class="d-glow" cx="0" cy="-12" r="2" fill="#fff6c8" stroke="${DK}" stroke-width="1"/>`,
 };
 const GRAFT_AT = { chassis: [38, 19, -8, 1.3], sensor: [84, 18, 10, 1.15], utility: [15, 45, -10, 1.05], core: [74, 94, 180, 1], arm: [108, 58, 0, 1.05] };
+// A hybrid (key 'a+b', plan 5.3) grows a little of both parents.
 const sprig = (slot, sp) => {
-  if (!sp || !SPRIG[sp]) return '';
+  const parts = sp ? sp.split('+').filter(p => SPRIG[p]) : [];
+  if (!parts.length) return '';
   const [x, y, r, k] = GRAFT_AT[slot];
-  return `<g class="d-graft" transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${SPRIG[sp]()}</g>`;
+  const inner = parts.length === 1 ? SPRIG[parts[0]]()
+    : `<g transform="translate(-6 1) scale(.78)">${SPRIG[parts[0]]()}</g><g transform="translate(7 0) scale(.78)">${SPRIG[parts[1]]()}</g>`;
+  return `<g class="d-graft" transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${inner}</g>`;
 };
 
 export function droneSVG(o, uid) {

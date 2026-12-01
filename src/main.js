@@ -16,7 +16,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -130,6 +130,7 @@ document.addEventListener('click', ev => {
     case 'opPeekMenu': opPeek(el.dataset.b, ev.clientX + 4, ev.clientY + 4); return;
     case 'opBuild': startBuild(el.dataset.b); break;
     case 'ghSel': selectTrough(+el.dataset.i); break;
+    case 'ghBook': bookModal(); return;
     case 'ghPlant': plantSeed(+el.dataset.i, el.dataset.sp); break;
     case 'ghHarvest': harvest(+el.dataset.i); break;
     case 'ghDig': {

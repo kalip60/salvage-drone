@@ -235,15 +235,48 @@ export const SEEDS = {
   ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 50 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
   bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Stronger crits' },
 };
-export const seedOfZone = z => Object.keys(SEEDS).find(k => SEEDS[k].zone === z);
+export const BASE_SEEDS = Object.keys(SEEDS);   // the five zone species, in zone order
+export const seedOfZone = z => BASE_SEEDS.find(k => SEEDS[k].zone === z);
+
+// ---- Mutations (plan 5.3): harvesting a plant may cross it with a neighbour of another species ----
+// Troughs neighbour side by side and front to back (2×2). On harvest, each planted neighbour of a
+// different base species rolls MUT_CHANCE; the first hit gives one hybrid seed. Hybrids are species of
+// their own (key 'a+b' in zone order): they grow HYBRID_GROW × both parents' time, can't cross again, and
+// their graft carries both parents' perks at HYBRID_GRAFT strength — two perks in one socket.
+export const TROUGH_NB = [[0, 1], [2, 3], [0, 2], [1, 3]];
+export const MUT_CHANCE = 0.12;
+export const HYBRID_GROW = 2.5;
+export const HYBRID_GRAFT = 0.6;
+export const HYBRID_COLOR = '#c8a2ff';
+export const hybridOf = (a, b) => [a, b].sort((x, y) => BASE_SEEDS.indexOf(x) - BASE_SEEDS.indexOf(y)).join('+');
+export const isHybrid = k => !!(SEEDS[k] && SEEDS[k].parents);
+export const canCross = (a, b) => a !== b && !isHybrid(a) && !isHybrid(b);
+for (const [a, b, name, hint] of [
+  ['moss', 'lotus', 'Rust Lotus', 'something that rusts × something from the water'],
+  ['moss', 'fern', 'Patina Fern', 'something that rusts × something from the shops'],
+  ['moss', 'ivy', 'Copper Ivy', 'something that rusts × something in the wires'],
+  ['moss', 'bloom', 'Ember Moss', 'something that rusts × something that glows'],
+  ['lotus', 'fern', 'Fountain Fern', 'something from the water × something from the shops'],
+  ['lotus', 'ivy', 'Coolant Ivy', 'something from the water × something in the wires'],
+  ['lotus', 'bloom', 'Meltwater Lily', 'something from the water × something that glows'],
+  ['fern', 'ivy', 'Wi-Fern', 'something from the shops × something in the wires'],
+  ['fern', 'bloom', 'Neon Frond', 'something from the shops × something that glows'],
+  ['ivy', 'bloom', 'Core Creeper', 'something in the wires × something that glows'],
+]) {
+  SEEDS[hybridOf(a, b)] = { name, icon: '🧬', parents: [a, b], hint: `Cross ${hint}`, color: HYBRID_COLOR,
+    grow: (SEEDS[a].grow + SEEDS[b].grow) * HYBRID_GROW, perk: `${SEEDS[a].perk} + ${SEEDS[b].perk[0].toLowerCase()}${SEEDS[b].perk.slice(1)}` };
+}
+// Seed book: every species found adds a little Scrap Gain (capped by the book's size).
+export const BOOK_SCRAP = 0.3;
+export const bookScrap = s => (s.hydro ? s.hydro.found.length : 0) * BOOK_SCRAP;
 // Seeds drop from their own zone's foes once the greenhouse is open (plan 5.2): rarely from ordinary
 // enemies, more often from the elite and the boss. Offline farming finds them at the same odds.
 export const SEED_DROP = { normal: 0.0005, elite: 0.02, boss: 0.01 };   // ~2 an hour of active play, ~6 an hour farming a boss
 export const seedChance = e => (e.boss ? SEED_DROP.boss : e.elite ? SEED_DROP.elite : SEED_DROP.normal);
 
 // ---- Grafts (plan 5.2): sap puts a plant's perk into a part's one graft socket (it.graft) ----
-// A choice about parts, not raw power: one socket per part, a new graft replaces the old one, and two
-// grafts of one species don't stack (the stronger counts). Strength follows the part's item level
+// A choice about parts, not raw power: one socket per part, a new graft replaces the old one, and the
+// same perk from two grafts doesn't stack (the stronger counts). Strength follows the part's item level
 // against the best you can reach (reforgeCap), from GRAFT_MIN at level 1 to full at the cap, so an old
 // part's graft is weak and re-forging it brings the graft back up. Signature parts have no socket.
 export const GRAFT_SAP = 5;
@@ -260,7 +293,16 @@ export const GRAFT = {
 export const graftable = it => !!it && !it.sig;
 export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, it.lvl / reforgeCap(s));
 // The perk value this part's graft gives (or would give with species `sp`), rounded for display.
-export const graftValue = (it, s, sp = it.graft) => Math.round(GRAFT[sp].base * graftPower(it, s) * 10) / 10;
+// The perks this part's graft gives (or would give with species `sp`): one for a plant, two at
+// HYBRID_GRAFT for a hybrid. [{ perk, v, text }], values rounded for display.
+export function graftPerks(it, s, sp = it.graft) {
+  const pw = graftPower(it, s), S = SEEDS[sp];
+  return (S.parents ? S.parents.map(p => [p, HYBRID_GRAFT]) : [[sp, 1]]).map(([p, k]) => {
+    const g = GRAFT[p], v = Math.round(g.base * pw * k * 10) / 10;
+    return { perk: g.perk, v, text: g.text(v) };
+  });
+}
+export const graftText = (it, s, sp = it.graft) => graftPerks(it, s, sp).map(g => g.text).join(' · ');
 export const FIRST_SEED = 'lotus';
 // Growth stage of a trough: 0 empty, 1 sprout, 2 growing, 3 nearly there, 4 ripe.
 export const plantProgress = t => (t ? t.age / SEEDS[t.sp].grow : 0);

@@ -10,7 +10,8 @@ import {
   storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, BUILDINGS, BUILD_TIME, buildCost, buildCap,
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
   HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_GO, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
-  hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT, GRAFT_SAP, graftable, graftValue, RUST_STACKS, HASTE_TIME,
+  hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
+  TROUGH_NB, MUT_CHANCE, hybridOf, canCross, bookScrap,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -117,16 +118,17 @@ export function calcStats(equipped = state.equipped, level = state.level) {
     for (const k in st) s[k] += st[k];
     if (it.sig) { const g = SIGNATURES[it.sig]; perks[g.perk] = (perks[g.perk] || 0) + g.value; }
   }
-  // Grafts (plan 5.2): two parts with the same plant don't stack — the stronger graft counts.
+  // Grafts (plan 5.2; hybrids 5.3 carry two perks): the same perk from two grafts doesn't stack —
+  // the stronger counts. The seed book adds a little Scrap Gain.
   const grafts = {};
   for (const slot in equipped) {
     const it = equipped[slot];
-    if (it && it.graft && GRAFT[it.graft]) grafts[it.graft] = Math.max(grafts[it.graft] || 0, graftValue(it, state));
+    if (it && it.graft && SEEDS[it.graft]) for (const g of graftPerks(it, state)) grafts[g.perk] = Math.max(grafts[g.perk] || 0, g.v);
   }
-  for (const sp in grafts) {
-    const k = GRAFT[sp].perk;
-    if (k === 'find') s.find += grafts[sp]; else perks[k] = (perks[k] || 0) + grafts[sp];
+  for (const k in grafts) {
+    if (k === 'find') s.find += grafts[k]; else perks[k] = (perks[k] || 0) + grafts[k];
   }
+  s.scrap += bookScrap(state);
   s.hp *= 1 + (perks.hpPct || 0) / 100;
   s.atk *= 1 + (perks.atkPct || 0) / 100;
   s.perks = perks;
@@ -785,7 +787,7 @@ export function dropSeed(sp) {
 // Graft (plan 5.2): spend GRAFT_SAP of a species' sap to put its perk into a part's socket.
 export function graft(id, sp) {
   const it = ownedPart(id), h = state.hydro;
-  if (!graftable(it) || !GRAFT[sp] || it.graft === sp || (h.sap[sp] || 0) < GRAFT_SAP) return false;
+  if (!graftable(it) || !SEEDS[sp] || it.graft === sp || (h.sap[sp] || 0) < GRAFT_SAP) return false;
   h.sap[sp] -= GRAFT_SAP;
   if (!h.sap[sp]) delete h.sap[sp];
   const old = it.graft;
@@ -827,11 +829,26 @@ export function harvest(i) {
   const sp = SEEDS[t.sp], sap = SAP_MIN + Math.floor(rng() * (SAP_MAX - SAP_MIN + 1)), spare = rng() < SEED_SPARE;
   h.sap[t.sp] = (h.sap[t.sp] || 0) + sap;
   addSeed(t.sp, spare ? 2 : 1);
+  // Cross-pollination (plan 5.3): each planted neighbour of another base species rolls once; the
+  // first hit gives a hybrid seed.
+  let hybrid = null;
+  for (const [a, b] of TROUGH_NB) {
+    if (hybrid || (a !== i && b !== i)) continue;
+    const o = h.troughs[a === i ? b : a];
+    if (o && canCross(t.sp, o.sp) && rng() < MUT_CHANCE) hybrid = hybridOf(t.sp, o.sp);
+  }
   h.troughs[i] = null;
   h.harvests++;
   log(`🌿 Harvested ${sp.icon} <b>${sp.name}</b>: +${sap} sap, the seed back${spare ? ' and a <b>spare</b>' : ''}.`);
   emit('harvest', i, t.sp, sap);
-  return { sp: t.sp, sap, spare };
+  if (hybrid) {
+    const first = !h.found.includes(hybrid);
+    addSeed(hybrid);
+    h.hybrids = (h.hybrids || 0) + 1;
+    log(`🧬 Cross-pollination! A <b>${SEEDS[hybrid].name}</b> seed${first ? ' — a new hybrid for the seed book' : ''}.`, 'big');
+    emit('hybrid', hybrid, first);
+  }
+  return { sp: t.sp, sap, spare, hybrid };
 }
 // Pull a plant up early: the seed goes back in the pouch, nothing else.
 export function digUp(i) {

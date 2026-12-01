@@ -607,7 +607,24 @@ in by `migrate()`):
 - Seeds besides the guaranteed Lotus drop rarely from their zone's enemies (more from elites and
   bosses). Earlier zones' seeds are farmable after the unlock (Rust Moss from the Suburb).
 
-### 5.3 Mutations + seed book
+### 5.3 Mutations + seed book ✅
+**Shipped** (no save bump: `hydro.hybrids` and hybrid keys are filled in by `migrate()`):
+- **Crossing:** on harvest, each planted neighbour (side by side or front to back) of another base species
+  rolls **12%**; the first hit gives one hybrid seed. Dotted pollen arcs with a "🧬 12%" chip join the
+  pairs that can cross, and the tray lists each neighbour's odds and the hybrid's name once known.
+- **10 hybrids** (one per pair: Rust Lotus, Patina Fern, Copper Ivy, Ember Moss, Fountain Fern, Coolant
+  Ivy, Meltwater Lily, Wi-Fern, Neon Frond, Core Creeper) are species of their own in `SEEDS` (key
+  `a+b`): they grow **2.5 × both parents' time** (2.5–4.6 h), give their own sap (one violet jar on the
+  shelf), draw as both parents under a violet glow, and **can't cross again**. Their graft carries **both
+  parents' perks at 60%** — two perks in one socket — and on the drone a sprig of each parent.
+- **Grafts don't stack by perk** now (was: by plant): each perk counts once, the strongest.
+- **📗 Seed book** (button on the greenhouse scene): 5 plants, 10 hybrids, 3 locked Vault G slots.
+  Unknown entries are silhouettes with a hint (zone for plants, "cross something that rusts × something
+  from the water" for hybrids). Each entry found gives **+0.3% Scrap Gain** (4.5% for the whole book). A
+  new hybrid opens a reveal (silhouette → colour) and a big log line. Statistics count hybrids and the book.
+- Sim: seeds 1–6 ~2h12m vs ~1h58m on main — within seed noise (the bot finds seeds, so the book's
+  Scrap Gain nudges every later roll; one seed swung an hour). The bot still doesn't use the greenhouse.
+
 - When a plant is harvested, each **adjacent plot with a different species** has a chance to cross into
   a **hybrid seed**. Hybrids grow slower (2–6 h) and their perk mixes both parents (e.g. Rust Lotus:
   Corrosive kills heal). On a 2×2 grid each plot has 2 neighbours, so the layout is a small puzzle.

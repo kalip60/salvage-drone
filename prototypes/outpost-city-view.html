@@ -299,7 +299,12 @@ const DEFS = `
   <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11151d"/><stop offset=".55" stop-color="#2b2230"/><stop offset="1" stop-color="#9a4a24"/></linearGradient>
   <linearGradient id="gWaste" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3129"/><stop offset="1" stop-color="#1b1714"/></linearGradient>
   <radialGradient id="gYard" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#6b5841"/><stop offset=".7" stop-color="#4d4030"/><stop offset="1" stop-color="#3a3026"/></radialGradient>
-  <radialGradient id="gSun"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>`;
+  <radialGradient id="gSun"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gWin"><stop offset="0" stop-color="#fff2c4" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd98a" stop-opacity=".45"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gYardD" cx=".55" cy=".4" r=".62"><stop offset="0" stop-color="#7a5c3c"/><stop offset=".55" stop-color="#5c4631"/><stop offset="1" stop-color="#36261a"/></radialGradient>
+  <radialGradient id="gDusk" cx=".82" cy=".05" r=".9"><stop offset="0" stop-color="#f6a95b" stop-opacity=".38"/><stop offset=".45" stop-color="#f6a95b" stop-opacity=".08"/><stop offset="1" stop-color="#6a3b4c" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gHaze" cx=".5" cy=".5" r=".75"><stop offset=".45" stop-color="#2a1622" stop-opacity="0"/><stop offset="1" stop-color="#2a1622" stop-opacity=".85"/></radialGradient>
+  <linearGradient id="gWallTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b08868"/><stop offset="1" stop-color="#6e4c3a"/></linearGradient>`;
 
 // ======================================================================
 // Building sprites, high-angle top-down: big roofs, short front faces.
@@ -307,16 +312,27 @@ const DEFS = `
 // Calm palette: rust / steel / concrete / wood; amber only for lights and
 // signs, green only for status.
 // ======================================================================
+// Materials are shaded like the drone: lit top-left, falling to dark bottom-right (gradients in MATS).
 const C = {
-  rustT: '#a8653e', rustF: '#74401f', steelT: '#8d969f', steelF: '#5a626b', darkT: '#414850', darkF: '#2c3239',
-  concT: '#7e8388', concF: '#53585e', wood: '#9a6d42', woodF: '#6a4728', amberM: '#c99634', ground: '#4d4337',
+  rustT: 'url(#tRust)', rustF: 'url(#fRust)', steelT: 'url(#tSteel)', steelF: 'url(#fSteel)', darkT: 'url(#tDark)', darkF: 'url(#fDark)',
+  concT: 'url(#tConc)', concF: 'url(#fConc)', wood: 'url(#tWood)', woodF: 'url(#fWood)', amberM: 'url(#gAmber)',
 };
-// box: front face (w × h) under a roof (w × d). Roof drawn last so its edge outlines the seam.
-const box = (x, w, h, d, top, front, r = 3) =>
-  `<rect x="${x}" y="${-h}" width="${w}" height="${h}" fill="${front}" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>` +
-  `<rect x="${x}" y="${-h - d}" width="${w}" height="${d}" rx="${r}" fill="${top}" stroke="${OL}" stroke-width="3.5"/>` +
-  `<path d="M${x + 5} ${-h - d + 3.5} H${x + w - 5}" stroke="#fff" stroke-opacity=".28" stroke-width="2.5" stroke-linecap="round"/>`;
-const shadow = (x, w, h, d) => `<rect x="${x + 9}" y="${-h - d + 10}" width="${w}" height="${h + d}" rx="8" fill="#000" opacity=".28"/>`;
+const lin = (id, stops, diag = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${diag ? .45 : 0}" y2="1">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const MATS = [
+  lin('tRust', [[0, '#eaa06a'], [.4, '#bc6c3c'], [1, '#8a4524']]), lin('fRust', [[0, '#8a4524'], [1, '#4e220e']], false),
+  lin('tSteel', [[0, '#f2f5f8'], [.35, '#a9b5c1'], [1, '#6b7684']]), lin('fSteel', [[0, '#6b7684'], [1, '#353d47']], false),
+  lin('tDark', [[0, '#7d8896'], [.4, '#4d5661'], [1, '#2e353d']]), lin('fDark', [[0, '#2e353d'], [1, '#191d22']], false),
+  lin('tConc', [[0, '#c9c4b8'], [.45, '#968f84'], [1, '#6a645c']]), lin('fConc', [[0, '#6a645c'], [1, '#3c3833']], false),
+  lin('tWood', [[0, '#e0a868'], [1, '#90592e']]), lin('fWood', [[0, '#7a4a24'], [1, '#4a2a12']], false),
+].join('');
+// box: front face (w × h) under a roof (w × d). Roof drawn last so its edge outlines the seam;
+// the white L-shaped rim light along the top-left edges is the drone's highlight stroke.
+const box = (x, w, h, d, top, front, r = 6) =>
+  `<rect x="${x}" y="${-h}" width="${w}" height="${h}" rx="${Math.min(r, 4)}" fill="${front}" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>` +
+  `<rect x="${x}" y="${-h - d}" width="${w}" height="${d}" rx="${r}" fill="${top}" stroke="${OL}" stroke-width="4"/>` +
+  `<path d="M${x + 5} ${-h - 8} V${-h - d + r + 2} Q${x + 5} ${-h - d + 5} ${x + r + 3} ${-h - d + 5} H${x + w - 8}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.6" stroke-linecap="round"/>`;
+// shadows are tinted with the zone's plum, never plain black
+const shadow = (x, w, h, d) => `<rect x="${x + 10}" y="${-h - d + 12}" width="${w}" height="${h + d}" rx="10" fill="#1e0f19" opacity=".5"/>`;
 const at = (x, y, str) => `<g transform="translate(${x} ${y})">${str}</g>`;
 const pool = (x, y, r, o = .3) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .75}" fill="url(#gGlowA)" opacity="${o}"/>`;
 
@@ -468,32 +484,43 @@ const HIT = { workshop: [-106, -132, 250, 152], recycler: [-152, -158, 290, 172]
 
 function buildMap() {
   const rnd = mulberry32(11);
-  let s = `<defs>${DEFS}</defs>`;
+  let s = `<defs>${DEFS}${MATS}</defs>`;
   // outside: the dead city seen from above (low contrast so the yard pops)
-  s += `<rect x="-700" y="-500" width="${W + 1400}" height="${H + 1000}" fill="#24201c"/>`;
-  s += `<path d="M-700 ${CY} H${W + 700}" stroke="#2c2824" stroke-width="64"/><path d="M${CX} ${CY} V${H + 500}" stroke="#2c2824" stroke-width="64"/>`;
-  s += `<path d="M-700 ${CY} H${W + 700} M${CX} ${CY} V${H + 500}" stroke="#4a4236" stroke-width="2" stroke-dasharray="16 18"/>`;
+  // outside: the Suburb Ruins at dusk seen from above, in the zone's own colours
+  // (far #5a3d4b, mid #33232f, sun #ffd98a): plum rooftops, a few lit windows, dead trees.
+  s += `<rect x="-700" y="-500" width="${W + 1400}" height="${H + 1000}" fill="#2a1c25"/>`;
+  s += `<path d="M-700 ${CY} H${W + 700}" stroke="#3a2a30" stroke-width="70"/><path d="M${CX} ${CY} V${H + 500}" stroke="#3a2a30" stroke-width="70"/>`;
+  s += `<path d="M-700 ${CY} H${W + 700} M${CX} ${CY + 60} V${H + 500}" stroke="#f2dfa0" stroke-opacity=".22" stroke-width="4" stroke-dasharray="34 46"/>`;
   const outside = (x, y, m) => ((x - CX) / (RX + m)) ** 2 + ((y - CY) / (RY + m)) ** 2 > 1;
-  for (let i = 0; i < 1400 && s.length < 120000; i++) {
-    const w = 50 + rnd() * 90, h = 40 + rnd() * 70, x = rnd() * (W + 1400) - 700, y = rnd() * (H + 1000) - 500;
-    if (!outside(x + w / 2, y + h / 2, 70) || Math.abs(y + h / 2 - CY) < 60 || Math.abs(x + w / 2 - CX) < 60 && y > CY) continue;
-    s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#2e2a25" stroke="#1a1714" stroke-width="3"/>`;
-    s += `<rect x="${f(x + 8)}" y="${f(y + 8)}" width="${f(w - 16)}" height="${f(h - 16)}" fill="none" stroke="#1a1714" stroke-opacity=".6" stroke-width="2"/>`;
-    if (rnd() < .4) s += `<path d="M${f(x + w * .6)} ${f(y)} l${f(w * .2)} ${f(h * .3)} l${f(w * .2)} ${f(-h * .1)}" fill="#24201c" stroke="#1a1714" stroke-width="2"/>`;
+  for (let i = 0; i < 1400 && s.length < 140000; i++) {
+    const w = 56 + rnd() * 90, h = 46 + rnd() * 66, x = rnd() * (W + 1400) - 700, y = rnd() * (H + 1000) - 500;
+    if (!outside(x + w / 2, y + h / 2, 80) || Math.abs(y + h / 2 - CY) < 72 || Math.abs(x + w / 2 - CX) < 72 && y > CY) continue;
+    if (rnd() < .18) { s += `<path d="M${f(x + w / 2)} ${f(y + h / 2)} l-18 -10 m18 10 l14 -16 m-14 16 l6 20 m-6 -20 l-20 12 m10 -26 l-8 -8" stroke="#3d2a37" stroke-width="5" stroke-linecap="round" fill="none"/>`; continue; }
+    const far = rnd() < .5;
+    s += `<rect x="${f(x + 8)}" y="${f(y + 10)}" width="${f(w)}" height="${f(h)}" rx="3" fill="#1a1016" opacity=".6"/>`;
+    s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="3" fill="${far ? '#4a3240' : '#3d2a37'}" stroke="#1c1118" stroke-width="3"/>`;
+    s += `<path d="M${f(x + 4)} ${f(y + h * .5)} H${f(x + w - 4)}" stroke="#1c1118" stroke-opacity=".5" stroke-width="2"/>`;
+    s += `<path d="M${f(x + 5)} ${f(y + h - 6)} V${f(y + 5)} H${f(x + w - 6)}" fill="none" stroke="#f6a95b" stroke-opacity=".16" stroke-width="2"/>`;
+    if (rnd() < .45) { const wx = x + 10 + rnd() * (w - 30), wy = y + 8 + rnd() * (h - 24); s += `<rect x="${f(wx)}" y="${f(wy)}" width="12" height="9" fill="#ffd98a" opacity="${f(.35 + rnd() * .5)}"/><circle cx="${f(wx + 6)}" cy="${f(wy + 4)}" r="18" fill="url(#gWin)" opacity=".35"/>`; }
+    if (rnd() < .3) s += `<path d="M${f(x + w * .55)} ${f(y)} l${f(w * .2)} ${f(h * .32)} l${f(w * .25)} ${f(-h * .08)} V${f(y)} Z" fill="#2a1c25" stroke="#1c1118" stroke-width="2"/>`;
   }
-  // yard
-  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX + 40}" ry="${RY + 40}" fill="#000" opacity=".25"/>`;
-  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="${C.ground}"/>`;
-  for (let i = 0; i < 160; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * .95; s += `<circle cx="${f(CX + Math.cos(a) * RX * r)}" cy="${f(CY + Math.sin(a) * RY * r)}" r="${f(1 + rnd() * 1.6)}" fill="#3b3329" opacity=".6"/>`; }
+  // yard: packed dirt lit warm in the middle, tyre-track lanes
+  s += `<ellipse cx="${CX + 10}" cy="${CY + 16}" rx="${RX + 34}" ry="${RY + 34}" fill="#160b12" opacity=".55"/>`;
+  s += `<ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="url(#gYardD)"/>`;
+  for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * .9, x = CX + Math.cos(a) * RX * r, y = CY + Math.sin(a) * RY * r, rr = 3 + rnd() * 7; s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rr * 1.6)}" ry="${f(rr)}" fill="#1e0f19" opacity="${f(.12 + rnd() * .18)}"/>`; }
+  for (let i = 0; i < 8; i++) { const a = rnd() * Math.PI * 2, r = .3 + rnd() * .55, x = CX + Math.cos(a) * RX * r, y = CY + Math.sin(a) * RY * r; s += `<path d="M${f(x)} ${f(y)} l12 8 l-4 10 l14 6" stroke="#1e0f19" stroke-opacity=".4" stroke-width="2" fill="none"/>`; }
   const lanes = PLOTS.filter(p => p.id !== 'dock').map(p => `M${CX} 408 L${p.x} ${p.y + 6}`).join(' ') + ` M${CX} 408 L${CX} 740`;
-  s += `<path d="${lanes}" stroke="#5c5142" stroke-width="34" stroke-linecap="round"/>`;
-  // wall seen from above: inner face, then the top with panel seams; gap for the gate
+  s += `<path d="${lanes}" stroke="#8a6a48" stroke-opacity=".38" stroke-width="38" stroke-linecap="round"/>`;
+  s += `<path d="${lanes}" stroke="#3a2618" stroke-opacity=".35" stroke-width="16" stroke-linecap="round" stroke-dasharray="2 8"/>`;
+  s += `<ellipse cx="455" cy="455" rx="34" ry="10" fill="#f6a95b" opacity=".2"/><ellipse cx="458" cy="453" rx="18" ry="3" fill="#ffd98a" opacity=".35"/>`;
+  // wall seen from above: inner face (plum shadow), then a shaded corrugated top with posts; gap for the gate
   const g = .1, p = a => `${f(CX + Math.cos(a) * RX)} ${f(CY + Math.sin(a) * RY)}`;
   const arc = `M${p(Math.PI / 2 + g)} A${RX} ${RY} 0 1 1 ${p(Math.PI / 2 - g)}`;
-  s += `<path d="${arc}" transform="translate(0 12)" fill="none" stroke="${OL}" stroke-width="26"/><path d="${arc}" transform="translate(0 12)" fill="none" stroke="#3a332b" stroke-width="21"/>`;
-  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-width="23"/><path d="${arc}" fill="none" stroke="#776a59" stroke-width="18"/>`;
-  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-opacity=".35" stroke-width="18" stroke-dasharray="2 30"/>`;
-  s += `<path d="${arc}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2" transform="translate(0 -6)"/>`;
+  s += `<path d="${arc}" transform="translate(0 14)" fill="none" stroke="${OL}" stroke-width="30"/><path d="${arc}" transform="translate(0 14)" fill="none" stroke="#3d2a37" stroke-width="25"/>`;
+  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-width="27"/><path d="${arc}" fill="none" stroke="url(#gWallTop)" stroke-width="21"/>`;
+  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-opacity=".28" stroke-width="21" stroke-dasharray="2 7"/>`;
+  s += `<path d="${arc}" fill="none" stroke="${OL}" stroke-width="27" stroke-dasharray="7 74"/><path d="${arc}" fill="none" stroke="#5d6773" stroke-width="21" stroke-dasharray="3 78" stroke-dashoffset="-2"/>`;
+  s += `<path d="${arc}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2.5" transform="translate(0 -7)"/>`;
 
   // depth-sorted contents
   const items = PLOTS.map(pl => ({ y: pl.y, plot: pl }));
@@ -520,6 +547,9 @@ function buildMap() {
   // gate
   s += at(556, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3)) + at(644, 742, box(-12, 24, 14, 18, C.darkT, C.darkF) + pool(0, 0, 30, .3));
   s += `<rect x="570" y="720" width="60" height="8" rx="2" fill="${C.amberM}" stroke="${OL}" stroke-width="2.5"/><path d="M582 721 v6 M596 721 v6 M610 721 v6" stroke="${OL}" stroke-width="5"/>`;
+  // atmosphere, like the Explore scene: low dusk sun from the top-right, plum haze at the edges
+  s += `<g pointer-events="none"><rect x="-700" y="-500" width="${W + 1400}" height="${H + 1000}" fill="url(#gDusk)"/>`;
+  s += `<rect x="-200" y="-200" width="${W + 400}" height="${H + 400}" fill="url(#gHaze)"/></g>`;
   return s;
 }
 
@@ -653,7 +683,7 @@ function openBuilding(id) {
   view.innerHTML = `<div class="bscreen">
     <div class="bcol">
       <button id="back" style="align-self:flex-start">◀ Back to the outpost</button>
-      <div class="stage"><svg viewBox="${i.vb}"><defs>${DEFS}</defs>${SPR[id](p.building)}</svg>${p.lv ? `<div class="lvbig">LV ${p.lv}</div>` : ''}</div>
+      <div class="stage"><svg viewBox="${i.vb}"><defs>${DEFS}${MATS}</defs>${SPR[id](p.building)}</svg>${p.lv ? `<div class="lvbig">LV ${p.lv}</div>` : ''}</div>
       ${p.max ? levelBox(p) : ''}
       ${i.sub ? `<div class="note">${i.sub}</div>` : ''}
     </div>

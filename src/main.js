@@ -124,14 +124,26 @@ document.addEventListener('dblclick', ev => {
   if (!el) return;
   equip(+el.dataset.id); closeMenu(); hideTip(); renderPanels();
 });
+const TIP_SEL = '[data-action="itemMenu"],[data-action="eqMenu"]';
+let tipEl = null;   // the part the tooltip is showing
 document.addEventListener('mouseover', ev => {
-  const el = ev.target.closest('[data-action="itemMenu"],[data-action="eqMenu"]');
-  if (el && $('ctx').hidden) showTip(el, ev.clientX, ev.clientY); else hideTip();
+  const el = ev.target.closest(TIP_SEL);
+  if (el && $('ctx').hidden) { tipEl = el; showTip(el, ev.clientX, ev.clientY); }
+  else { tipEl = null; hideTip(); }
 });
 document.addEventListener('mousemove', ev => {
   const tip = $('tooltip');
-  if (!tip.hidden) placeFloating(tip, ev.clientX + 16, ev.clientY + 16);
+  if (tip.hidden) return;
+  // Hide as soon as the cursor is off the part, even if no mouseover reached us.
+  if (!ev.target.closest(TIP_SEL)) { tipEl = null; return hideTip(); }
+  placeFloating(tip, ev.clientX + 16, ev.clientY + 16);
 });
+// Leaving the window, switching away, or the part being re-rendered from under the cursor.
+document.documentElement.addEventListener('mouseleave', () => { tipEl = null; hideTip(); });
+addEventListener('blur', () => { tipEl = null; hideTip(); });
+setInterval(() => {
+  if (!$('tooltip').hidden && (!tipEl || !tipEl.isConnected || !tipEl.matches(':hover'))) { tipEl = null; hideTip(); }
+}, 150);
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') { closeMenu(); $('modal').hidden = true; }
   if ((ev.key === 'm' || ev.key === 'M') && !ev.target.closest('input, textarea, select')) {

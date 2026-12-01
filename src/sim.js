@@ -552,11 +552,13 @@ export function salvage(id) {
   state.inv.splice(idx, 1);
   emit('salvage', 2);
 }
+// Bulk salvage every cargo part up to rarity r. Signature parts and parts saved in a loadout are kept.
+export const bulkSalvageable = (it, r, keep) => it.r <= r && !it.sig && !keep.has(it.id);
 export function salvageBelow(r) {
   let total = 0, n = 0;
   const keep = loadoutIds();
   state.inv = state.inv.filter(it => {
-    if (it.r <= r && !keep.has(it.id)) { total += salvageValue(it); n++; return false; }
+    if (bulkSalvageable(it, r, keep)) { total += salvageValue(it); n++; return false; }
     return true;
   });
   state.scrap += total;

@@ -92,7 +92,7 @@
         </div>
         <div class="cargo-alert" id="cargoAlert" title="Cargo is full: new parts are being auto-salvaged for scrap" hidden>
           <span class="ca-title">📦 CARGO FULL</span>
-          <button class="mini" data-action="salvageBelow" data-r="1" title="Salvage all Junk and Common parts">♻<span class="ca-label"> Clear ≤ Common</span></button>
+          <button class="mini" data-action="salvageBelow" id="cargoAlertSalvage" title="Salvage all Junk and Common parts">♻<span class="ca-label" id="cargoAlertLabel"> Clear ≤ Common</span></button>
         </div>
 
         <div class="unit player" id="playerUnit">
@@ -140,8 +140,9 @@
       <div class="panel-head">
         <span class="ph-icon">📦</span>Cargo <span class="count" id="cargoCount"></span>
         <div class="ph-actions">
-          <button class="mini" data-action="salvageBelow" data-r="0" title="Salvage all Junk parts">♻ Junk</button>
-          <button class="mini" data-action="salvageBelow" data-r="1" title="Salvage all Junk and Common parts">♻ ≤ Common</button>
+          <span class="salvage-group">
+            <button class="mini" data-action="salvageBelow" id="salvageBtn" title="Salvage all Junk and Common parts">♻ Salvage</button><select id="salvageUpTo" title="Highest rarity the Salvage button scraps"></select>
+          </span>
           <label class="mini-select" id="autoSalvageBox" title="Automatically salvage new drops below this rarity">Auto
             <select id="autoSalvage"></select>
           </label>

@@ -12,7 +12,7 @@ import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel,
+  ownedPart, chooseRetune, fuseLevel, bulkSalvageable,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -305,6 +305,26 @@ export function renderPanels() {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
     setHTML(sel, opts.map((o, i) => `<option value="${i}" ${state.autoSalvage === i ? 'selected' : ''}>${o}</option>`).join(''));
   }
+  renderBulkSalvage();
+}
+
+// Cargo "♻ Salvage" button + its rarity picker (also drives the CARGO FULL clear button).
+function renderBulkSalvage() {
+  const r = state.salvageUpTo, sel = $('salvageUpTo');
+  if (document.activeElement !== sel) {
+    setHTML(sel, RARITIES.slice(0, 5).map((x, i) =>
+      `<option value="${i}" ${r === i ? 'selected' : ''}>${i ? '≤ ' : ''}${x.name}</option>`).join(''));
+  }
+  const keep = loadoutIds();
+  const n = state.inv.filter(it => bulkSalvageable(it, r, keep)).length;
+  const what = r ? `${RARITIES.slice(0, r + 1).map(x => x.name).join(', ')} parts` : 'Junk parts';
+  const title = `Salvage all ${what} (${n}). Signature parts and parts saved in a set are kept.`;
+  const btn = $('salvageBtn');
+  btn.title = title;
+  btn.disabled = !n;
+  setHTML(btn, `♻ Salvage${n ? ` (${n})` : ''}`);
+  $('cargoAlertSalvage').title = title;
+  $('cargoAlertLabel').textContent = ` Clear ${r ? '≤ ' : ''}${RARITIES[r].name}`;
 }
 
 // ============================================================

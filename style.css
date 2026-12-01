@@ -73,6 +73,9 @@ input.vol { width: 140px; accent-color: #5fe07a; cursor: pointer; }
 .panel-head .count.full { color: #ff6b5e; font-weight: 700; animation: blink 1s steps(1) infinite; }
 .panel-head .count { color: var(--muted); font-family: var(--body); font-size: 12px; letter-spacing: 0; }
 .ph-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; text-transform: none; font-family: var(--body); letter-spacing: 0; }
+.salvage-group { display: inline-flex; align-items: stretch; }
+.salvage-group button.mini { border-top-right-radius: 0; border-bottom-right-radius: 0; white-space: nowrap; }
+.salvage-group select { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
 .mini-select { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
 select {
   font: inherit; font-size: 12px; color: var(--text); background: #11161a; border: 1px solid var(--edge-hi);

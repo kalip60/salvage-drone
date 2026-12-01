@@ -85,7 +85,7 @@ document.addEventListener('click', ev => {
       location.reload();
       return;
     }
-    case 'salvageBelow': salvageBelow(+el.dataset.r); break;
+    case 'salvageBelow': salvageBelow(state.salvageUpTo); break;
     case 'skipTutorial': skipTutorial(); break;
     case 'ackTutorial': {
       const last = tutorialStep() === TUTORIAL[TUTORIAL.length - 1];
@@ -170,6 +170,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
+  if (ev.target.id === 'salvageUpTo') { state.salvageUpTo = +ev.target.value; renderPanels(); }
   if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
   if (ev.target.id === 'motionSel') {

@@ -25,6 +25,7 @@ export function newState() {
     kills: 0,
     autoAdvance: true,
     autoSalvage: 0,  // salvage drops with rarity index below this
+    salvageUpTo: 1,  // the cargo Salvage button scraps parts up to this rarity index (Junk..Prototype)
     equipped: emptyParts(),
     inv: [],
     nextId: 1,
@@ -169,6 +170,7 @@ export function migrate(data) {
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
+  s.salvageUpTo = Number.isInteger(s.salvageUpTo) ? Math.max(0, Math.min(4, s.salvageUpTo)) : 1;
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
   return s;
 }

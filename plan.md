@@ -403,7 +403,7 @@ the scene towards the drone**. Click or tap it before it reaches the drone and i
 
 ### 3.6 Story logs ✅ (save v8)
 
-Moved here from Phase 6. Short terminal entries about what happened to the city.
+Moved here from Content & endgame. Short terminal entries about what happened to the city.
 
 - **One at first boot:** the drone wakes up (sets the scene before the first fight).
 - **One on each first boss kill**, a few lines each.
@@ -481,7 +481,7 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
 - The Outpost is no longer a modal: it swaps the centre column (scene + cargo) for a top-down map of the
   compound, Travian-style, while the drone keeps fighting. Buildings open their own screens (the old
   Workshop / Recycler tabs, each under its building card). Locked plots tease Hydroponics (Phase 5) and
-  the Expedition Bay (Phase 6). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
+  the Expedition Bay (Phase 7). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
 
 ### 4.4 Sim pass ✅
 - **Bot:** retunes its boss arm when it owns no arm of the frontier boss's weakness (takes the weakness
@@ -520,7 +520,7 @@ made outliers worse.
 ### Decisions
 - ✔️ **No stat buildings.** Weapon Bench, Armor Bay, Generator and Scrap Magnet are dropped. *(2026-12-01)*
 - ✔️ **Retune offers 2 random damage types; the player picks one.** *(2026-12-01)*
-- Comms Tower moves to Phase 6 (it unlocks Expeditions). ~~Power/Generator is reconsidered with Phase 5
+- Comms Tower moves to Phase 7 (it unlocks Expeditions). ~~Power/Generator is reconsidered with Phase 5
   if plants need it.~~ Dropped: plants need no water/power resource (see Phase 5 decisions).
 
 ## Phase 5 — Hydroponics: grafts (the heart of the theme)
@@ -706,32 +706,46 @@ clear where the sap went or what to do with it.
   and no hint.
 - Direction: **slow the whole curve** toward ~3 h rather than raising boss HP. Measure first.
 
-### 5.6 Balance checks (next)
-Build these into `tools/sim.mjs` before changing any numbers, so "~3 h" becomes targets the sim checks.
-1. **Playstyle bots** (`--bot`): today's optimiser, plus **sig** (signature parts + re-forge only, no
-   upgrades, buildings or fusing, like the playtest) and maybe **casual** (equips drops, upgrades a little,
-   ignores the Outpost). A curve change has to move them all.
-2. **Power breakdown per gate:** the drone's damage and HP when stuck, split into level, base part stats,
-   upgrades, re-forge, signature perks and grafts, so it's clear which number to turn.
-3. **System knockouts:** one run per system removed (upgrades, fusing, buildings, re-forge, greenhouse),
-   reporting how much slower each is. A system worth ~0 isn't pulling its weight. Generalises
-   `--no-outpost` / `--no-hydro`.
-4. **Unlock → payoff:** for each system, time from unlock to its first real effect (first re-forge, first
-   graft, first fusion…) against the run time left. Flags "unlocked, never paid off" (the greenhouse in
-   the playtest).
-5. **Zone pacing:** each zone's share of the run, so a slower curve spreads out instead of piling onto
-   the last boss.
-
-**Targets for the retune** (after the checks exist): every bot finishes the active run in ~3 h, no system
-is worth ~0, and grafts are in use well before the end. Open: whether signature parts get a graft socket,
-and the sap UX (pointer to the Workshop, first-harvest tip). Fix `fightEstimate` to count the Lotus heal.
-
 ### Decisions *(2026-12-01)*
 - ✔️ **Payoff = grafts (option B),** not flat % bonuses or timed buffs. The seed book reward stays small
   and capped.
 - ✔️ **Boss 2's first kill always drops a Sewer Lotus seed;** Hydroponics unlocks there.
 - ✔️ **The greenhouse is an interior screen** (troughs under glass), not a flat grid on the map.
 - ✔️ Plants never die (they go to seed). No water/power resource or building.
+
+## Phase 6 — Balance checks, then a ~3 h run (next)
+
+The 5.5 playtest showed the sim bot plays a different game from a real player (see 5.5). Build better
+checks into `tools/sim.mjs` first, so "~3 h" becomes targets the sim checks, then slow the whole curve.
+
+### 6.1 Playstyle bots
+`--bot`: today's optimiser, plus **sig** (signature parts + re-forge only, no upgrades, buildings or
+fusing, like the playtest) and maybe **casual** (equips drops, upgrades a little, ignores the Outpost).
+A curve change has to move them all.
+
+### 6.2 Power breakdown per gate
+The drone's damage and HP when stuck, split into level, base part stats, upgrades, re-forge, signature
+perks and grafts, so it's clear which number to turn.
+
+### 6.3 System knockouts
+One run per system removed (upgrades, fusing, buildings, re-forge, greenhouse), reporting how much
+slower each is. A system worth ~0 isn't pulling its weight. Generalises `--no-outpost` / `--no-hydro`.
+
+### 6.4 Unlock → payoff
+For each system, the time from unlock to its first real effect (first re-forge, first graft, first
+fusion…) against the run time left. Flags "unlocked, never paid off" (the greenhouse in the playtest).
+
+### 6.5 Zone pacing
+Each zone's share of the run, so a slower curve spreads out instead of piling onto the last boss.
+
+### 6.6 Retune to ~3 h
+Slow the whole curve (not just boss HP). **Targets:** every bot finishes the active run in ~3 h, no
+system is worth ~0, and grafts are in use well before the end.
+
+### Open
+- Do signature parts get a graft socket?
+- Sap UX: a pointer from the tray to Workshop → 🌿 Graft, and a tip after the first harvest.
+- `fightEstimate` should count the Lotus heal on kill.
 
 ## Scrappy's feelings (emotes + chat bubbles)
 
@@ -782,14 +796,14 @@ spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those par
 - ✔️ **Fight scene only.** Scrappy reacts in the fight scene, not in the outpost (no reactions at the
   Drone Dock or in the greenhouse).
 
-## Phase 6 — Expeditions & crafting materials
+## Phase 7 — Expeditions & crafting materials
 
 - Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.
 - Return with materials: Copper, Coolant, Rare Earth, Data Shards, Seeds.
 - Materials feed crafting at the Recycler/Workshop and outpost upgrades.
 - Good "check back in 2 hours" loop for idle players.
 
-## Phase 7 — Content & endgame
+## Phase 8 — Content & endgame
 
 - **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … — each new zone extends the
   full run and needs its own gates and boss signature parts.
@@ -836,9 +850,9 @@ become normal unlocks instead.
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
-5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G) — **next: 5.6 balance
-   checks**, then slow the whole curve to ~3 h
-6. Re-balance with the sim after each phase, then Phase 6/7 content
+5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
+6. **Phase 6: balance checks, then slow the whole curve to ~3 h** ← next
+7. Re-balance with the sim after each phase, then Phase 7/8 content
 
 ## Open questions for us
 

@@ -795,7 +795,10 @@ function refreshOutpost() {
     ui.opKey = null;
     const B = BUILDINGS[b];
     setHTML($('ribbon'), `<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>${B.icon}</span>${B.name}`);
+    // A redraw (picking a part, spending scrap) keeps the scrolled lists where they were.
+    const keep = ui.opScreenEnter ? [] : ['.op-main', '.ws-pick'].map(s => [s, view.querySelector(s)?.scrollTop || 0]);
     setHTML(view, opScreenHTML(b, ui.opScreenEnter));
+    for (const [s, top] of keep) { const el = view.querySelector(s); if (el && top) el.scrollTop = top; }
     ui.opScreenEnter = false;
   }
   const sc = $('wsScrap');
@@ -816,7 +819,7 @@ function opScreenHTML(b, enter) {
       ${buildingHTML(b)}
     </div>
     <div class="op-main panel">
-      <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap${b === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>
+      <p class="ws-scrap">🔩 <b id="wsScrap"></b> scrap${b === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>
       ${tools}
     </div>
   </div>`;
@@ -855,7 +858,7 @@ function retuneMatch(dmg) {
 }
 function wsPartHead(it) {
   const rar = RARITIES[it.r], on = Object.values(state.equipped).includes(it);
-  return `<div class="ws-head">${tileHTML(it, '', ' still')}
+  return `<div class="ws-head">${tileHTML(it, '', ' still ws-big')}
     <div><div class="ws-name" style="color:${rar.color}">${escapeHTML(it.name)}${it.up ? ' +' + it.up : ''}</div>
     <div class="muted ws-sub">${rar.name} ${SLOTS[it.slot].name} · L${it.lvl}${on ? ' · <b>Equipped</b>' : ''}${it.rt ? ` · retuned ${it.rt}×` : ''}</div></div></div>`;
 }
@@ -881,32 +884,41 @@ function workshopHTML() {
   ui.wsSel = sel.id;
   const tiles = list => list.map(it => tileHTML(it, `data-action="wsPick" data-id="${it.id}" title="${escapeAttr(it.name)}"`, it === sel ? ' on' : '')).join('');
 
+  // Each tool is a card: title and its button on one line, the details under it.
+  const act = (title, btn, body, off) => `<div class="ws-act${off ? ' off' : ''}"><div class="ws-act-head"><b>${title}</b>${btn}</div>${body}</div>`;
+  const price = c => `<span class="ws-cost${state.scrap < c ? ' short' : ''}">🔩${fmt(c)}</span>`;
+
   let retune;
   if (sel.dmg) {
     const c = retuneCost(sel, state.outpost.workshop);
-    retune = `<button class="primary wide" data-action="wsRetune" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🎲 Retune (🔩${fmt(c)})</button>
-      <p class="muted ws-note">Pay, then pick one of ${retuneOffers(state.outpost.workshop)} random damage types — or keep ${DMG[sel.dmg].icon} ${DMG[sel.dmg].name}.
-      Each retune of this part costs ×${RETUNE_GROWTH} more.${sel.sig ? ' Its ✦ perk stays.' : ''}</p>`;
-  } else retune = '<p class="muted ws-note">Only arms have a damage type to retune.</p>';
+    retune = act('🎲 Retune',
+      `<button class="primary" data-action="wsRetune" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>Retune ${price(c)}</button>`,
+      `<p class="muted ws-note">Pay, then pick one of ${retuneOffers(state.outpost.workshop)} random damage types — or keep ${DMG[sel.dmg].icon} ${DMG[sel.dmg].name}.
+      Each retune of this part costs ×${RETUNE_GROWTH} more.${sel.sig ? ' Its ✦ perk stays.' : ''}</p>`);
+  } else retune = act('🎲 Retune', '', '<p class="muted ws-note">Only arms have a damage type to retune.</p>', true);
 
   const cap = reforgeCap(state);
   let reforge;
-  if (sel.lvl >= cap) reforge = `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or beat the next boss to raise the limit.</p>`;
+  if (sel.lvl >= cap) reforge = act('🔨 Re-forge', '', `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or beat the next boss to raise the limit.</p>`, true);
   else {
     const c = reforgeCost(sel, cap, state.outpost.workshop), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
     const after = { ...sel, dmg: undefined, lvl: cap, stats: Object.fromEntries(Object.entries(sel.stats).map(([k, v]) => [k, from[k] ? v * to[k] / from[k] : v])) };
-    reforge = `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
-      <button class="primary wide" data-action="wsReforge" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>🔨 Re-forge L${sel.lvl} → L${cap} (🔩${fmt(c)})</button>
-      <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`;
+    reforge = act(`🔨 Re-forge <span class="ws-lv">L${sel.lvl} → L${cap}</span>`,
+      `<button class="primary" data-action="wsReforge" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>Re-forge ${price(c)}</button>`,
+      `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
+      <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`);
   }
 
-  return `<div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
-    ${inv.length ? `<div class="ws-label">Cargo</div><div class="ws-grid">${tiles(inv)}</div>` : ''}
-    <div class="ws-detail">${wsPartHead(sel)}
+  return `<div class="ws-layout">
+    <section class="ws-pick">
+      <div class="ws-label">On your drone</div><div class="ws-grid">${tiles(eq)}</div>
+      ${inv.length ? `<div class="ws-label">Cargo · ${inv.length}</div><div class="ws-grid">${tiles(inv)}</div>` : ''}
+    </section>
+    <section class="ws-bench">${wsPartHead(sel)}
       <div class="tt-stats ws-stats">${statLines(sel)}</div>
-      <h3>🎲 Retune</h3>${retune}
-      <h3>🔨 Re-forge</h3>${reforge}
-    </div>`;
+      ${retune}${reforge}
+    </section>
+  </div>`;
 }
 
 // ---- Recycler (plan 4.2): pick 3 matching cargo parts and fuse them; auto-fuse by rarity. ----

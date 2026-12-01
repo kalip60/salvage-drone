@@ -1114,7 +1114,7 @@ button.op-hud.op-away { color: #9fd0ff; }
 .op-crumb { cursor: pointer; opacity: .75; font-size: 15px; }
 .op-crumb:hover { opacity: 1; text-decoration: underline; }
 .op-sep { opacity: .6; font-size: 15px; }
-.op-screen { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 10px; }
+.op-screen { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 10px; }
 .op-screen.op-enter { animation: op-zoom .24s ease-out; }
 @keyframes op-zoom { from { opacity: 0; transform: scale(.97); } }
 .op-map.op-enter { animation: op-fade .3s ease-out; }
@@ -1139,17 +1139,46 @@ button.op-hud.op-away { color: #9fd0ff; }
 /* ===== Outpost: Workshop (plan 4.1) ===== */
 .side-item[hidden] { display: none; }
 .ws-note { font-size: 12px; }
-.ws-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 10px 0 4px; }
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; font-size: 20px; }
-.ws-grid .tile.on { outline: 2px solid var(--amber); outline-offset: 1px; }
+.ws-scrap {
+  margin: 0 0 12px; padding: 7px 12px; border-radius: 8px; font-size: 14px; color: var(--muted);
+  background: #0b0e11a0; border: 1px solid var(--edge);
+}
+.ws-scrap b { color: var(--text); }
+.ws-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 4px 0 6px; }
+.ws-grid + .ws-label { margin-top: 14px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; font-size: 28px; }
+.ws-grid .tile.on { outline: 3px solid var(--amber); outline-offset: 2px; box-shadow: 0 0 16px #ffb02066; }
 .tile.still { cursor: default; width: 48px; font-size: 22px; flex: none; }
 .tile.still:hover { transform: none; }
-.ws-detail { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge); }
-.ws-head { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.ws-name { font-weight: 700; }
-.ws-sub { font-size: 12px; }
-.ws-stats { font-size: 13px; margin: 6px 0; }
-.ws-stats > div { display: flex; justify-content: space-between; gap: 8px; }
+.tile.ws-big { width: 76px; font-size: 38px; }
+.tile.ws-big .tlv { font-size: 12px; }
+/* Parts on the left, the picked part's bench on the right; stacked when the column is narrow. */
+.op-main:has(.ws-layout) { container-type: inline-size; }
+.ws-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.ws-bench {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px;
+  border: 1px solid var(--edge); background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+@container (max-width: 519.98px) {
+  .ws-pick { max-height: 42vh; overflow-y: auto; padding: 2px 6px 2px 2px; }
+}
+@container (min-width: 520px) {
+  .ws-layout { grid-template-columns: minmax(0, 1fr) clamp(250px, 45%, 360px); align-items: start; }
+  .ws-bench { position: sticky; top: 0; }
+}
+.ws-head { display: flex; align-items: center; gap: 12px; margin: 0; }
+.ws-name { font-weight: 700; font-size: 17px; line-height: 1.2; }
+.ws-sub { font-size: 13px; margin-top: 2px; }
+.ws-stats { font-size: 14px; margin: 0; }
+.ws-stats > div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ws-act { padding: 10px 12px; border-radius: 8px; border: 1px solid #ffffff14; background: #0b0e1166; }
+.ws-act.off .ws-act-head b { opacity: .6; }
+.ws-act-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 32px; }
+.ws-act-head > b { font-size: 15px; white-space: nowrap; }
+.ws-act-head button { flex: none; margin-left: auto; white-space: nowrap; }
+.ws-act .ws-note, .ws-act .ws-stats { margin: 6px 0 0; }
+.ws-lv { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.ws-cost { margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #0002; }
 .ws-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .ws-offer {
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px; text-align: left;

@@ -7,7 +7,7 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf, TIPS, fullKit, RETUNE_OFFERS, retuneCost, reforgeCap, reforgeCost,
+  storyOf, TIPS, fullKit, RETUNE_OFFERS, retuneCost, reforgeCap, reforgeCost, FUSE_COUNT, fusable, fuseGroups,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -46,17 +46,20 @@ export function makeItem(lvl, slot, tier = 0, { minR = 0, ilvl = 0 } = {}) {
   const tot = pool.reduce((a, p) => a + p.chance, 0);
   const kind = pool[rollIndex(pool.map(p => p.chance / tot))];
   const r = Math.max(minR, rollIndex(table.rarities));
+  return rollPart(kind.slot, r, partLevel(lvl) + ilvl, kind.dmg);
+}
+// A fresh random part of a known slot, rarity, item level and (arms) damage type: rolled stats and name.
+function rollPart(slot, r, il, dmg) {
   const rar = RARITIES[r];
-  const il = partLevel(lvl) + ilvl;
-  const base = SLOTS[kind.slot].stats(il);
+  const base = SLOTS[slot].stats(il);
   const stats = {};
   for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
-  const item = { id: state.nextId++, slot: kind.slot, r, lvl: il, up: 0, stats };
+  const item = { id: state.nextId++, slot, r, lvl: il, up: 0, stats };
   let noun;
-  if (kind.dmg) {
-    item.dmg = kind.dmg;
-    noun = pick(ARM_NAMES[item.dmg]);
-  } else noun = pick(SLOTS[kind.slot].nouns);
+  if (dmg) {
+    item.dmg = dmg;
+    noun = pick(ARM_NAMES[dmg]);
+  } else noun = pick(SLOTS[slot].nouns);
   item.name = `${pick(rar.prefix)} ${noun}`;
   return item;
 }
@@ -501,6 +504,7 @@ function addLoot(it, keep = false) {
     state.scrap += salvageValue(it); state.salvaged++;
     return;
   }
+  if (state.inv.length >= INV_MAX) autoFuse();   // fusing frees two slots
   if (state.inv.length >= INV_MAX && it.sig) {
     // Never lose a signature part to a full cargo hold: salvage the weakest ordinary part instead.
     const keep = loadoutIds();
@@ -516,6 +520,7 @@ function addLoot(it, keep = false) {
   emit('loot', it);
   if (it.sig) log(`✦ Signature part: <span style="color:${rar.color}">${it.name}</span> <span class="muted">${rar.name} · L${it.lvl}</span>`, 'big');
   else log(`📦 <span style="color:${rar.color}">${it.name}</span> <span class="muted">${rar.name} · L${it.lvl}</span>`, 'loot');
+  autoFuse();
 }
 
 const clampHp = () => { rt.hp = Math.min(rt.hp, calcStats().hp); };
@@ -620,6 +625,67 @@ export function reforge(id) {
   log(`🛠️ Re-forged ${it.name}: L${old} → <b>L${cap}</b>`);
   emit('reforge', it);
   return true;
+}
+
+// ============================================================
+//  Outpost: Recycler (plan 4.2)
+// ============================================================
+// Ids fusing must never touch on its own: parts saved in a loadout, and a part with an open retune offer.
+export function fuseProtected() {
+  const ids = loadoutIds();
+  if (state.retune) ids.add(state.retune.id);
+  return ids;
+}
+// Can these cargo ids fuse? FUSE_COUNT distinct fusable parts of one slot and rarity.
+export function fuseCheck(ids) {
+  const items = [...new Set(ids)].map(id => state.inv.find(it => it.id === id)).filter(Boolean);
+  if (items.length !== FUSE_COUNT || !items.every(fusable)) return null;
+  if (items.some(it => it.slot !== items[0].slot || it.r !== items[0].r)) return null;
+  if (state.retune && items.some(it => it.id === state.retune.id)) return null;
+  return items;
+}
+// Fuse cargo parts into one of the next rarity. Returns the new part, or null.
+export function fuse(ids, auto = false) {
+  const items = fuseCheck(ids);
+  if (!items) return null;
+  const { slot, r } = items[0];
+  const lvl = Math.max(...items.map(it => it.lvl));
+  const out = rollPart(slot, r + 1, lvl, slot === 'arm' ? pick(items.map(it => it.dmg)) : undefined);
+  state.inv = state.inv.filter(it => !items.includes(it));
+  state.inv.push(out);
+  state.workshop.fused++;
+  const rar = RARITIES[out.r];
+  log(`♻️ ${auto ? 'Auto-fused' : 'Fused'} ${FUSE_COUNT} ${RARITIES[r].name} ${SLOTS[slot].name} parts →<span style="color:${rar.color}">${out.name}</span> <span class="muted">${rar.name} · L${out.lvl}</span>`, 'loot');
+  emit('newItem', out);
+  emit('fuse', out);
+  return out;
+}
+// Auto-fuse: while a rarity the player turned on has a full set in cargo, fuse its weakest parts.
+// Never touches protected parts. Results can complete a set of the next rarity, so it loops.
+export function autoFuse() {
+  if (!state.autoFuse.length) return 0;
+  let n = 0;
+  for (;;) {
+    const g = fuseGroups(state.inv, fuseProtected()).find(g => state.autoFuse.includes(g.r));
+    if (!g) return n;
+    const ids = g.items.sort((a, b) => itemScore(a) - itemScore(b)).slice(0, FUSE_COUNT).map(it => it.id);
+    if (!fuse(ids, true)) return n;
+    n++;
+  }
+}
+// "Pick 3" for a slot + rarity: the highest-level part (it sets the result's level) plus the two
+// weakest others. Parts outside loadouts first.
+export function fuseSuggest(slot, r) {
+  const prot = fuseProtected();
+  const pool = state.inv.filter(it => it.slot === slot && it.r === r && fusable(it) && !(state.retune && state.retune.id === it.id))
+    .sort((a, b) => prot.has(a.id) - prot.has(b.id) || itemScore(a) - itemScore(b));
+  if (pool.length < FUSE_COUNT) return [];
+  const top = pool.reduce((m, it) => (it.lvl > m.lvl ? it : m), pool[0]);
+  return [top, ...pool.filter(it => it !== top).slice(0, FUSE_COUNT - 1)].map(it => it.id);
+}
+export function setAutoFuse(r, on) {
+  state.autoFuse = state.autoFuse.filter(x => x !== r);
+  if (on) { state.autoFuse.push(r); state.autoFuse.sort(); autoFuse(); }
 }
 
 // ============================================================
@@ -741,17 +807,19 @@ export function offlineProgress(now = Date.now()) {
       .slice(0, sigCount - Math.max(0, INV_MAX - state.inv.length));
     for (const v of victims) { salvagedScrap += salvageValue(v); salvagedN++; state.inv.splice(state.inv.indexOf(v), 1); }
   }
-  const room = Math.max(0, INV_MAX - state.inv.length);
-  const kept = candidates.slice(0, room);
-  for (const it of candidates.slice(room)) { salvagedScrap += salvageValue(it); salvagedN++; }
-  state.inv.push(...kept);
-  for (const it of kept) emit('newItem', it);
+  // Best first; auto-fuse (if on) runs as parts land and frees room for more. The rest is salvaged.
+  const kept = [], fusedBefore = state.workshop.fused;
+  for (const it of candidates) {
+    if (state.inv.length >= INV_MAX) autoFuse();
+    if (state.inv.length < INV_MAX) { state.inv.push(it); kept.push(it); emit('newItem', it); autoFuse(); }
+    else { salvagedScrap += salvageValue(it); salvagedN++; }
+  }
   state.scrap += salvagedScrap;
   state.salvaged += salvagedN;
 
   return {
     elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null,
+    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore,
     boss: boss ? ZONES[z].boss : null,
     sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,

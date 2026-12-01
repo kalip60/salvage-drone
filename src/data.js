@@ -187,6 +187,26 @@ export function reforgeCap(s) {
 }
 export const reforgeCost = (it, cap) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl));
 
+// ---- Outpost: Recycler (plan 4.2) ----
+// Fuse FUSE_COUNT cargo parts of one slot and rarity into a fresh part of the next rarity, at the
+// highest item level of the inputs. An arm takes the damage type of one of its inputs (random).
+// Signature and Precursor parts can't be fused. No scrap cost: the inputs' salvage value is the price.
+export const FUSE_COUNT = 3;
+export const FUSE_MAX_R = 4;   // Prototype → Precursor is the last step
+export const fusable = it => !it.sig && it.r <= FUSE_MAX_R;
+// Cargo parts that could fuse, grouped by slot + rarity, groups of at least FUSE_COUNT only.
+// `skip` holds ids to leave out (loadout parts, a part with an open retune offer).
+export function fuseGroups(inv, skip = new Set()) {
+  const by = new Map();
+  for (const it of inv) {
+    if (!fusable(it) || skip.has(it.id)) continue;
+    const key = `${it.slot}:${it.r}`;
+    if (!by.has(key)) by.set(key, { key, slot: it.slot, r: it.r, items: [] });
+    by.get(key).items.push(it);
+  }
+  return [...by.values()].filter(g => g.items.length >= FUSE_COUNT);
+}
+
 // ---- Scrap rollers (active bonus) ----
 // Every so often the zone's junk (ZONES[z].roller) rolls toward the drone; tap it before it arrives
 // for scrap. A missed one just bounces off. Online only — offline progress and tools/sim ignore them.
@@ -385,6 +405,9 @@ export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlo
 // One-off coach bubbles for UI that appears after the tutorial: shown once `ready(state)` is true and
 // the tutorial is over (or skipped), dismissed with "Got it". Seen ids live in state.tut.tips.
 export const TIPS = [
+  { id: 'recycler', target: 'outpost', ready: s => outpostOpen(s) && s.tut.tips.includes('outpost') && fuseGroups(s.inv).length > 0,
+    ack: true, dim: true, icon: '♻️',
+    text: 'You have <b>3 matching parts</b> in cargo. The Outpost\'s <b>Recycler</b> fuses 3 parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the three — or turn on auto-fuse there.' },
   { id: 'outpost', target: 'outpost', ready: s => outpostOpen(s), ack: true, dim: true, icon: '🏚️',
     text: 'The <b>Outpost</b> is open! Its Workshop spends scrap on your parts: <b>retune</b> an arm to a new damage type (pick one of 2 random offers), or <b>re-forge</b> an old part up to your best item level.' },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',

@@ -929,3 +929,20 @@ html.reduce-motion .unit.player.down::before, html.reduce-motion .unit.player.do
 .ws-match { font-size: 12px; }
 .ws-match.good { color: #6bff9a; }
 .ws-match.bad { color: #ff8a6a; }
+
+/* ===== Outpost: tabs + Recycler (plan 4.2) ===== */
+.op-tabs { display: flex; gap: 6px; margin: -2px 0 6px; }
+.op-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; font-size: 13px; }
+.op-tab.on { border-color: var(--amber); color: #ffd27a; background: linear-gradient(#ffb02026, transparent); }
+.op-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box; background: var(--rust); color: #fff; font: 700 10px/16px var(--head, sans-serif); }
+.fz-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.fz-slots { display: flex; gap: 6px; }
+.fz-slots .tile.ghost .ticon { font-size: 16px; opacity: .4; }
+.fz-slots .tile.fz-in { cursor: pointer; }
+.fz-arrow { color: var(--muted); font-size: 18px; }
+.fz-result { flex: 1; min-width: 170px; font-size: 13px; }
+.fz-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 13px; border-bottom: 1px solid #ffffff0f; }
+.ws-grid .tile.fz-off { opacity: .3; cursor: default; }
+.ws-grid .tile.fz-off:hover { transform: none; box-shadow: none; }
+.fz-autos { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.fz-auto { display: flex; align-items: center; gap: 5px; cursor: pointer; }

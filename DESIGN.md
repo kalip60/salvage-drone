@@ -126,7 +126,7 @@ of scrap at the current stage (Scrap Gain applies). 8% are **golden**: 25 kills'
 and the balance simulator ignore them. With reduced motion it fades in partway across and stays still.
 Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Statistics counts them.
 
-## Outpost: Workshop
+## Outpost: Workshop & Recycler
 
 Opens after the first boss (🏚️ in the sidebar, or 🛠️ Workshop… in a part's menu). Scrap buys choices
 about parts, never raw stats.
@@ -136,6 +136,10 @@ about parts, never raw stats.
   frontier zone. A paid offer waits (and survives reloads) until picked.
 - **Re-forge:** raise a part's item level to the best one already reachable (furthest stage, or a
   beaten boss's drop level). Rarity, upgrades and perks stay.
+
+- **Recycler:** fuse 3 cargo parts of one slot and rarity into 1 of the next rarity, at the best item level
+  of the three (arms take one of the inputs' damage types). Not signature or Precursor parts. Auto-fuse
+  per rarity fuses the 3 weakest of a full set as parts land, offline too, never loadout parts.
 
 ## Offline & saves
 
@@ -154,7 +158,7 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 ## Later ideas (post-MVP)
 
-- **Outpost Recycler:** fuse 3 parts into 1 of the next rarity, and timed Workshop/Recycler upgrades (plan 4.2–4.3). No stat buildings.
+- **Outpost upgrades:** timed Workshop/Recycler upgrades as the scrap sink (plan 4.3). No stat buildings.
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
 - **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).

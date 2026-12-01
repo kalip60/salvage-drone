@@ -6,7 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  coachStep, unlockStory, retune, chooseRetune, reforge,
+  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -15,7 +15,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, outpostModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, outpostModal, fuseSelection, setFuseSelection, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -107,7 +107,21 @@ document.addEventListener('click', ev => {
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;
     case 'openWiki': wikiModal(); return;
-    case 'openOutpost': closeMenu(); hideTip(); outpostModal(el.dataset.id); return;
+    case 'openOutpost': closeMenu(); hideTip(); outpostModal(el.dataset.id, el.dataset.id ? 'workshop' : undefined); return;
+    case 'opTab': outpostModal(null, el.dataset.tab); return;
+    case 'fzToggle': {
+      const id = +el.dataset.id, sel = fuseSelection();
+      setFuseSelection(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
+      outpostModal(); return;
+    }
+    case 'fzPick': setFuseSelection(fuseSuggest(el.dataset.slot, +el.dataset.r)); outpostModal(); return;
+    case 'fzClear': setFuseSelection([]); outpostModal(); return;
+    case 'fzFuse': {
+      const ids = fuseSelection(), sets = [...new Set(ids.flatMap(id => loadoutsUsing(id).map(l => l.name)))];
+      if (sets.length && !confirm(`Some of these parts are used in ${sets.join(', ')}. Fuse them anyway?`)) return;
+      if (fuse(ids)) setFuseSelection([]);
+      break;
+    }
     case 'wsPick': outpostModal(el.dataset.id); return;
     case 'wsRetune': retune(+el.dataset.id); break;
     case 'wsChoose': chooseRetune(el.dataset.dmg || null); break;
@@ -154,6 +168,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
+  if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
   if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
   if (ev.target.id === 'motionSel') {
     state.motion = ev.target.value;
@@ -205,6 +220,7 @@ function showOfflineSummary(r) {
     <div class="kv"><span>🔩 Scrap collected</span><b>+${fmt(r.scrap)}</b></div>
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
     <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
+    ${r.fused ? `<div class="kv"><span>♻️ Auto-fused</span><b>${fmt(r.fused)}×</b></div>` : ''}
     ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
     ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}
     ${best ? `<p class="muted" style="font-size:12px">Best find: <span style="color:${RARITIES[best.r].color}">${escapeHTML(best.name)}</span> (${RARITIES[best.r].name})</p>` : ''}

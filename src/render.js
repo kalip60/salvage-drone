@@ -5,7 +5,7 @@ import {
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
-  outpostOpen, retuneCost, reforgeCap, reforgeCost, RETUNE_OFFERS, RETUNE_GROWTH,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, RETUNE_OFFERS, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -579,6 +579,7 @@ export function statsModal() {
     ['Rollers smashed', fmt(state.rollers)],
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
+    ['Parts fused', fmt(state.workshop.fused)],
     ['Time played', fmtTime(state.playTime)],
   ];
   const mastery = ZONES.map((z, i) => state.mastery[i]
@@ -627,14 +628,19 @@ export function lootModal(lvl = state.lvl) {
 }
 // ---- Outpost: Workshop (plan 4.1). Pick a part, then Retune (arms) or Re-forge. A paid retune
 // waiting for its pick takes over the panel until the player chooses. ----
-export function outpostModal(id) {
+// `tab`: 'workshop' | 'recycler' (default: the last one shown).
+export function outpostModal(id, tab) {
   if (id != null) ui.wsSel = +id;
+  if (tab) ui.opTab = tab;
   if (!ui.outpost || $('modal').hidden) showModal('', 'wide-box outpost-box');   // already open: keep the scroll position
   ui.outpost = true;
   refreshOutpost();
 }
 // Re-rendered from renderPanels while open; the scrap count is set separately so the HTML (and the
 // buttons under the cursor) only changes when something that matters does.
+// The Recycler's picked parts (cargo ids); main.js edits it through these.
+export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
+export function setFuseSelection(ids) { ui.fuseSel = ids; }
 function refreshOutpost() {
   setHTML($('modalBody'), outpostHTML());
   const sc = $('wsScrap');
@@ -659,10 +665,15 @@ function wsPartHead(it) {
 }
 function outpostHTML() {
   if (state.retune && !ownedPart(state.retune.id)) chooseRetune(null);   // the part is gone: drop the offer
-  const head = `<h2>🏚️ Outpost <span class="muted" style="font-size:13px">Workshop</span></h2>
-    <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level</p>`;
-
   const r = state.retune;
+  const tab = r ? 'workshop' : ui.opTab || 'workshop';
+  const sets = fuseGroups(state.inv).length;
+  const tabBtn = (id, label, badge = '') => `<button class="op-tab${tab === id ? ' on' : ''}" data-action="opTab" data-tab="${id}" ${r ? 'disabled' : ''}>${label}${badge}</button>`;
+  const head = `<h2>🏚️ Outpost</h2>
+    <div class="op-tabs">${tabBtn('workshop', '🛠️ Workshop')}${tabBtn('recycler', '♻️ Recycler', sets ? `<span class="op-badge">${sets}</span>` : '')}</div>
+    <p class="muted ws-note">🔩 <b id="wsScrap"></b> scrap${tab === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>`;
+  if (tab === 'recycler') return head + recyclerHTML();
+
   if (r) {
     const it = ownedPart(r.id);
     const card = d => `<button class="ws-offer" data-action="wsChoose" data-dmg="${d}" style="--dc:${DMG[d].color}">
@@ -708,6 +719,57 @@ function outpostHTML() {
       <h3>🎲 Retune</h3>${retune}
       <h3>🔨 Re-forge</h3>${reforge}
     </div>`;
+}
+
+// ---- Recycler (plan 4.2): pick 3 matching cargo parts and fuse them; auto-fuse by rarity. ----
+function recyclerHTML() {
+  // Keep the selection valid: owned cargo parts matching the first one picked.
+  const sel = (ui.fuseSel || []).map(id => state.inv.find(it => it.id === id)).filter(it => it && fusable(it));
+  const lead = sel[0];
+  ui.fuseSel = sel.filter(it => it.slot === lead.slot && it.r === lead.r).slice(0, FUSE_COUNT).map(it => it.id);
+  const picked = ui.fuseSel.map(id => state.inv.find(it => it.id === id));
+  const inSet = loadoutIds();
+
+  const slotsHTML = Array.from({ length: FUSE_COUNT }, (_, i) => picked[i]
+    ? tileHTML(picked[i], `data-action="fzToggle" data-id="${picked[i].id}" title="Remove from the fusion"`, ' still fz-in')
+    : '<div class="tile ghost still"><span class="ticon">＋</span></div>').join('');
+  let result = '<div class="fz-result muted">Pick 3 parts of one slot and rarity</div>';
+  if (lead) {
+    const lvl = Math.max(...picked.map(it => it.lvl)), nr = RARITIES[lead.r + 1];
+    const base = SLOTS[lead.slot].stats(lvl);
+    const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
+    const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];
+    result = `<div class="fz-result"><b style="color:${nr.color}">${nr.name} ${SLOTS[lead.slot].name}</b> <span class="muted">· L${lvl}</span>
+      ${types.length ? `<div class="ws-sub">Type: ${types.map(t => `<span style="color:${DMG[t].color}">${DMG[t].icon} ${DMG[t].name}${types.length > 1 ? ` ${Math.round(picked.filter(it => it.dmg === t).length / picked.length * 100)}%` : ''}</span>`).join(' · ')}</div>` : ''}
+      <div class="tt-stats ws-stats">${statLines(avg, state.equipped[lead.slot])}</div>
+      <div class="muted ws-sub">Average roll (±20%), compared with your equipped ${SLOTS[lead.slot].name.toLowerCase()}.</div></div>`;
+  }
+  const ready = picked.length === FUSE_COUNT;
+
+  const groups = fuseGroups(state.inv).sort((a, b) => b.r - a.r || a.slot.localeCompare(b.slot)).map(g =>
+    `<div class="fz-group"><span>${SLOTS[g.slot].icon} <b style="color:${RARITIES[g.r].color}">${RARITIES[g.r].name}</b> ${SLOTS[g.slot].name} ×${g.items.length}</span>
+      <button class="mini" data-action="fzPick" data-slot="${g.slot}" data-r="${g.r}">Pick 3</button></div>`).join('');
+
+  const inv = [...state.inv].sort((a, b) => a.slot.localeCompare(b.slot) || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
+  const tiles = inv.map(it => {
+    const ok = fusable(it) && !(state.retune && state.retune.id === it.id) && (!lead || (it.slot === lead.slot && it.r === lead.r));
+    const badge = inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '';
+    return tileHTML(it, ok ? `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"` : `title="${escapeAttr(it.name)}${it.sig ? ' — signature parts can\'t be fused' : !fusable(it) ? ' — already the top rarity' : ''}"`,
+      (ui.fuseSel.includes(it.id) ? ' on' : '') + (ok ? '' : ' fz-off'), badge);
+  }).join('');
+
+  const auto = RARITIES.slice(0, FUSE_MAX_R + 1).map((rr, i) =>
+    `<label class="fz-auto"><input type="checkbox" data-autofuse="${i}" ${state.autoFuse.includes(i) ? 'checked' : ''}><span style="color:${rr.color}">${rr.name}</span></label>`).join('');
+
+  return `<p class="muted ws-note">Fuse ${FUSE_COUNT} cargo parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the ${FUSE_COUNT}. A fused arm takes one of its parts' damage types. Signature and ${RARITIES[FUSE_MAX_R + 1].name} parts can't be fused.</p>
+    <div class="fz-row"><div class="fz-slots">${slotsHTML}</div><span class="fz-arrow">➜</span>${result}</div>
+    <div class="row2"><button class="primary" data-action="fzFuse" ${ready ? '' : 'disabled'}>♻️ Fuse</button><button data-action="fzClear" ${picked.length ? '' : 'disabled'}>Clear</button></div>
+    <div class="ws-label">Full sets in cargo</div>
+    ${groups || '<p class="muted ws-note">None yet — collect 3 parts of the same slot and rarity.</p>'}
+    <div class="ws-label">Cargo</div><div class="ws-grid">${tiles || '<span class="muted ws-note">Cargo is empty.</span>'}</div>
+    <h3>Auto-fuse</h3>
+    <div class="fz-autos">${auto}</div>
+    <p class="muted ws-note">When a ticked rarity has a full set in cargo, its 3 weakest parts fuse on their own — offline too, and before a full hold salvages a drop. Parts saved in a loadout are never auto-fused.${state.autoSalvage ? ` Auto-salvage scraps drops below ${RARITIES[state.autoSalvage].name} before they reach cargo.` : ''}</p>`;
 }
 
 export function motionNote() {

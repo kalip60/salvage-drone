@@ -435,11 +435,22 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
   objective 5 skip the new goal (the tip still introduces the Outpost).
 - Costs are first guesses; the sim bot doesn't use the Workshop yet — tune in 4.4.
 
-### 4.2 Recycler: fusing
-- Fuse **3 parts of the same slot and rarity → 1 random part of the next rarity** in that slot, at the
-  highest item level of the three. Precursor can't be fused; signature parts can't be inputs.
-- **Auto-fuse** toggle (per rarity, off by default) so idle and offline cargo turns into upgrades
-  instead of salvage. Runs in `tick()` / `offlineProgress` so the sim sees it.
+### 4.2 Recycler: fusing ✅ (save v12)
+- The Outpost has two tabs: 🛠️ Workshop and ♻️ **Recycler** (its badge counts full sets in cargo).
+- **Fuse 3 cargo parts of one slot and rarity → 1 fresh part of the next rarity** in that slot, rolled
+  like a drop at the **highest item level of the three**. A fused arm takes one of its inputs' damage
+  types at random (the panel shows the odds, e.g. Electric 67% · Thermal 33%). Signature and
+  Precursor parts can't be inputs. No scrap cost: the inputs' salvage value is the price.
+- Pick parts by clicking cargo tiles, or **Pick 3** on a full set (its highest-level part, which sets
+  the result's level, plus the two weakest; loadout parts last). The preview shows the average result
+  against the equipped part. Fusing loadout parts asks first.
+- **Auto-fuse** per rarity (Junk → Prototype, off by default): whenever a ticked rarity has a full set,
+  its 3 weakest cargo parts fuse, and results can cascade into the next rarity. It runs as parts land,
+  before a full hold salvages a drop, and in `offlineProgress` (best drops first; fusing frees room).
+  Never touches loadout parts or a part with an open retune offer.
+- One-off tip the first time cargo holds a full set (after the Outpost tip). Statistics count fusions;
+  the welcome-back screen shows auto-fusions.
+- **Save v11 → v12** adds `autoFuse` and `workshop.fused`.
 
 ### 4.3 Workshop & Recycler upgrades (the scrap sink)
 - Building levels, bought with scrap, that make the tools better — not the drone:

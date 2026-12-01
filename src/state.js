@@ -6,7 +6,7 @@ import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 11;
+export const CURRENT_V = 12;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -37,7 +37,8 @@ export function newState() {
     tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
-    workshop: { retunes: 0, reforges: 0 },   // Outpost Workshop uses (stats, and the objective)
+    workshop: { retunes: 0, reforges: 0, fused: 0 },   // Outpost uses (stats, and the objective)
+    autoFuse: [],                 // rarity indexes the Recycler fuses on its own
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     totalKills: 0,
     bossKills: 0,
@@ -122,6 +123,11 @@ const MIGRATIONS = {
     s.retune = null;
     if (s.obj && from >= 7 && s.obj.i >= 5) s.obj.i++;
   },
+  // v12: Outpost Recycler. Auto-fuse starts off; fusions are counted with the Workshop uses.
+  11: s => {
+    s.autoFuse = [];
+    s.workshop = Object.assign({ retunes: 0, reforges: 0 }, s.workshop, { fused: 0 });
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -152,6 +158,7 @@ export function migrate(data) {
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
   s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
   s.workshop = Object.assign(newState().workshop, data.workshop);
+  s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';

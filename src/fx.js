@@ -211,7 +211,7 @@ function fxLoot(it) {
   if (!fxOn() || reducedMotion()) return;   // the new tile still gets its highlight in Cargo
   const rar = RARITIES[it.r];
   const el = document.createElement('div');
-  el.className = `flyer tile ${rar.id}`;
+  el.className = `flyer tile ${rar.id}${it.sig ? ' sig' : ''}`;
   el.style.setProperty('--rc', rar.color);
   el.innerHTML = `<span class="ticon">${itemSVG(it)}</span>`;
   const from = $('enemyUnit').querySelector('.sprite').getBoundingClientRect();

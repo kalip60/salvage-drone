@@ -460,7 +460,7 @@ function tooltipHTML(it, equipped, noFoot) {
   const foot = equipped
     ? `Upgrade cost 🔩${fmt(upgradeCost(it))} · click for actions`
     : `Salvage 🔩${fmt(salvageValue(it))} · click for actions · double-click to equip`;
-  return `<div class="tt-head"><span class="tt-icon">${itemSVG(it)}</span>
+  return `<div class="tt-head"><span class="tt-icon${it.sig ? ' sig' : ''}">${itemSVG(it)}</span>
       <div><div class="tt-name">${it.name}${it.up ? ` +${it.up}` : ''}</div>
       <div class="tt-sub">${rar.name} ${SLOTS[it.slot].name} · Level ${it.lvl}${equipped ? ' · <b>Equipped</b>' : ''}</div>
       ${it.sig ? `<div class="tt-sub sigsrc">✦ Signature part of ${ZONES[SIGNATURES[it.sig].zone].boss.icon} ${ZONES[SIGNATURES[it.sig].zone].boss.name}</div>` : ''}</div></div>

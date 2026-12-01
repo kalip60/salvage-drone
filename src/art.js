@@ -198,6 +198,37 @@ export function zoneArt(z) {
 // ===== Part icons (cargo tiles, paper doll, tooltips) =====
 // Same chunky look as the drone: dark outline, flat metal fills, one accent colour.
 const OL = '#14181d';
+// Arm tool heads, one per damage type, so arms read apart at a glance (not just by tint).
+// All start at the wrist (22,10); the wrist joint is drawn over them.
+const ARM_TIPS = {
+  kinetic: a => `
+    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${a}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  thermal: a => `
+    <path d="M22 10 L27 6" stroke="${OL}" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M22 10 L27 6" stroke="#7d8896" stroke-width="4" stroke-linecap="round"/>
+    <path d="M26.5 6.8 C26.5 3.5 28.5 2.6 31 0.8 C30.6 3 31.8 4.6 30.6 7 C29.6 9 27.4 8.8 26.5 6.8 Z" fill="${a}" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M28.2 6.6 C28.2 5.4 29 4.6 29.8 3.8 C29.8 5 30.2 5.8 29.5 6.8 Z" fill="#ffe08a"/>`,
+  electric: a => `
+    <path d="M22 10 L28 4.5 M22 10 L29.5 11" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M22 10 L28 4.5 M22 10 L29.5 11" fill="none" stroke="#a9b5c1" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M28.5 5.5 L30.8 7.2 L28.6 8.2 L30.4 10" fill="none" stroke="${OL}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28.5 5.5 L30.8 7.2 L28.6 8.2 L30.4 10" fill="none" stroke="${a}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="4.5" r="1.7" fill="${a}" stroke="${OL}" stroke-width="1.2"/>
+    <circle cx="29.5" cy="11" r="1.7" fill="${a}" stroke="${OL}" stroke-width="1.2"/>`,
+  corrosive: a => `
+    <path d="M22 10 L27.5 6.5" stroke="${OL}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M22 10 L27.5 6.5" stroke="#5d6773" stroke-width="3" stroke-linecap="round"/>
+    <rect x="25.5" y="3.5" width="4" height="5" rx="1" transform="rotate(-33 27.5 6)" fill="${a}" stroke="${OL}" stroke-width="1.4"/>
+    <path d="M30.5 0.8 C31.6 2.4 32 3.2 31.2 4 C30.5 4.6 29.6 4 29.7 3.2 C29.8 2.4 30.2 1.8 30.5 0.8 Z" fill="${a}" stroke="${OL}" stroke-width="1"/>
+    <circle cx="30.6" cy="9.4" r="1.3" fill="${a}" stroke="${OL}" stroke-width="1"/>`,
+  signal: a => `
+    <path d="M22 10 L25.5 6.5" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M22 10 L25.5 6.5" stroke="#7d8896" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M23 1.5 A8.5 8.5 0 0 0 31 10 Z" fill="#a9b5c1" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M27 5.8 L29.6 3.2" stroke="${OL}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="29.8" cy="3" r="1.6" fill="${a}" stroke="${OL}" stroke-width="1.1"/>`,
+};
 const PART_ICONS = {
   sensor: a => `
     <path d="M12 21 L10 27" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
@@ -208,13 +239,12 @@ const PART_ICONS = {
     <path d="M13 15.5 L20 9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/>
     <circle cx="21" cy="8" r="2.6" fill="${a}" stroke="${OL}" stroke-width="1.8"/>
     <path d="M24.5 3.5 A6 6 0 0 1 28.5 7.5 M24 0.5 A9.5 9.5 0 0 1 31.5 8" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>`,
-  arm: a => `
+  arm: (a, dmg) => `
     <rect x="3" y="25" width="10" height="5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
     <path d="M8 25 L12 14 L22 10" fill="none" stroke="${OL}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M8 25 L12 14 L22 10" fill="none" stroke="#a9b5c1" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="12" cy="14" r="3.4" fill="#5d6773" stroke="${OL}" stroke-width="2"/>
-    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M22 10 L27 4 L30 6 M22 10 L29 14 L28 17" fill="none" stroke="${a}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${(ARM_TIPS[dmg] || ARM_TIPS.kinetic)(a)}
     <circle cx="22" cy="10" r="3" fill="#3a424c" stroke="${OL}" stroke-width="2"/>`,
   utility: a => `
     <path d="M11 11 V6.5 H21 V11" fill="none" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/>
@@ -240,11 +270,123 @@ const PART_ICONS = {
 };
 const PART_ACCENT = { sensor: '#5ee7ff', arm: '#ffb020', utility: '#ffb020', core: '#7dffb0', chassis: '#ffb020' };
 
-// `accent` lets an arm tip pick up its damage-type colour. Sized in em so it follows font-size.
-export function partSVG(slot, accent) {
-  return `<svg class="part-svg" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">${PART_ICONS[slot](accent || PART_ACCENT[slot])}</svg>`;
+// Boss signature parts: one bespoke icon each, in boss gold instead of grey metal, so they never
+// read as an ordinary drop. `a` is the part's damage colour (arms) or its own accent.
+const G1 = '#ffe08a', G2 = '#e0a21f', G3 = '#8a5a10';
+const SIG_ICONS = {
+  // Lawnmower Warlord: a mower blade forged into a sword.
+  warlordBlade: a => `
+    <path d="M8 21 L25 4 L29.5 2.5 L28 7 L11 24 Z" fill="${G1}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12.5 19.5 L14.5 21 M15.5 16.5 L17.5 18 M18.5 13.5 L20.5 15 M21.5 10.5 L23.5 12" stroke="${OL}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M11 18 L15 15.5 L14.4 13.6 L19.5 10.5 L19 8.6 L24 5.6" fill="none" stroke="${a}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5.5 19.5 L12.5 26.5" stroke="${OL}" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M5.5 19.5 L12.5 26.5" stroke="${G2}" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M4.5 27.5 L9 23" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M4.5 27.5 L9 23" stroke="${G3}" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="3.6" cy="28.4" r="2.3" fill="${a}" stroke="${OL}" stroke-width="1.6"/>`,
+  // Lawnmower Warlord: the mower deck itself, blade and all.
+  mowerDeck: a => `
+    <rect x="1.5" y="12" width="4" height="8" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="1.8"/>
+    <rect x="26.5" y="12" width="4" height="8" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="1.8"/>
+    <circle cx="16" cy="16" r="12" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M7.5 10 A10 10 0 0 1 16 5.5" fill="none" stroke="${G1}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="16" cy="16" r="8" fill="#241a08" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M9.5 19 L22.5 13" stroke="${OL}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M9.5 19 L22.5 13" stroke="#d9dee5" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="16" cy="16" r="2.4" fill="${G1}" stroke="${OL}" stroke-width="1.4"/>
+    <path d="M9 30.5 L10.5 26.5 L12 30.5 M14.5 30.5 L16 25.5 L17.5 30.5 M20 30.5 L21.5 26.5 L23 30.5" fill="${a}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`,
+  // Tunnel Leviathan: a reactor canister with the eel coiled round it.
+  leviathanCoil: a => `
+    <rect x="12.5" y="1.5" width="7" height="4" rx="1" fill="${G3}" stroke="${OL}" stroke-width="2"/>
+    <rect x="8" y="5" width="16" height="25" rx="3.5" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <rect x="11.5" y="8" width="9" height="19" rx="2" fill="#061a24" stroke="${OL}" stroke-width="1.6"/>
+    <rect x="13" y="9.5" width="6" height="16" rx="1.5" fill="${a}" fill-opacity=".35"/>
+    <path d="M4 11 C10 7 22 14 28 10 M4 18 C10 14 22 21 28 17 M4 25 C10 21 22 28 28 24" fill="none" stroke="${OL}" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M4 11 C10 7 22 14 28 10 M4 18 C10 14 22 21 28 17 M4 25 C10 21 22 28 28 24" fill="none" stroke="${a}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M26.5 10.5 L31 7 L30 11.5 Z" fill="${a}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/>`,
+  // Tunnel Leviathan: an abyssal eye with an anglerfish lure.
+  abyssalLens: a => `
+    <path d="M15 7 C15 2.5 21 0.5 25 4" fill="none" stroke="${OL}" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M15 7 C15 2.5 21 0.5 25 4" fill="none" stroke="${G2}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="26" cy="5.5" r="2.8" fill="${a}" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M15 5.5 L17 8 H13 Z M26.5 18 L24 20 V16 Z M15 30.5 L13 28 H17 Z M3.5 18 L6 16 V20 Z" fill="${G3}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="15" cy="18" r="10.5" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <circle cx="15" cy="18" r="7.2" fill="#04121c" stroke="${OL}" stroke-width="1.6"/>
+    <circle cx="15" cy="18" r="4.4" fill="${a}"/>
+    <ellipse cx="15" cy="18" rx="1.3" ry="3.4" fill="#04121c"/>
+    <circle cx="12.6" cy="15.4" r="1.4" fill="#fff" fill-opacity=".85"/>`,
+  // Santa-Tron 9000: a cannon bolted to a sleigh.
+  sleighCannon: a => `
+    <path d="M3 28 H23 C28 28 29.5 24 26.5 21.5" fill="none" stroke="${OL}" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M3 28 H23 C28 28 29.5 24 26.5 21.5" fill="none" stroke="${G1}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M8.5 28 V23 M18.5 28 V23" stroke="${OL}" stroke-width="2.4"/>
+    <path d="M3.5 15.5 H20 L22.5 23.5 H5.5 Z" fill="#d23a3a" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M5.5 18.5 H20.5" stroke="${G1}" stroke-width="1.4"/>
+    <path d="M10 17 L24.5 7.5" stroke="${OL}" stroke-width="8" stroke-linecap="round"/>
+    <path d="M10 17 L24.5 7.5" stroke="${G2}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M15 12.2 L16.8 15" stroke="${a}" stroke-width="1.8"/>
+    <circle cx="25.5" cy="6.8" r="3.5" fill="${G1}" stroke="${OL}" stroke-width="2"/>
+    <circle cx="25.9" cy="6.5" r="1.4" fill="${OL}"/>
+    <path d="M28.5 1 A6 6 0 0 1 31.5 4.5" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>`,
+  // Santa-Tron 9000: the list, crossed off.
+  naughtyList: a => `
+    <path d="M7 6 H25 V27 H7 Z" fill="#f3e6c4" stroke="${OL}" stroke-width="2"/>
+    <path d="M10 11 H21 M10 14.5 H19 M10 18 H21 M10 21.5 H15.5" stroke="#6b5a3a" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="4" y="2.5" width="24" height="5" rx="2.5" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <rect x="4" y="25" width="24" height="5" rx="2.5" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M6 4 H26" stroke="${G1}" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M19 15.5 L25.5 22 M25.5 15.5 L19 22" stroke="${OL}" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M19 15.5 L25.5 22 M25.5 15.5 L19 22" stroke="${a}" stroke-width="2.2" stroke-linecap="round"/>`,
+  // Root Process: a crystalline spike etched with circuitry.
+  kernelSpike: a => `
+    <rect x="2.5" y="25" width="10" height="5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <path d="M7.5 25.5 L11.5 15 L29 2.5 L17.5 21 Z" fill="${G2}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M11.5 15 L29 2.5 L14.5 18.5 Z" fill="${G1}"/>
+    <path d="M12 20.5 L15.5 17.5 V14.5 M15.5 17.5 L19.5 15.5 M19 13 L22.5 10" fill="none" stroke="${a}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="15.5" cy="14.2" r="1.2" fill="${a}"/><circle cx="19.8" cy="15.4" r="1.2" fill="${a}"/><circle cx="22.8" cy="9.8" r="1.2" fill="${a}"/>`,
+  // Root Process: a hex shell with a root prompt.
+  rootShell: a => `
+    <path d="M16 2 L28.5 9 V23 L16 30 L3.5 23 V9 Z" fill="${G2}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M6 10 L16 4.5" stroke="${G1}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M16 6.5 L24.5 11.2 V20.8 L16 25.5 L7.5 20.8 V11.2 Z" fill="#0a1013" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M10.5 13 L14 16 L10.5 19" fill="none" stroke="${a}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15.5 19.5 H21" stroke="${a}" stroke-width="2" stroke-linecap="round"/>`,
+  // The Meltdown: a reactor canister with a radiation mark.
+  meltdownCore: a => `
+    <rect x="12.5" y="1.5" width="7" height="4.5" rx="1" fill="${G3}" stroke="${OL}" stroke-width="2"/>
+    <rect x="7" y="5.5" width="18" height="24.5" rx="4" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M10 9 V26" stroke="${G1}" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="16" cy="17" r="7" fill="#1a0a04" stroke="${OL}" stroke-width="1.6"/>
+    <circle cx="16" cy="17" r="6" fill="${a}" fill-opacity=".25"/>
+    <path d="M15.1 15.44 L13.3 12.32 A5.4 5.4 0 0 1 18.7 12.32 L16.9 15.44 Z M17.8 17 L21.4 17 A5.4 5.4 0 0 1 18.7 21.68 L16.9 18.56 Z M15.1 18.56 L13.3 21.68 A5.4 5.4 0 0 1 10.6 17 L14.2 17 Z" fill="${a}"/>
+    <circle cx="16" cy="17" r="1.1" fill="${a}"/>`,
+  // The Meltdown: a scope lens marked with lambda.
+  halfLifeLens: a => `
+    <path d="M16 23 V28" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M16 23 V28" stroke="#7d8896" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="9" y="27" width="14" height="3.5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <circle cx="16" cy="13.5" r="11" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M8 7 A10 10 0 0 1 16 3.5" fill="none" stroke="${G1}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="16" cy="13.5" r="7.5" fill="#06160a" stroke="${OL}" stroke-width="1.6"/>
+    <circle cx="16" cy="13.5" r="6.5" fill="${a}" fill-opacity=".18"/>
+    <path d="M12.8 8.8 L19.6 18.4 M16.2 13.6 L12.4 18.4" fill="none" stroke="${a}" stroke-width="2.2" stroke-linecap="round"/>`,
+};
+const SIG_ACCENT = {
+  mowerDeck: '#7dff6b', leviathanCoil: '#5ec8ff', abyssalLens: '#3dfcff', naughtyList: '#ff4d4d',
+  rootShell: '#7dffb0', meltdownCore: '#ff7a1a', halfLifeLens: '#7dff4a',
+};
+
+// `accent` lets an arm tip pick up its damage-type colour; `dmg` picks the arm's tool head.
+// Sized in em so it follows font-size.
+export function partSVG(slot, accent, dmg) {
+  return `<svg class="part-svg" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">${PART_ICONS[slot](accent || PART_ACCENT[slot], dmg)}</svg>`;
 }
-export const itemSVG = it => partSVG(it.slot, it.dmg ? DMG[it.dmg].color : undefined);
+export function itemSVG(it) {
+  const color = it.dmg ? DMG[it.dmg].color : undefined;
+  if (it.sig && SIG_ICONS[it.sig])
+    return `<svg class="part-svg sig-svg" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">${SIG_ICONS[it.sig](color || SIG_ACCENT[it.sig] || '#ffd36b')}</svg>`;
+  return partSVG(it.slot, color, it.dmg);
+}
 
 const DMG_ICONS = {
   kinetic: c => `<circle cx="8" cy="8" r="5.3" fill="none" stroke="${c}" stroke-width="2.8" stroke-dasharray="2.08 2.08"/>

@@ -370,20 +370,38 @@ select {
 .killbar { margin-top: 8px; height: 14px; }
 .killbar .bar-text { line-height: 13px; }
 
-/* ===== Tutorial prompt ===== */
-.tut-tip {
-  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 12px;
-  border-radius: 9px; background: #1c1606; border: 1px solid #ffb02088; color: #ffe3a8; font-size: 13px;
-  box-shadow: 0 0 12px #ffb02026; animation: pop .35s ease-out;
+/* ===== Guided tutorial ===== */
+.coach { position: fixed; inset: 0; z-index: 49; pointer-events: none; }
+.coach[hidden] { display: none; }
+.coach.over-menu { z-index: 61; }
+.coach-spot {
+  position: fixed; border-radius: 10px; border: 2px solid var(--amber);
+  box-shadow: 0 0 16px #ffb020aa; animation: coachRing 1.3s ease-in-out infinite;
+  transition: left .2s, top .2s, width .2s, height .2s;
 }
-.tut-tip[hidden] { display: none; }
-.tut-tip .tut-icon { font-size: 20px; }
-.tut-tip .tut-text { flex: 1; line-height: 1.35; }
-.tut-tip .tut-text b { color: var(--amber); }
-.tut-tip .tut-skip { white-space: nowrap; opacity: .75; }
-.tut-tip .tut-skip:hover { opacity: 1; }
-.tile.tut { animation: tutGlow 1.2s ease-in-out infinite; z-index: 1; }
-@keyframes tutGlow { 50% { box-shadow: 0 0 0 3px var(--amber), 0 0 18px #ffb020aa; } }
+.coach.dim .coach-spot { box-shadow: 0 0 0 200vmax #05080ab0, 0 0 16px #ffb020aa; animation: coachRingDim 1.3s ease-in-out infinite; }
+@keyframes coachRing { 50% { box-shadow: 0 0 26px 4px #ffb020cc; border-color: #ffe08a; } }
+@keyframes coachRingDim { 50% { box-shadow: 0 0 0 200vmax #05080ab0, 0 0 26px 4px #ffb020cc; border-color: #ffe08a; } }
+.coach-bubble {
+  position: fixed; width: min(300px, calc(100vw - 16px)); pointer-events: auto; padding: 10px 12px;
+  border-radius: 10px; background: #1c1606; border: 1px solid var(--amber); color: #ffe3a8; font-size: 13px;
+  line-height: 1.4; box-shadow: 0 6px 22px #000c, 0 0 14px #ffb02033;
+}
+.coach-bubble.enter { animation: pop .35s ease-out; }
+.coach-arrow {
+  position: absolute; top: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+  background: #1c1606; border-left: 1px solid var(--amber); border-top: 1px solid var(--amber);
+}
+.coach-bubble.above .coach-arrow { top: auto; bottom: -7px; border: 0; border-right: 1px solid var(--amber); border-bottom: 1px solid var(--amber); }
+.coach-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.coach-icon { font-size: 18px; }
+.coach-count { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
+.coach-text b { color: var(--amber); }
+.coach-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.coach-skip { opacity: .7; }
+.coach-skip:hover { opacity: 1; }
+.coach-ack { border-color: var(--amber); color: var(--amber); }
+.coach-ack[hidden] { display: none; }
 
 /* ===== Cargo-full alert ===== */
 .cargo-alert {
@@ -734,9 +752,6 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   .doll-drone { width: 110px; height: 104px; }
   .loadouts { padding: 8px 8px 0; }
   .tooltip { display: none; }
-  .tut-tip { flex-wrap: wrap; font-size: 12px; gap: 6px 8px; }
-  .tut-tip .tut-text { flex-basis: calc(100% - 34px); }
-  .tut-tip .tut-skip { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }

@@ -355,6 +355,11 @@ export function tutorialStep() {
   return TUTORIAL[t.step];
 }
 export function skipTutorial() { state.tut.skipped = true; }
+// "Got it" on an explanation-only step.
+export function ackTutorial() {
+  const st = tutorialStep();
+  if (st && st.ack) state.tut.step++;
+}
 
 export function travel(lvl) {
   if (lvl < 1 || lvl > state.maxLvl || lvl === state.lvl) return;

@@ -247,11 +247,20 @@ The first minutes are scripted instead of rolled. They teach the core loop in or
   drops a **Refurbished Plating** (chassis), and the first clear of 1-6 drops a **Mil-Spec Arc Welder**
   (⚡ Electric arm). They replace that kill's random roll, have average stats for their stage (no
   roll), and are never auto-salvaged.
-- **Prompts** (`TUTORIAL`): a strip under the stage bar, one at a time: equip the chassis → upgrade a
-  part → equip the Electric arm (the Warlord resists ⚙️ Kinetic) → beat the Warlord. The part to act on
-  glows. A step you already did out of order completes instantly; salvaging the tutorial part also
+- **Guided steps** (`TUTORIAL`): a spotlight rings the thing to look at and a bubble with an arrow
+  points at it (`positionCoach` in render.js, every frame, so it follows scrolling and menus). Most
+  steps dim the rest of the screen. If the target is off-screen, it scrolls into view.
+  1. ⚔️ The enemy: Scrappy fights on its own. *(Got it)*
+  2. 🎯 The weakness chip: matching arm ×1.5, resisted ×0.6. *(Got it)*
+  3. 🛡️ The chassis in Cargo → then the **Equip** button once its menu is open.
+  4. 🔧 An equipped part you can afford to upgrade → then the **Upgrade** button.
+  5. 💀 The boss pip: the Warlord resists ⚙️ Kinetic, is weak to ⚡ Electric. *(Got it)*
+  6. ⚡ The Electric arm in Cargo → **Equip**.
+  7. 👑 The boss pip, then the boss timer during the fight (no dimming, bubble kept below the scene).
+- **"Got it" steps pause the game** until clicked, so nothing happens while you read. Action steps
+  don't pause. A step already done out of order completes instantly; salvaging the tutorial part also
   completes its step. "Tutorial complete" is logged at the end.
-- **Skip tutorial** hides the prompts; the fixed drops still happen.
+- **Skip tutorial** (on every bubble) hides the steps; the fixed drops still happen.
 - Save v3 → v4 adds `tut: { drops, step, skipped }`. Existing saves are marked done (no drops, no prompts).
 - Saving a Boss loadout is left for the objectives strip (3.3).
 

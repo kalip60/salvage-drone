@@ -78,9 +78,11 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
 
 New games get two fixed drops instead of random rolls: a Refurbished chassis on the first clear of
 stage 1-2 and a Military ⚡ Electric arm on the first clear of 1-6 (the Lawnmower Warlord resists the
-Kinetic starter arm). A strip under the stage bar walks through four steps, one at a time: equip the
-chassis, upgrade a part, equip the Electric arm, beat the Warlord. The part to act on glows. Prompts can
-be skipped; the drops still happen. Saves from before the tutorial skip it.
+Kinetic starter arm). A guided tour of seven steps spotlights what to look at, with a bubble pointing
+at it: the enemy, its weakness, equipping the chassis, upgrading, the boss and its weakness, equipping
+the Electric arm, and the boss timer. Explanation steps pause the game until "Got it"; action steps
+follow you into the item menu. The tour can be skipped; the drops still happen. Saves from before the
+tutorial skip it.
 
 ## Loadouts
 

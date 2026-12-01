@@ -245,15 +245,30 @@ export const TUTORIAL_DROPS = [
   { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating' },
   { lvl: 6, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
 ];
-// Prompts, in order. A step shows once `drops` fixed drops have happened, and completes when
-// `done(state)` is true. Steps the player already did out of order complete instantly.
+// Guided steps, in order. A step shows once `drops` fixed drops have happened. It completes when
+// `done(state)` is true, or — for `ack` steps — when the player clicks "Got it". Steps already done
+// out of order complete instantly. `target` names what the spotlight points at (render.js
+// coachTarget); `dim` darkens everything else.
 export const TUTORIAL = [
-  { drops: 1, icon: '🛡️', text: 'You found a <b>chassis</b>! Double-click it in Cargo (or tap it → Equip) to bolt it on.',
+  { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',
+    text: 'Scrappy fights <b>on its own</b>. Destroy this enemy to clear the stage — every stage is one fight.',
+    done: () => false },
+  { drops: 0, target: 'weakness', ack: true, dim: true, icon: '🎯',
+    text: 'Every enemy has a <b>weakness</b>. Hit it with the matching arm type for ×1.5 damage; a resisted type only does ×0.6.',
+    done: () => false },
+  { drops: 1, target: 'chassis', dim: true, icon: '🛡️',
+    text: 'You found a <b>chassis</b>! Click it, then <b>Equip</b> to bolt it on (or double-click it).',
     done: s => !!s.equipped.chassis || !s.inv.some(it => it.slot === 'chassis') },
-  { drops: 1, icon: '🔧', text: 'Scrap upgrades equipped parts (+10% each). When a 🔧 cost under your drone turns green, click that part → <b>Upgrade</b>.',
+  { drops: 1, target: 'upgrade', dim: true, icon: '🔧',
+    text: 'Scrap makes parts stronger (+10% per upgrade). Click a part on your drone, then <b>Upgrade</b>. The 🔧 cost turns green when you can afford it.',
     done: s => Object.values(s.equipped).some(it => it && it.up > 0) },
-  { drops: 2, icon: '⚡', text: 'The <b>Lawnmower Warlord</b> (stage 10) resists ⚙️ Kinetic but is weak to ⚡ Electric. Equip the <b>Electric arm</b> you just found.',
+  { drops: 2, target: 'bossPip', ack: true, dim: true, icon: '💀',
+    text: 'The <b>Lawnmower Warlord</b> waits at stage 10. It resists ⚙️ Kinetic — your starter arm — and is weak to ⚡ Electric.',
+    done: () => false },
+  { drops: 2, target: 'electric', dim: true, icon: '⚡',
+    text: 'This <b>Electric arm</b> is exactly what the Warlord fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
-  { drops: 2, icon: '👑', text: 'Beat the <b>Lawnmower Warlord</b> within 30 s. Every enemy shows its weakness at the top of the scene — match it with your arm.',
+  { drops: 2, target: 'boss', icon: '👑',
+    text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime.',
     done: s => (s.mastery[0] || 0) > 0 },
 ];

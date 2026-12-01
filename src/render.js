@@ -70,12 +70,7 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
   </div>`;
 }
 
-// Which tutorial step is showing (index into TUTORIAL), or -1. Used to make its targets glow.
-const tutIndex = () => TUTORIAL.indexOf(tutorialStep());
-
 function renderCargo() {
-  const ti = tutIndex();
-  const tutTarget = it => (ti === 0 && it.slot === 'chassis') || (ti === 2 && it.slot === 'arm' && it.dmg === 'electric');
   const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const inSet = loadoutIds();
   let html = '';
@@ -84,7 +79,7 @@ function renderCargo() {
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (ui.newIds.has(it.id) ? ' new' : '') + (tutTarget(it) ? ' tut' : ''), badges);
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, ui.newIds.has(it.id) ? ' new' : '', badges);
   }
   for (let i = state.inv.length; i < INV_MAX; i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);
@@ -93,11 +88,10 @@ function renderCargo() {
 }
 
 function renderDoll() {
-  const upgradeTut = tutIndex() === 1;
   const slotHTML = slot => {
     const it = state.equipped[slot];
     const tile = it
-      ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`, upgradeTut && state.scrap >= upgradeCost(it) ? ' tut' : '')
+      ? tileHTML(it, `data-action="eqMenu" data-slot="${slot}"`)
       : `<div class="tile ghost"><span class="ticon">${SLOTS[slot].icon}</span></div>`;
     const cost = it ? upgradeCost(it) : 0;
     const costHTML = it
@@ -263,11 +257,6 @@ export function renderHUD() {
     setHTML($('matchup'), m);
   }
 
-  // Tutorial prompt
-  const step = tutorialStep();
-  $('tutTip').hidden = !step;
-  if (step) { $('tutIcon').textContent = step.icon; setHTML($('tutText'), step.text); }
-
   // Sidebar objective
   const pct = (state.maxLvl - 1) / (MAX_LVL - 1) * 100;
   $('missionText').textContent = state.maxLvl >= MAX_LVL ? 'Silence the Reactor (final boss)' : `Push to the ${ZONES[ZONES.length - 1].name}`;
@@ -289,6 +278,84 @@ export function renderPanels() {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
     setHTML(sel, opts.map((o, i) => `<option value="${i}" ${state.autoSalvage === i ? 'selected' : ''}>${o}</option>`).join(''));
   }
+}
+
+// ============================================================
+//  Guided tutorial: a spotlight on the thing to look at, and a bubble pointing at it
+// ============================================================
+const isTutItem = (target, it) => !!it && (target === 'chassis' ? it.slot === 'chassis' : it.slot === 'arm' && it.dmg === 'electric');
+
+// What a step points at: { el, avoid? } — `avoid` is a box the bubble must not cover (an open menu).
+function coachTarget(step) {
+  const ctx = $('ctx'), menu = !ctx.hidden;
+  const q = sel => document.querySelector(sel);
+  switch (step.target) {
+    case 'enemy': return { el: $('enemyUnit'), clip: $('scene') };
+    case 'weakness': return { el: q('#matchup .chip') };
+    case 'chassis': case 'electric': {
+      const btn = menu && ctx.querySelector('[data-action=equip]');
+      if (btn && isTutItem(step.target, state.inv.find(i => i.id === +btn.dataset.id))) return { el: btn, avoid: ctx };
+      const tiles = [...document.querySelectorAll('#cargoGrid [data-action=itemMenu]')];
+      return { el: tiles.find(t => isTutItem(step.target, state.inv.find(i => i.id === +t.dataset.id))) };
+    }
+    case 'upgrade': {
+      const btn = menu && ctx.querySelector('[data-action=upgrade]');
+      if (btn) return { el: btn, avoid: ctx };
+      const slot = Object.keys(state.equipped).find(k => state.equipped[k] && state.scrap >= upgradeCost(state.equipped[k]));
+      return { el: slot ? q(`#doll [data-action=eqMenu][data-slot=${slot}]`) : q('#doll .doll-slot .slot-cost') };
+    }
+    case 'bossPip': return { el: q('#pips .pip.boss') };
+    case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
+      return stageOf(state.lvl) === 10 && rt.enemy ? { el: $('bossTimerBar'), avoid: $('scene'), below: true } : { el: q('#pips .pip.boss') };
+  }
+  return {};
+}
+
+const coach = { key: null };
+// Called every animation frame so the spotlight follows scrolling and layout changes.
+export function positionCoach() {
+  const step = tutorialStep();
+  const box = $('coach');
+  const t = step ? coachTarget(step) : {};
+  let r = t.el && t.el.getBoundingClientRect();
+  if (r && t.clip) {   // keep the spotlight inside a clipping container (the scene)
+    const c = t.clip.getBoundingClientRect();
+    const left = Math.max(r.left, c.left), top = Math.max(r.top, c.top);
+    const right = Math.min(r.right, c.right), bottom = Math.min(r.bottom, c.bottom);
+    r = { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  }
+  if (!r || (!r.width && !r.height)) { box.hidden = true; coach.key = null; return; }
+  box.hidden = false;
+  box.classList.toggle('dim', !!step.dim);
+  box.classList.toggle('over-menu', !!t.avoid && t.avoid === $('ctx'));   // a button inside the open menu: draw above it
+  const i = TUTORIAL.indexOf(step);
+  const key = `${i}:${t.el.id || t.el.dataset.action || t.el.className}`;
+  const bubble = $('coachBubble');
+  if (key !== coach.key) {
+    const newStep = !coach.key || !coach.key.startsWith(i + ':');
+    coach.key = key;
+    $('coachIcon').textContent = step.icon;
+    $('coachCount').textContent = `Tutorial ${i + 1} / ${TUTORIAL.length}`;
+    $('coachText').innerHTML = step.text;
+    $('coachAck').hidden = !step.ack;
+    if (newStep) bubble.classList.remove('enter'), void bubble.offsetWidth, bubble.classList.add('enter');
+    if (r.top < 0 || r.bottom > innerHeight) t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  const pad = 6, spot = $('coachSpot');
+  Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+
+  // Bubble: below the target (or the menu it's in), else above; arrow points at the target's centre.
+  const a = t.avoid ? t.avoid.getBoundingClientRect() : r;
+  const top = Math.min(r.top, a.top) - pad, bottom = Math.max(r.bottom, a.bottom) + pad;
+  const w = bubble.offsetWidth, h = bubble.offsetHeight, gap = 14, m = 8;
+  const below = t.below || bottom + gap + h <= innerHeight - m || top - gap - h < m;
+  const y = Math.max(m, Math.min(innerHeight - h - m, below ? bottom + gap : top - gap - h));
+  const cx = r.left + r.width / 2;
+  const x = Math.max(m, Math.min(innerWidth - w - m, cx - w / 2));
+  bubble.style.left = x + 'px';
+  bubble.style.top = y + 'px';
+  bubble.classList.toggle('above', !below);
+  $('coachArrow').style.left = Math.max(14, Math.min(w - 14, cx - x)) + 'px';
 }
 
 // ============================================================

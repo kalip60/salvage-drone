@@ -5,14 +5,14 @@ import { state, setState, save, load, clearSave, exportSave, parseImport } from 
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
-  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial,
+  saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, lootModal, openLoadoutMenu, escapeHTML,
+  showModal, statsModal, settingsModal, lootModal, openLoadoutMenu, escapeHTML, positionCoach,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -83,6 +83,7 @@ document.addEventListener('click', ev => {
     }
     case 'salvageBelow': salvageBelow(+el.dataset.r); break;
     case 'skipTutorial': skipTutorial(); break;
+    case 'ackTutorial': ackTutorial(); break;
     case 'upgrade': {
       // Keep the menu open so repeated upgrades are quick.
       const m = $('ctx'), x = parseFloat(m.style.left), y = parseFloat(m.style.top);
@@ -146,6 +147,7 @@ function frame(now) {
   $('layFar').style.backgroundPositionX = (-camX * 0.2) + 'px';
   $('layMid').style.backgroundPositionX = (-camX * 0.5) + 'px';
   $('layGround').style.backgroundPositionX = (-camX) + 'px';
+  positionCoach();
   requestAnimationFrame(frame);
 }
 
@@ -195,6 +197,8 @@ function start() {
     const now = performance.now();
     acc += Math.min(60, (now - last) / 1000);   // cap catch-up when the tab was throttled
     last = now;
+    const step = tutorialStep();
+    if (step && step.ack) acc = 0;              // the game waits while a tutorial explanation is open
     while (acc >= TICK) { tick(TICK); acc -= TICK; }
     renderHUD();
   }, 100);

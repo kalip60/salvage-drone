@@ -99,10 +99,10 @@ Saves are versioned (`v`) with migrations, and can be exported/imported as an `S
 
 - **Outpost:** buildings bought with scrap (Weapon Bench +ATK%, Armor Bay +HP%, Generator +speed, Scrap Magnet).
 - **Hydroponics:** grow the last plants on Earth for slow, permanent % bonuses; mutations.
-- **Set bonuses, boss traits, mid-zone elites** (Phase 2 step 6).
+- **Set bonuses, boss traits** (Phase 2 step 6); **mid-zone elites** (plan Phase 3).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.
-- **Story logs:** short terminal entries found in each zone about what happened to the city.
+- **Story logs:** short terminal entries found in each zone about what happened to the city (plan Phase 3).
 - **Endless zones** after the Reactor, scaling forever.
 - *Parked:* **Upload (prestige)** — reset for Memory Chips and a perk tree. Not planned for now.

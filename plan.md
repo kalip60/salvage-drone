@@ -13,7 +13,7 @@ a 30 s boss timer, 3 loadouts with auto-switch, wall hints, and a phone layout.
 
 Phase 2 (Dec 2026) added: boss signature parts, boss mastery, farm mode (online and offline),
 a farming bot with a gate report, and a retune. An active full run is ~2 h and its gates are broken
-by better parts, not levels. Next: the Outpost (Phase 3) as a scrap sink.
+by better parts, not levels. Next: early game & onboarding (Phase 3), then the Outpost (Phase 4) as a scrap sink.
 
 ---
 
@@ -222,15 +222,77 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 
 ### Still open (step 6, optional)
 
-- Boss traits (armored / regenerating / hits hard), mid-zone elites at stage 5, set bonuses.
-- Re-forge (Outpost Workshop) to raise an old signature part's item level — see Phase 3.
+- Boss traits (armored / regenerating / hits hard), set bonuses. (Mid-zone elites moved to Phase 3.)
+- Re-forge (Outpost Workshop) to raise an old signature part's item level — see Phase 4.
 
 ### Decisions
 
 - ✔️ Signature parts are **fixed named items** with fixed perks (not random affixes). *(2026-12-01)*
 - ✔️ Signature parts stay relevant via upgrades for now; Re-forge comes with the Outpost. *(2026-12-01)*
 
-## Phase 3 — Outpost (scrap sink)
+## Phase 3 — Early game & onboarding
+
+**Why (measured 2026-12-01, active policy, seeds 1–5):** Zone 1 stages 1–9 take about 2 min, then the
+Lawnmower Warlord stalls the run for 7–23 min (seed 1: 39% of the run, 19 deaths in the first 10 min).
+The Warlord resists ⚙️ Kinetic, the starter arm is Kinetic, and half of Zone 1's arm drops are Kinetic,
+so a new player meets the first wall holding the wrong damage type and nothing explains why. Seed 1 had
+no chassis until ~16 min. Clearing Zone 1 takes 9–26 min depending on the seed, so the early game is
+where luck swings pacing the most.
+
+### 3.1 Tutorial with fixed first drops
+
+The first minutes are scripted instead of rolled. They teach the core loop in order and remove early luck.
+
+- **Fixed first drops** (first run only, tracked in the save): a chassis in the first few stages, then
+  an ⚡ **Electric arm** before 1-10. The first boss then teaches arm swapping for a weakness instead of
+  being a grind wall.
+- Each fixed drop comes with one short tutorial prompt pointing at what to do: equip it, upgrade it,
+  check the boss's weakness, swap arms (later: save a Boss loadout).
+- Prompts are skippable and never block combat. After the tutorial, drops are random as usual.
+- Check with the sim: Zone 1 should clear in a narrow range across seeds (target to set, ~8–12 min).
+
+### 3.2 Mid-zone elites (stage 5)
+
+Moved here from Phase 2 step 6. Stages 1–9 currently have no friction at all.
+
+- Stage 5 of every zone is an **elite**: a tougher version of a zone enemy, shown with its own pip.
+- The **first defeat of each elite drops a guaranteed part** (later kills use the normal table).
+- The elite previews the zone boss: it shares the boss's weakness, so beating it hints at the arm the
+  boss needs.
+- Elite modifiers (Shielded, Regenerating…) can come later with boss traits.
+
+### 3.3 Objectives strip
+
+A short list of goals with small scrap rewards that introduces the systems one at a time:
+
+> Equip a part → Upgrade a part → Beat the Lawnmower Warlord → Save a Boss loadout → Farm a boss → …
+
+- One or two goals visible at a time, with a reward on completion.
+- **Progressive UI:** loadouts, farm mode and auto-salvage stay hidden until the strip reaches them, so
+  the first screen is less crowded. Old saves unlock everything at once (migration).
+- Later goals can point to new systems as they ship (first Outpost building, first plant…).
+
+### 3.4 Scrap rollers (active bonus)
+
+Instead of an Overclock button (dropped, see *Wilder ideas*): every so often something **rolls across
+the scene towards the drone**. Click or tap it before it reaches the drone and it bursts into scrap.
+
+- Themed per zone: hubcap (Suburb), oil drum (Metro), shopping cart (Mall), hard drive (Server Farm),
+  glowing barrel (Reactor).
+- Rewards attention without punishing idling: a missed roller just bounces off the drone, no loss.
+  Not counted offline.
+- Payout scales with the current stage (a few kills' worth of scrap); a rare golden one pays more.
+- Open: how often (every 1–2 min?), whether it can also drop a part, and a sound/FX for the burst.
+
+### 3.5 Story logs
+
+Moved here from Phase 6. Short terminal entries about what happened to the city.
+
+- **One at first boot:** the drone wakes up (sets the scene before the first fight).
+- **One on each first boss kill**, a few lines each.
+- A Logs panel to reread them; unread ones get a badge. Cheap, and the opening has almost no story today.
+
+## Phase 4 — Outpost (scrap sink)
 
 Late-game scrap piles up with nothing to buy. Buildings fix that.
 
@@ -242,11 +304,11 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
 | Scrap Magnet | +Scrap% & passive scrap/sec | makes offline feel better |
 | Recycler | salvage gives more; unlock **crafting** (3 → 1 of next rarity) | |
 | Workshop | reroll a part's damage type / one stat | strong decision tool |
-| Comms Tower | unlocks Expeditions (Phase 5) | |
+| Comms Tower | unlocks Expeditions (Phase 6) | |
 
 - **Workshop → Re-forge:** raise an older part's item level for scrap (keeps boss signature parts useful).
 
-## Phase 4 — Hydroponics (the heart of the theme)
+## Phase 5 — Hydroponics (the heart of the theme)
 
 "Keep the last plants on Earth alive." Slow, permanent progress — the long-term emotional anchor.
 
@@ -256,25 +318,24 @@ Late-game scrap piles up with nothing to buy. Buildings fix that.
   Server Ivy, Glow Bloom…).
 - **Mutations:** adjacent plots of different species have a chance to cross into a hybrid seed.
   Collectible "seed book" with silhouettes for undiscovered ones — great completionist hook.
-- Plants need **water/power** produced by the outpost → ties Phase 3 and 4 together.
+- Plants need **water/power** produced by the outpost → ties Phase 4 and 5 together.
 
-## Phase 5 — Expeditions & crafting materials
+## Phase 6 — Expeditions & crafting materials
 
 - Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.
 - Return with materials: Copper, Coolant, Rare Earth, Data Shards, Seeds.
 - Materials feed crafting at the Recycler/Workshop and outpost upgrades.
 - Good "check back in 2 hours" loop for idle players.
 
-## Phase 6 — Content & endgame
+## Phase 7 — Content & endgame
 
 - **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … — each new zone extends the
   full run and needs its own gates and boss signature parts.
 - **Endless zones** (optional, after the last real zone): procedurally mixed enemy pools and scaling.
   Not part of the "full run" — it's a post-game mode for pushing records.
 - **Elite enemies** with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) — extends the
-  Phase 2 boss traits / mid-zone elites to normal stages.
-- **Story logs:** terminal entries per zone telling what happened to the city — drop on first
-  boss kill. Cheap, adds a lot of atmosphere.
+  Phase 2 boss traits / Phase 3 mid-zone elites to normal stages.
+- ~~Story logs~~ — moved to Phase 3.
 - **Achievements** with tiny permanent bonuses.
 
 ---
@@ -294,8 +355,8 @@ become normal unlocks instead.
 - **Weather / day-night** per zone affecting damage types (rain → Electric ×1.2).
 - **Daily "salvage contract"**: a seeded challenge run with fixed loadout and leaderboard via a shared seed.
 - **Radio:** occasional transmissions from other surviving drones; choose to reply → small events.
-- **Overclock:** active ability — 10 s of double speed, then a cooldown/overheat. Rewards attention
-  without punishing idling.
+- ~~**Overclock:** active ability — 10 s of double speed, then a cooldown/overheat.~~ Dropped in favour
+  of scrap rollers (Phase 3.4).
 - **Part affixes:** "of the Leviathan" (+% vs bosses), "Leaky" (corrosive DoT) — Diablo-lite.
 - **Sound:** subtle synth bleeps for hits/crits/loot, off by default.
 
@@ -310,10 +371,11 @@ become normal unlocks instead.
 ## Suggested order
 
 1. ~~Phase 1~~ ✅
-2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, elites, set bonuses — open)
-3. Phase 3: Outpost (3–4 buildings, incl. Workshop re-forge)
-4. Phase 4: Hydroponics
-5. Re-balance with the sim after each phase, then Phase 5/6 content
+2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
+3. Phase 3: Early game & onboarding (tutorial drops, elites, objectives, scrap rollers, story logs)
+4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
+5. Phase 5: Hydroponics
+6. Re-balance with the sim after each phase, then Phase 6/7 content
 
 ## Open questions for us
 

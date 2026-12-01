@@ -7,7 +7,7 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf,
+  storyOf, TIPS, fullKit,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -182,6 +182,11 @@ export function tick(dt) {
   state.playTime += dt;
   tutorialStep();
   objective();
+  // Loadout sets unlock for good the first time every slot holds a part.
+  if (!state.obj.unlocks.includes('loadouts') && fullKit(state)) {
+    state.obj.unlocks.push('loadouts');
+    log('💾 Every slot filled — <b>loadout sets</b> unlocked under Equipment.', 'big');
+  }
   const s = calcStats();
   if (rt.rebootT > 0) {
     rt.rebootT -= dt;
@@ -382,10 +387,19 @@ export function tutorialStep() {
   return TUTORIAL[t.step];
 }
 export function skipTutorial() { state.tut.skipped = true; }
-// "Got it" on an explanation-only step.
-export function ackTutorial() {
+// What the coach bubble shows: the tutorial step, else (once the tutorial is over or skipped) the
+// first feature tip that is ready and not yet seen.
+export function coachStep() {
   const st = tutorialStep();
+  if (st || !objectivesOn()) return st;
+  return TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state)) || null;
+}
+export const isTip = st => TIPS.includes(st);
+// "Got it" on an explanation-only step or a tip.
+export function ackTutorial() {
+  const st = coachStep();
   if (!st || !st.ack) return;
+  if (isTip(st)) { state.tut.tips.push(st.id); return; }
   state.tut.step++;
   if (state.tut.step === TUTORIAL.length) log('🎓 Tutorial complete. Follow your 🎯 objective from here.', 'big');
 }

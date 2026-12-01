@@ -318,6 +318,9 @@ export const TUTORIAL = [
     done: s => (s.mastery[0] || 0) > 0 },
 ];
 
+// Every slot holds a part: unlocks the loadout sets panel, for good (sim.js tick).
+export const fullKit = s => Object.keys(SLOTS).every(k => !!s.equipped[k]);
+
 // ---- Objectives strip (plan 3.4) ----
 // One goal at a time, shown once the tutorial reaches its last step (the Warlord). Each pays a small
 // scrap reward; `unlocks` names a piece of UI that stays hidden until the strip reaches that goal
@@ -331,7 +334,11 @@ const bossGoal = z => ({
 });
 export const OBJECTIVES = [
   { ...bossGoal(0), hint: 'Beat it within 30 s or it escapes. Lost? Scrappy falls back, levels up and retries — upgrade parts meanwhile.' },
-  { id: 'loadout', lvl: 11, icon: '💾', unlocks: 'loadouts', text: 'Save a Boss loadout',
+  // The sets panel appears once every slot holds a part (fullKit), not when the strip gets here.
+  { id: 'fullKit', lvl: 11, icon: '🧩', text: 'Equip a part in every slot',
+    hint: 'Fill all five slots on your drone — Sensor, Arm, Utility, Core and Chassis — to unlock loadout sets.',
+    done: s => fullKit(s) },
+  { id: 'loadout', lvl: 11, icon: '💾', text: 'Save a Boss loadout',
     hint: 'Loadouts are under Equipment. Open a set\'s ⋯ menu, save your parts, then pick 👑 Boss stages — it swaps in on every boss.',
     done: s => s.loadouts.some(l => l.trigger === 'boss' && Object.values(l.parts).some(id => id != null)) },
   { id: 'farm', lvl: 12, icon: '🔁', unlocks: 'farm', text: 'Farm a boss',
@@ -342,7 +349,16 @@ export const OBJECTIVES = [
     done: s => s.autoSalvage > 0 },
   ...ZONES.slice(1).map((_, i) => bossGoal(i + 1)),
 ];
-export const OBJ_UNLOCKS = OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks);
+// Every piece of progressive UI (render.js). 'loadouts' is earned by fullKit rather than by a goal.
+export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks), 'loadouts'];
+
+// ---- Feature tips ----
+// One-off coach bubbles for UI that appears after the tutorial: shown once `ready(state)` is true and
+// the tutorial is over (or skipped), dismissed with "Got it". Seen ids live in state.tut.tips.
+export const TIPS = [
+  { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
+    text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
+];
 
 // ---- Story logs (plan 3.6) ----
 // Short terminal entries about what happened to the city. `wake` unlocks at first boot; `boss<z>`

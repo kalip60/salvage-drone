@@ -9,7 +9,7 @@ import {
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget, tutorialStep, objective, unlocked, readStory, unreadStories,
+  isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -332,6 +332,7 @@ function coachTarget(step) {
       return { el: tile && tile.closest('.doll-slot').querySelector('.slot-cost') };
     }
     case 'bossPip': return { el: q('#pips .pip.boss') };
+    case 'loadouts': return { el: $('loadouts') };
     case 'elite':   // the elite itself while it's on screen, else its pip
       return rt.enemy && rt.enemy.elite ? { el: $('enemyUnit'), clip: $('scene') } : { el: q('#pips .pip.elite') };
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
@@ -366,7 +367,7 @@ export function handOffToObjective(from) {
 const coach = { key: null };
 // Called every animation frame so the spotlight follows scrolling and layout changes.
 export function positionCoach() {
-  const step = tutorialStep();
+  const step = coachStep();
   const box = $('coach');
   const t = step ? coachTarget(step) : {};
   let r = t.el && t.el.getBoundingClientRect();
@@ -380,16 +381,17 @@ export function positionCoach() {
   box.hidden = false;
   box.classList.toggle('dim', !!step.dim);
   box.classList.toggle('over-menu', !!t.avoid && t.avoid === $('ctx'));   // a button inside the open menu: draw above it
-  const i = TUTORIAL.indexOf(step);
+  const tip = isTip(step), i = tip ? 'tip-' + step.id : TUTORIAL.indexOf(step);
   const key = `${i}:${t.el.id || t.el.dataset.action || t.el.className}`;
   const bubble = $('coachBubble');
   if (key !== coach.key) {
     const newStep = !coach.key || !coach.key.startsWith(i + ':');
     coach.key = key;
     $('coachIcon').textContent = step.icon;
-    $('coachCount').textContent = `Tutorial ${i + 1} / ${TUTORIAL.length}`;
+    $('coachCount').textContent = tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
     $('coachText').innerHTML = step.text;
     $('coachAck').hidden = !step.ack;
+    $('coachSkip').hidden = tip;   // a tip is a single bubble: "Got it" is all it needs
     if (newStep) bubble.classList.remove('enter'), void bubble.offsetWidth, bubble.classList.add('enter');
     if (r.top < 0 || r.bottom > innerHeight) t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }

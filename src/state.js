@@ -1,12 +1,12 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY } from './data.js';
+import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 8;
+export const CURRENT_V = 9;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -34,7 +34,7 @@ export function newState() {
     farm: 0,                      // stage being farmed (repeat it, never auto-advance), or 0
     mastery: {},                  // zone index → kills of that zone's boss
     elites: {},                   // zone index → kills of that zone's stage-5 elite (0/absent = first-defeat drop pending)
-    tut: { drops: 0, step: 0, skipped: false },   // first-run tutorial: fixed drops given, prompt step
+    tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     totalKills: 0,
@@ -96,6 +96,14 @@ const MIGRATIONS = {
     s.story = { got: ['wake'], read: [] };
     for (let z = 0; z < 5; z++) if (s.mastery && s.mastery[z] > 0) s.story.got.push('boss' + z);
   },
+  // v9: the sets panel unlocks on a full kit, with a one-off tip, and a "fill every slot" goal went in
+  // at objective index 1. Saves that already show the panel keep it and skip the tip. Step 6 runs
+  // against the current objectives list, so only saves that were already v7+ shift their goal index.
+  8: (s, from) => {
+    if (s.obj && from >= 7 && s.obj.i >= 1) s.obj.i++;
+    const had = !!(s.obj && Array.isArray(s.obj.unlocks) && s.obj.unlocks.includes('loadouts'));
+    if (s.tut) s.tut.tips = had ? ['sets'] : [];
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -105,8 +113,9 @@ export function migrate(data) {
     throw new Error('This does not look like a Salvage Drone save.');
   }
   if (data.v > CURRENT_V) throw new Error('This save is from a newer version of the game.');
+  const from = data.v;
   for (let v = data.v; v < CURRENT_V; v++) {
-    MIGRATIONS[v](data);
+    MIGRATIONS[v](data, from);
     data.v = v + 1;
   }
   const s = Object.assign(newState(), data);
@@ -119,6 +128,7 @@ export function migrate(data) {
   s.mastery = Object.assign({}, data.mastery);
   s.elites = Object.assign({}, data.elites);
   s.tut = Object.assign(newState().tut, data.tut);
+  s.tut.tips = Array.isArray(s.tut.tips) ? s.tut.tips.filter(id => TIPS.some(t => t.id === id)) : [];
   s.obj = Object.assign(newState().obj, data.obj);
   s.obj.unlocks = Array.isArray(s.obj.unlocks) ? s.obj.unlocks.filter(u => OBJ_UNLOCKS.includes(u)) : [];
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];

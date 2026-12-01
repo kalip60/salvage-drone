@@ -6,7 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  unlockStory,
+  coachStep, unlockStory,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -223,8 +223,8 @@ function start() {
     const now = performance.now();
     acc += Math.min(60, (now - last) / 1000);   // cap catch-up when the tab was throttled
     last = now;
-    const step = tutorialStep();
-    if (step && step.ack) acc = 0;              // the game waits while a tutorial explanation is open
+    const step = coachStep();
+    if (step && step.ack) acc = 0;              // the game waits while a tutorial explanation or tip is open
     while (acc >= TICK) { tick(TICK); acc -= TICK; }
     renderHUD();
   }, 100);

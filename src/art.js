@@ -1,0 +1,186 @@
+// Procedural art: the drone SVG and the parallax zone backgrounds. Pure string builders.
+
+import { DMG, RARITIES, ZONES } from './data.js';
+import { state } from './state.js';
+import { mulberry32 } from './util.js';
+
+export function droneSVG(o, uid) {
+  const accent = o.accent || '#ffb020', eye = o.eye || '#5ee7ff', arm = o.arm || DMG.kinetic.color, flame = o.flame || '#ffb347';
+  return `<svg viewBox="0 0 142 132" width="100%" height="100%" overflow="visible" aria-hidden="true">
+  <defs>
+    <linearGradient id="${uid}b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f5f8"/><stop offset=".3" stop-color="#a9b5c1"/><stop offset="1" stop-color="#46505c"/></linearGradient>
+    <radialGradient id="${uid}e"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${eye}"/><stop offset="1" stop-color="${eye}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${uid}f" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="${flame}"/><stop offset="1" stop-color="${flame}" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g class="d-flame"><ellipse cx="62" cy="106" rx="15" ry="24" fill="url(#${uid}f)"/></g>
+  <rect x="51" y="86" width="22" height="11" rx="3" fill="#2a3038" stroke="#14181d" stroke-width="3"/>
+  <line x1="62" y1="22" x2="62" y2="8" stroke="#14181d" stroke-width="5" stroke-linecap="round"/>
+  <line x1="62" y1="22" x2="62" y2="8" stroke="#7d8896" stroke-width="2"/>
+  <circle class="d-blink" cx="62" cy="7" r="5" fill="#ff4d4d" stroke="#14181d" stroke-width="2"/>
+  <path d="M32 62 L18 72" stroke="#14181d" stroke-width="10" stroke-linecap="round"/>
+  <path d="M32 62 L18 72" stroke="#5d6773" stroke-width="5" stroke-linecap="round"/>
+  <rect x="22" y="18" width="80" height="72" rx="26" fill="url(#${uid}b)" stroke="#14181d" stroke-width="4"/>
+  <path d="M32 38 Q62 25 92 38" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect x="34" y="34" width="60" height="32" rx="16" fill="#0a1013" stroke="#14181d" stroke-width="4"/>
+  <circle class="d-eye" cx="72" cy="50" r="15" fill="url(#${uid}e)"/>
+  <circle cx="72" cy="50" r="5" fill="#fff"/>
+  <rect x="40" y="72" width="44" height="12" rx="4" fill="${accent}" stroke="#14181d" stroke-width="3"/>
+  <path d="M47 72 l6 12 M57 72 l6 12 M67 72 l6 12 M77 72 l5 10" stroke="#14181d" stroke-opacity=".45" stroke-width="3"/>
+  <circle cx="31" cy="31" r="2.5" fill="#14181d" opacity=".55"/><circle cx="93" cy="31" r="2.5" fill="#14181d" opacity=".55"/>
+  <g class="d-arm">
+    <path d="M96 62 L112 66" stroke="#14181d" stroke-width="11" stroke-linecap="round"/>
+    <path d="M96 62 L112 66" stroke="#8592a0" stroke-width="6" stroke-linecap="round"/>
+    <rect x="107" y="57" width="24" height="17" rx="4" fill="#3a424c" stroke="#14181d" stroke-width="3"/>
+    <rect x="125" y="60" width="10" height="11" rx="2" fill="${arm}" stroke="#14181d" stroke-width="2.5"/>
+    <circle cx="137" cy="65.5" r="6" fill="${arm}" opacity=".55"/>
+  </g>
+</svg>`;
+}
+export function droneLook() {
+  const e = state.equipped;
+  return {
+    accent: e.chassis ? RARITIES[e.chassis.r].color : '#ffb020',
+    eye: e.sensor ? RARITIES[e.sensor.r].color : '#5ee7ff',
+    arm: DMG[e.arm ? e.arm.dmg : 'kinetic'].color,
+    flame: e.core ? RARITIES[e.core.r].color : '#ffb347',
+  };
+}
+
+const svgUrl = inner =>
+  `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300">${inner}</svg>`)}")`;
+
+function artFar(a, rnd) {
+  let s = '', x = 0;
+  while (x < 790) {
+    const w = Math.min(40 + rnd() * 70, 800 - x);
+    if (w < 18) break;
+    const h = 60 + rnd() * 140, top = 235 - h;
+    s += `<path d="M${x} 235 L${x} ${top + rnd() * 14} L${x + w * .3} ${top} L${x + w * .55} ${top + rnd() * 22} L${x + w * .8} ${top + rnd() * 8} L${x + w} ${top + 10 + rnd() * 10} L${x + w} 235Z" fill="${a.far}"/>`;
+    for (let wy = top + 22; wy < 225; wy += 15)
+      for (let wx = x + 6; wx < x + w - 8; wx += 11)
+        if (rnd() < 0.1) s += `<rect x="${wx}" y="${wy}" width="5" height="7" fill="${a.sun}" opacity="${(.15 + rnd() * .35).toFixed(2)}"/>`;
+    x += w + rnd() * 14;
+  }
+  return s;
+}
+
+function artMid(a, rnd) {
+  const c = a.mid;
+  const rpick = arr => arr[Math.floor(rnd() * arr.length)];
+  let s = '';
+  if (a.kind === 'suburb') {
+    let x = 10;
+    while (x < 700) {
+      const w = 80 + rnd() * 45, h = 55 + rnd() * 30, top = 232 - h;
+      s += `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${c}"/>`;
+      s += rnd() < .7
+        ? `<path d="M${x - 8} ${top + 1} L${x + w / 2} ${top - 36} L${x + w + 8} ${top + 1}Z" fill="${c}"/>`
+        : `<path d="M${x - 6} ${top + 1} L${x + w * .3} ${top - 28} L${x + w * .45} ${top - 8} L${x + w * .6} ${top - 20} L${x + w + 6} ${top + 1}Z" fill="${c}"/>`;
+      s += `<rect x="${x + 12}" y="${top + 14}" width="17" height="14" fill="${a.sun}" opacity="${rnd() < .4 ? .55 : .08}"/>`;
+      s += `<rect x="${x + w - 30}" y="${top + 14}" width="17" height="14" fill="${a.sun}" opacity="${rnd() < .3 ? .55 : .08}"/>`;
+      s += `<rect x="${x + w / 2 - 8}" y="${232 - 30}" width="16" height="30" fill="#000" opacity=".35"/>`;
+      x += w + 25 + rnd() * 30;
+      if (rnd() < .7 && x < 760) {
+        s += `<path d="M${x} 232 L${x} 160 M${x} 192 L${x - 16} 174 M${x} 180 L${x + 14} 160 M${x} 168 L${x - 9} 150 M${x + 8} 170 L${x + 20} 166" stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+        x += 34;
+      }
+    }
+    for (let fx = 0; fx < 800; fx += 22) s += `<rect x="${fx}" y="214" width="4" height="18" fill="${c}"/>`;
+    s += `<rect x="0" y="218" width="800" height="3" fill="${c}"/>`;
+  } else if (a.kind === 'metro') {
+    s += `<rect x="0" y="0" width="800" height="28" fill="${c}"/>`;
+    for (let x = 0; x < 800; x += 200) {
+      s += `<rect x="${x + 10}" y="28" width="26" height="204" fill="${c}"/>`;
+      s += `<path d="M${x + 36} 28 Q${x + 110} 80 ${x + 210} 28" stroke="${c}" stroke-width="12" fill="none"/>`;
+      s += `<line x1="${x + 110}" y1="28" x2="${x + 110}" y2="66" stroke="${c}" stroke-width="2"/>`;
+      s += `<circle cx="${x + 110}" cy="70" r="6" fill="${a.sun}" opacity="${rnd() < .6 ? .8 : .15}"/>`;
+      s += `<circle cx="${x + 110}" cy="70" r="20" fill="${a.sun}" opacity=".08"/>`;
+    }
+    s += `<rect x="300" y="150" width="240" height="80" rx="14" fill="${c}"/>`;
+    for (let wx = 318; wx < 520; wx += 38) s += `<rect x="${wx}" y="166" width="26" height="22" rx="3" fill="${a.sun}" opacity="${rnd() < .3 ? .35 : .07}"/>`;
+  } else if (a.kind === 'mall') {
+    const neon = ['#ff5ec4', '#5ee7ff', '#ffd35e'];
+    for (let x = 0; x < 800; x += 200) {
+      const top = 110 + rnd() * 20;
+      s += `<rect x="${x + 14}" y="${top}" width="170" height="${232 - top}" fill="${c}"/>`;
+      s += `<rect x="${x + 28}" y="${top + 34}" width="142" height="${232 - top - 34}" fill="#000" opacity=".3"/>`;
+      const n = rpick(neon);
+      s += `<rect x="${x + 50}" y="${top + 10}" width="100" height="14" rx="3" fill="${n}" opacity="${rnd() < .6 ? .75 : .2}"/>`;
+      s += `<rect x="${x + 40}" y="${top + 2}" width="120" height="30" rx="6" fill="${n}" opacity=".08"/>`;
+      s += `<path d="M${x + 196} 232 L${x + 196} 186 M${x + 196} 188 q-14 -10 -22 2 M${x + 196} 188 q14 -12 22 0 M${x + 196} 188 q-4 -16 -14 -18 M${x + 196} 188 q4 -16 16 -16" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    }
+  } else if (a.kind === 'server') {
+    const leds = ['#6bffa8', '#6bffa8', '#6bffa8', '#ffb020', '#ff4d4d'];
+    s += `<rect x="0" y="0" width="800" height="18" fill="${c}"/>`;
+    let x = 8;
+    while (x < 760) {
+      for (let k = 0; k < 4 && x < 760; k++) {
+        s += `<rect x="${x}" y="72" width="44" height="160" fill="${c}" stroke="#000" stroke-opacity=".3"/>`;
+        for (let ly = 82; ly < 226; ly += 11) {
+          s += `<rect x="${x + 5}" y="${ly}" width="34" height="7" fill="#000" opacity=".25"/>`;
+          s += `<circle cx="${x + 10}" cy="${ly + 3.5}" r="1.8" fill="${rpick(leds)}" opacity="${(.3 + rnd() * .7).toFixed(2)}"/>`;
+          if (rnd() < .5) s += `<circle cx="${x + 16}" cy="${ly + 3.5}" r="1.8" fill="${rpick(leds)}" opacity="${(.3 + rnd() * .7).toFixed(2)}"/>`;
+        }
+        s += `<path d="M${x + 22} 18 Q${x + 30} 50 ${x + 22} 72" stroke="#000" stroke-opacity=".45" stroke-width="3" fill="none"/>`;
+        x += 48;
+      }
+      x += 40 + rnd() * 30;
+    }
+  } else if (a.kind === 'reactor') {
+    for (const tx of [40, 430]) {
+      s += `<path d="M${tx} 232 C${tx + 14} 170 ${tx + 10} 130 ${tx + 22} 70 L${tx + 118} 70 C${tx + 130} 130 ${tx + 126} 170 ${tx + 140} 232Z" fill="${c}"/>`;
+      s += `<rect x="${tx + 22}" y="66" width="96" height="8" fill="#000" opacity=".25"/>`;
+      for (let i = 0; i < 5; i++) s += `<circle cx="${tx + 50 + rnd() * 40}" cy="${50 - i * 14 - rnd() * 8}" r="${18 + i * 6}" fill="#fff" opacity="${(.05 + rnd() * .05).toFixed(2)}"/>`;
+    }
+    s += `<rect x="0" y="196" width="800" height="9" fill="${c}"/>`;
+    for (let px = 0; px < 800; px += 90) s += `<rect x="${px}" y="190" width="14" height="21" fill="${c}"/>`;
+    for (const hx of [250, 650]) {
+      s += `<rect x="${hx + 13}" y="160" width="4" height="72" fill="${c}"/>`;
+      s += `<path d="M${hx} 180 L${hx + 15} 154 L${hx + 30} 180Z" fill="#ffd400" opacity=".85" stroke="#000" stroke-width="2"/>`;
+      s += `<rect x="${hx + 14}" y="163" width="2.5" height="9" fill="#000"/><rect x="${hx + 14}" y="174" width="2.5" height="2.5" fill="#000"/>`;
+    }
+  }
+  return s;
+}
+
+function artGround(a, rnd) {
+  let s = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a.ground[0]}"/><stop offset="1" stop-color="${a.ground[1]}"/></linearGradient></defs>`;
+  s += `<rect x="0" y="228" width="800" height="72" fill="url(#g)"/><rect x="0" y="228" width="800" height="3" fill="#fff" opacity=".14"/>`;
+  if (a.kind === 'suburb') {
+    for (let x = 0; x < 800; x += 80) s += `<rect x="${x + 12}" y="266" width="44" height="4" rx="2" fill="#f2dfa0" opacity=".3"/>`;
+    for (let i = 0; i < 5; i++) { const x = rnd() * 760; s += `<path d="M${x} 240 l12 8 l-4 10 l14 6" stroke="#000" stroke-opacity=".35" stroke-width="2" fill="none"/>`; }
+  } else if (a.kind === 'metro') {
+    s += `<rect x="0" y="252" width="800" height="48" fill="${a.sun}" opacity=".07"/>`;
+    for (let i = 0; i < 18; i++) { const x = rnd() * 770, y = 258 + rnd() * 36; s += `<path d="M${x} ${y} q8 -4 16 0 q8 4 16 0" stroke="${a.sun}" stroke-opacity=".3" stroke-width="1.5" fill="none"/>`; }
+    s += `<rect x="0" y="238" width="800" height="3" fill="#000" opacity=".5"/><rect x="0" y="246" width="800" height="3" fill="#000" opacity=".5"/>`;
+  } else if (a.kind === 'mall' || a.kind === 'server') {
+    const col = a.kind === 'server' ? a.sun : '#fff';
+    for (let x = 0; x <= 800; x += 50) s += `<line x1="${x}" y1="231" x2="${x - 30}" y2="300" stroke="${col}" stroke-opacity=".09"/>`;
+    for (const y of [248, 272]) s += `<line x1="0" y1="${y}" x2="800" y2="${y}" stroke="${col}" stroke-opacity=".08"/>`;
+  } else if (a.kind === 'reactor') {
+    for (let i = 0; i < 4; i++) {
+      const x = 60 + i * 190 + rnd() * 60, y = 262 + rnd() * 22;
+      s += `<ellipse cx="${x}" cy="${y}" rx="40" ry="8" fill="${a.sun}" opacity=".15"/><ellipse cx="${x}" cy="${y}" rx="24" ry="4.5" fill="${a.sun}" opacity=".5"/>`;
+    }
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = rnd() * 780 + 10, y = 238 + rnd() * 56, r = 2 + rnd() * 6;
+    s += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r * 1.6).toFixed(1)}" ry="${r.toFixed(1)}" fill="#000" opacity="${(.15 + rnd() * .2).toFixed(2)}"/>`;
+  }
+  return s;
+}
+
+const artCache = {};
+export function zoneArt(z) {
+  if (artCache[z]) return artCache[z];
+  const a = ZONES[z].art;
+  const rnd = mulberry32(1234 + z * 77);
+  return (artCache[z] = {
+    sky: `radial-gradient(circle at 76% 28%, ${a.sun} 0, ${a.sun} 3.2%, ${a.sun}66 4.6%, transparent 22%), linear-gradient(${a.sky[0]}, ${a.sky[1]})`,
+    far: svgUrl(artFar(a, rnd)),
+    mid: svgUrl(artMid(a, rnd)),
+    ground: svgUrl(artGround(a, rnd)),
+    fog: a.sky[1],
+  });
+}

@@ -45,25 +45,28 @@ one real tactical decision (boss weakness) and one fewer chore (manual arm swapp
 - At a wall, the drone dies, retreats one stage, clears it, auto-advances and dies again — an implicit
   farm loop. Fine, but invisible: the player isn't told they've hit a wall.
 
-### 1.1 Split game.js into ES modules *(enabler, do first)*
+### 1.1 Split game.js into ES modules — ✅ done (2026-12-01)
 
 ```
 index.html  → <script type="module" src="src/main.js">
-src/data.js     constants: DMG, RARITIES, SLOTS, ZONES, STAT_INFO, formulas (enemyHp, upgradeCost…)
-src/state.js    newState(), save/load/migrate, export/import
-src/sim.js      tick(), spawn, combat, loot, inventory actions — pure, no DOM
-src/events.js   tiny emitter: sim emits 'hit', 'kill', 'loot', 'death', 'levelUp', 'log'
-src/fx.js       subscribes to events → animations
-src/render.js   HUD, panels, tooltips, modals
-src/main.js     boot, game loop, input wiring
+src/data.js     constants, data tables, pure formulas (enemyHp, killScrap, upgradeCost, itemScore…)
+src/util.js     $, fmt, fmtTime, mulberry32
+src/events.js   tiny on/emit bus
+src/state.js    newState(), live `state` binding, save/load
+src/sim.js      tick, combat, loot, inventory, offlineProgress — no DOM, seedable via setRng()
+src/art.js      drone SVG + zone backgrounds
+src/fx.js       subscribes to sim events → animations
+src/render.js   HUD, panels, tooltips, menus, modals, battle-log buffer
+src/main.js     boot, game loop, input wiring, parallax camera
 ```
 
-- The key change: `sim.js` calls `emit('kill', e)` instead of `fxKill(e)`. FX/log subscribe.
-- RNG goes through `sim.rng()` (defaults to `Math.random`, seedable with the existing `mulberry32`) so
-  the simulator can be deterministic.
-- ✅ Done when: game plays identically, and `node -e "import('./src/sim.js')"` works with no DOM.
-- ⚠️ ES modules don't load from `file://` — need a local server for dev (`python3 -m http.server`).
-  GitHub Pages is fine.
+- Sim events: `spawn · hit · hurt · kill · death · revive · levelUp · loot · salvage · travel · log`.
+- `offlineProgress()` now returns a summary; `main.js` shows the modal.
+- `package.json` only sets `"type": "module"` so Node can import `src/*.js`. No dependencies.
+- Checked: existing saves load unchanged; combat, FX, equip, travel and stats work in the browser with
+  no console errors; a seeded 1-hour headless run takes ~70 ms in Node.
+- ⚠️ ES modules don't load from `file://` — run `python3 -m http.server 8123` (the
+  `salvage-drone` config in `.claude/launch.json`). GitHub Pages is fine.
 
 ### 1.2 Save versioning, migrations, export/import
 

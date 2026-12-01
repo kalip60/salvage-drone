@@ -1,12 +1,12 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS } from './data.js';
+import { LOADOUT_COUNT, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 7;
+export const CURRENT_V = 8;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -36,6 +36,7 @@ export function newState() {
     elites: {},                   // zone index → kills of that zone's stage-5 elite (0/absent = first-defeat drop pending)
     tut: { drops: 0, step: 0, skipped: false },   // first-run tutorial: fixed drops given, prompt step
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
+    story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -89,6 +90,11 @@ const MIGRATIONS = {
       while (s.obj.i < OBJECTIVES.length && OBJECTIVES[s.obj.i].done(sv)) s.obj.i++;
     }
   },
+  // v8: story logs. Existing saves get the boot log and one per boss already beaten, all unread.
+  7: s => {
+    s.story = { got: ['wake'], read: [] };
+    for (let z = 0; z < 5; z++) if (s.mastery && s.mastery[z] > 0) s.story.got.push('boss' + z);
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -114,6 +120,8 @@ export function migrate(data) {
   s.tut = Object.assign(newState().tut, data.tut);
   s.obj = Object.assign(newState().obj, data.obj);
   s.obj.unlocks = Array.isArray(s.obj.unlocks) ? s.obj.unlocks.filter(u => OBJ_UNLOCKS.includes(u)) : [];
+  const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
+  s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'system';
   return s;
 }

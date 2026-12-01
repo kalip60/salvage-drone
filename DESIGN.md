@@ -97,6 +97,13 @@ and its weakness, equipping the Electric arm, and the boss timer. Explanation st
 follow you into the item menu. The tour can be skipped; the drops still happen. Saves from before the
 tutorial skip it.
 
+## Story logs
+
+Six short terminal entries (📼 Logs in the sidebar): a boot log shown at the very first start, and
+one recovered on the first kill of each zone boss. Unread entries get a badge; locked ones show as
+encrypted with the boss that unlocks them. They tell what happened to the city and end on the seed
+vault under the reactor.
+
 ## Loadouts
 
 Three named sets of equipped parts (stored as item ids). Click to equip a set; each set can

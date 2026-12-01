@@ -4,12 +4,12 @@ import {
   DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, INV_MAX, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, BOSS_ILVL, TUTORIAL,
-  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward,
+  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
 } from './data.js';
 import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
-  isCleared, farmTarget, tutorialStep, objective, unlocked,
+  isCleared, farmTarget, tutorialStep, objective, unlocked, readStory, unreadStories,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { on } from './events.js';
@@ -293,6 +293,7 @@ export function renderPanels() {
   renderAttrs();
   renderStageNav();
   renderScene();
+  renderLogsBadge();
   const sel = $('autoSalvage');
   if (document.activeElement !== sel) {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
@@ -501,7 +502,37 @@ export function closeMenu() { $('ctx').hidden = true; }
 // ============================================================
 //  Modals
 // ============================================================
-export function showModal(html) { $('modalBody').innerHTML = html; $('modal').hidden = false; }
+// `cls` is an extra class for the box (e.g. 'wide-box'); every call resets it.
+export function showModal(html, cls = '') {
+  $('modalBody').innerHTML = html;
+  $('modalBody').parentElement.className = 'modalbox' + (cls ? ' ' + cls : '');
+  $('modal').hidden = false;
+}
+
+// ---- Story logs: a list of entries (locked ones show as encrypted) and the open one as a terminal ----
+function renderLogsBadge() {
+  const n = unreadStories(), b = $('logsBadge');
+  b.hidden = !n;
+  b.textContent = n;
+}
+export function logsModal(id) {
+  const got = state.story.got;
+  if (!got.includes(id)) id = got.find(x => !state.story.read.includes(x)) || got[got.length - 1];
+  const entry = storyOf(id);
+  const fresh = !!entry && !state.story.read.includes(id);   // first read types itself out
+  if (entry) readStory(id);
+  const list = STORY.map(e => got.includes(e.id)
+    ? `<button class="log-row${e.id === id ? ' on' : ''}" data-action="openLogs" data-id="${e.id}"><span>${e.icon}</span><span class="lr-title">${e.title}</span>${state.story.read.includes(e.id) ? '' : '<span class="lr-new">NEW</span>'}</button>`
+    : `<div class="log-row locked"><span>🔒</span><span class="lr-title">Encrypted · ${e.lock}</span></div>`).join('');
+  const term = entry ? `<div class="term${fresh ? ' typing' : ''}">
+      <div class="term-head">&gt; ${entry.title.toUpperCase()}</div>
+      ${entry.lines.map((l, i) => `<p style="--i:${i}">${l}</p>`).join('')}
+      <span class="term-cursor" style="--i:${entry.lines.length}"></span>
+    </div>` : '';
+  showModal(`<h2>📼 Logs <span class="muted" style="font-size:13px">${got.length}/${STORY.length} recovered</span></h2>
+    ${term}<div class="log-list">${list}</div>`, 'wide-box');
+  renderLogsBadge();
+}
 export function statsModal() {
   const rows = [
     ['Drone level', state.level],

@@ -6,6 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageBelow, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
+  unlockStory,
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
@@ -13,7 +14,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, openLoadoutMenu, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -103,6 +104,7 @@ document.addEventListener('click', ev => {
     case 'toggleMute': toggleMute(); return;
     case 'openLoot': lootModal(); return;
     case 'lootStage': lootModal(+el.dataset.lvl); return;
+    case 'openLogs': logsModal(el.dataset.id); return;
     case 'openStats': statsModal(); return;
     case 'openSettings': settingsModal(); return;
     case 'resetSave': if (confirm('Wipe your save and start over? This cannot be undone.')) resetGame(); return;
@@ -191,9 +193,12 @@ function showOfflineSummary(r) {
 }
 
 function start() {
+  let firstBoot = false;
   if (!load()) {
     giveStarterKit();
     emit('log', '🛸 SD-7 online. Power at 12%. Scavenging protocol engaged.', 'big');
+    unlockStory('wake', true);
+    firstBoot = true;
   } else {
     emit('log', '🛸 SD-7 rebooted from saved state.');
     const r = offlineProgress();
@@ -209,6 +214,7 @@ function start() {
   renderPanels();
   spawn();
   renderHUD();
+  if (firstBoot) logsModal('wake');   // the boot log sets the scene before the first fight
 
   let last = performance.now(), acc = 0;
   setInterval(() => {

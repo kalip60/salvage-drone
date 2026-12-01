@@ -381,13 +381,26 @@ the scene towards the drone**. Click or tap it before it reaches the drone and i
 - Payout scales with the current stage (a few kills' worth of scrap); a rare golden one pays more.
 - Open: how often (every 1–2 min?), whether it can also drop a part, and a sound/FX for the burst.
 
-### 3.6 Story logs
+### 3.6 Story logs ✅ (save v8)
 
 Moved here from Phase 6. Short terminal entries about what happened to the city.
 
 - **One at first boot:** the drone wakes up (sets the scene before the first fight).
 - **One on each first boss kill**, a few lines each.
 - A Logs panel to reread them; unread ones get a badge. Cheap, and the opening has almost no story today.
+
+**Shipped:** six entries in `STORY` (data.js): the boot log and one per zone boss. Together they tell
+how the city was evacuated (metro trains → mall shelter → the city AI), that SD-7 was assigned as
+custodian of a seed vault under the reactor, and the final one ends on "keep the last plants alive",
+which sets up Hydroponics (Phase 5).
+
+- A new game opens the boot log over the first tutorial step (the game is paused there anyway).
+- A first boss kill logs "📼 Log recovered" with a **Read** button in the battle log; no popup.
+- **📼 Logs** in the sidebar shows an unread count. The panel shows the open entry as a green terminal
+  (lines type in on first read, instantly when reread or with reduced motion), then the list; locked
+  entries show as "Encrypted · beat *boss* to decrypt". It opens on the first unread entry.
+- **Save v7 → v8** adds `story: { got, read }`. Existing saves get the boot log plus one per boss
+  they have beaten, all unread, so the badge points returning players at the new panel.
 
 ## Phase 4 — Outpost (scrap sink)
 
@@ -469,7 +482,7 @@ become normal unlocks instead.
 
 1. ~~Phase 1~~ ✅
 2. ~~Phase 2: gear-gated progression & pacing~~ ✅ (step 6 — boss traits, set bonuses — open)
-3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites~~ ✅, objectives, scrap rollers, story logs)
+3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, story logs~~ ✅, scrap rollers)
 4. Phase 4: Outpost (3–4 buildings, incl. Workshop re-forge)
 5. Phase 5: Hydroponics
 6. Re-balance with the sim after each phase, then Phase 6/7 content

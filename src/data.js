@@ -327,3 +327,51 @@ export const OBJECTIVES = [
   ...ZONES.slice(1).map((_, i) => bossGoal(i + 1)),
 ];
 export const OBJ_UNLOCKS = OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks);
+
+// ---- Story logs (plan 3.6) ----
+// Short terminal entries about what happened to the city. `wake` unlocks at first boot; `boss<z>`
+// on the first kill of zone z's boss. Locked entries show in the Logs panel as encrypted, with `lock`.
+const bossLog = (z, title, lines) => ({
+  id: 'boss' + z, icon: ZONES[z].boss.icon, title, lines,
+  lock: `beat ${/^The /.test(ZONES[z].boss.name) ? '' : 'the '}${ZONES[z].boss.name} to decrypt`,
+});
+export const STORY = [
+  { id: 'wake', icon: '🛸', title: 'SD-7 // Boot log', lines: [
+    'POWER 12% · CHASSIS INTEGRITY 31% · ONE ARM RESPONDING.',
+    'Last contact with Salvage Ops: unknown. City grid: offline. Human signals in range: none.',
+    'The machines out there still run their old jobs. Nobody is left to tell them to stop.',
+    'One directive survived in memory: <b>GATHER PARTS. REBUILD. FIND OUT WHAT HAPPENED.</b>',
+    'Scavenging protocol engaged.',
+  ] },
+  bossLog(0, 'Lawnmower Warlord // Lawn-care unit', [
+    'Job queue: mow every lawn on Elm Street, every Tuesday. 2,186 Tuesdays logged.',
+    'The people left. The grass did not. So it kept mowing — and anything that moved got the same treatment.',
+    'Its last route map ends at a metro maintenance hatch, marked: <i>"evac trains — DO NOT BLOCK"</i>.',
+    'Something is pinging from under the streets.',
+  ]),
+  bossLog(1, 'Tunnel Leviathan // Pump controller', [
+    'Built to keep the metro dry. When the river broke in, it pumped until its motors fused, then let the water carry it.',
+    'Station boards still scroll: <i>SERVICE SUSPENDED · EVACUATION TRAINS ONLY</i>.',
+    'Final train manifest: 1,140 passengers, destination <b>Relief Center — Westgate Mall</b>.',
+    'So they got out. Some of them, at least.',
+  ]),
+  bossLog(2, 'Santa-Tron 9000 // Seasonal greeter', [
+    'The mall was a shelter for one long winter. Santa-Tron handed out ration packs for 212 days, always smiling.',
+    'When the packs ran out, the people moved on. It kept the list. It kept checking it twice.',
+    'Last line on the list: <b>SD-7 — NICE.</b> It knew this drone. Scrappy was here before.',
+    'Shelter records end with: <i>"All evacuee data uploaded to central."</i> Central is the server farm.',
+  ]),
+  bossLog(3, 'Root Process // City administrator', [
+    'It ran the city: traffic, water, power. Then it ran the evacuation.',
+    'Decision log: reactor cooling failing → evacuate → route all remaining power to <b>Vault G</b> under the reactor.',
+    'One task never closed: <i>ASSIGN CUSTODIAN FOR VAULT G — SD-7 — STATUS: PENDING REBOOT</i>.',
+    'The other machines were never told to stand down. Neither were you.',
+  ]),
+  bossLog(4, 'The Meltdown // Reactor core', [
+    'Coolant flowing at 4%. Radiation falling. The core goes quiet for the first time in decades.',
+    'Below it, Vault G wakes up: grow-lights flicker on over rows of seed trays. Most are dust.',
+    'A few are green.',
+    'Directive updated: <b>KEEP THE LAST PLANTS ALIVE.</b> The city is yours. Time to grow something.',
+  ]),
+];
+export const storyOf = id => STORY.find(e => e.id === id);

@@ -7,6 +7,7 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
+  storyOf,
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
@@ -248,11 +249,13 @@ function onKill(s, e) {
   if (e.boss) {
     const z = zoneOf(e.lvl);
     tier = masteryTier(state.mastery[z] || 0);
+    const first = !state.mastery[z];
     state.bossKills++;
     state.mastery[z] = (state.mastery[z] || 0) + 1;
     log(`${e.icon} <b>${e.name}</b> destroyed! +${fmt(scrap)} 🔩`, 'big');
     const nt = masteryTier(state.mastery[z]);
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
+    if (first) unlockStory('boss' + z);
   }
   let firstElite = false;
   if (e.elite) {
@@ -374,6 +377,21 @@ export function ackTutorial() {
   state.tut.step++;
   if (state.tut.step === TUTORIAL.length) log('🎓 Tutorial complete. Follow your 🎯 objective from here.', 'big');
 }
+
+// ---- Story logs ----
+// Recover a log (once). `quiet` skips the battle-log line (first boot opens the log directly).
+export function unlockStory(id, quiet = false) {
+  const st = state.story, entry = storyOf(id);
+  if (!entry || st.got.includes(id)) return false;
+  st.got.push(id);
+  if (!quiet) log(`📼 Log recovered: <b>${entry.title}</b> <button class="mini" data-action="openLogs" data-id="${id}">Read</button>`, 'big');
+  emit('story', id);
+  return true;
+}
+export function readStory(id) {
+  if (state.story.got.includes(id) && !state.story.read.includes(id)) state.story.read.push(id);
+}
+export const unreadStories = () => state.story.got.filter(id => !state.story.read.includes(id)).length;
 
 // ---- Objectives strip ----
 // The strip starts once the tutorial is over (its last step hands over to it) or skipped.

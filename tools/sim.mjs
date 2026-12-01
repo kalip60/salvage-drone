@@ -404,11 +404,11 @@ for (const r of results) {
 }
 
 console.log(`\n=== Time to clear each zone (seed ${SEED}, ${HOURS}h cap) ===`);
-console.log('zone'.padEnd(16) + results.map(r => r.policy.padStart(12)).join(''));
+console.log('zone'.padEnd(16) + results.map(r => (' ' + r.policy).padStart(18)).join(''));
 for (let z = 1; z <= ZONES.length; z++) {
-  console.log(ZONES[z - 1].name.padEnd(16) + results.map(r => (r.milestones[z] != null ? fmtTime(r.milestones[z]) : '—').padStart(12)).join(''));
+  console.log(ZONES[z - 1].name.padEnd(16) + results.map(r => (r.milestones[z] != null ? fmtTime(r.milestones[z]) : '—').padStart(18)).join(''));
 }
-console.log('furthest'.padEnd(16) + results.map(r => (r.finished ? 'done' : `${zoneOf(r.rows.at(-1).maxStage) + 1}-${stageOf(r.rows.at(-1).maxStage)}`).padStart(12)).join(''));
+console.log('furthest'.padEnd(16) + results.map(r => (r.finished ? 'done' : `${zoneOf(r.rows.at(-1).maxStage) + 1}-${stageOf(r.rows.at(-1).maxStage)}`).padStart(18)).join(''));
 
 if (args.csv) {
   const rows = results.flatMap(r => r.rows);

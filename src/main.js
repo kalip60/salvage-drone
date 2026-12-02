@@ -372,5 +372,15 @@ function start() {
   window.addEventListener('beforeunload', save);
   requestAnimationFrame(frame);
   startUpdateCheck();
+  dockMatchupOnPhones();
+}
+// Phones: the matchup chips (armour, wall, farm...) would cover the enemy in the short scene,
+// so they move to a strip under it. render.js writes to #matchup by id, so it updates wherever it is.
+function dockMatchupOnPhones() {
+  const mq = matchMedia('(max-width: 480px)');
+  const m = $('matchup'), hud = m.parentElement, scene = $('scene');
+  const place = () => { if (mq.matches) scene.after(m); else hud.append(m); };
+  mq.addEventListener('change', place);
+  place();
 }
 start();

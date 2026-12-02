@@ -583,8 +583,11 @@ export function showTip(el, x, y) {
 export function hideTip() { $('tooltip').hidden = true; }
 export function placeFloating(el, x, y) {
   const w = el.offsetWidth, h = el.offsetHeight;
+  // Phone layout: the nav is a fixed bottom tab bar, so menus stop above it instead of the screen edge.
+  const nav = document.querySelector('.side-nav');
+  const floor = getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
   if (x + w > innerWidth - 8) x = Math.max(8, x - w - 32);
-  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  if (y + h > floor - 8) y = Math.max(8, floor - h - 8);
   el.style.left = x + 'px'; el.style.top = y + 'px';
 }
 export function openMenu(el, x, y) {
@@ -923,6 +926,8 @@ function setView(v) {
   $('outpostBtn').classList.toggle('active', op);
   $('achBtn').classList.toggle('active', v === 'ach');
   ui.opKey = null;
+  // Phone layout scrolls .app as one page: a new tab starts at its top, not wherever the last one was.
+  document.querySelector('.app').scrollTop = 0;
   if (v === 'explore') setHTML($('ribbon'), '<span>🧭</span>Explore');
   if (v === 'ach') { setHTML($('ribbon'), '<span>🏆</span>Achievements'); $('achView').scrollTop = 0; }
 }

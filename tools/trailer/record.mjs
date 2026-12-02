@@ -1,0 +1,100 @@
+// Records the game trailer to trailer/salvage-drone-trailer.mp4 (1920×1080, 30 fps, H.264 + AAC).
+//
+//   npm run trailer
+//   node tools/trailer/record.mjs --headed       watch it play in a real window
+//   node tools/trailer/record.mjs --out=some/dir
+//
+// How: serves the repo, opens the game in headless Chrome and plays the scripted director
+// (tools/trailer/director.js) on the live game in real time. Chrome's DevTools screencast captures the
+// picture and audio-tap.js captures the game's own procedural music and sound as PCM. Afterwards the
+// same Chrome encodes both with WebCodecs (encode.js) and mp4.mjs writes the MP4. No dependencies but
+// Chrome (or Edge); set CHROME=/path/to/chrome if it isn't found.
+
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { serve, launchChrome, openPage } from './cdp.mjs';
+import { mux } from './mp4.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../..');
+const arg = k => process.argv.find(a => a.startsWith(`--${k}`));
+const outDir = resolve(arg('out')?.split('=')[1] || join(root, 'trailer'));
+const work = join(outDir, '.work');
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+
+// Layout size in CSS px; the device scale factor renders it at 1920×1080.
+const W = 1280, H = 720, DSF = 1.5, OW = W * DSF, OH = H * DSF, FPS = 30;
+
+const { srv, port } = await serve(root, work);
+const { proc, browser } = await launchChrome({ width: W, height: H, headless: !arg('headed') });
+const done = () => { try { proc.kill(); } catch {} srv.close(); };
+process.on('SIGINT', () => { done(); process.exit(1); });
+const log = s => console.log(s);
+
+try {
+  const page = await openPage(browser);
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: readFileSync(join(here, 'audio-tap.js'), 'utf8') });
+  await page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DSF, mobile: false });
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.evaluate(`new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r))`);
+  await page.evaluate(`document.fonts.ready`);
+  await new Promise(r => setTimeout(r, 1500));
+  await page.click(W / 2, 20);   // a real gesture: starts the game's audio
+  log('Staging…');
+  await page.evaluate(`(async () => { window.D = await import('/tools/trailer/director.js'); await D.prepare(); })()`);
+
+  // ---- Capture (real time) ----
+  const frames = [];
+  let n = 0, wall0 = 0;
+  browser.on(m => {
+    if (m.sessionId !== page.sessionId || m.method !== 'Page.screencastFrame') return;
+    const { data, metadata, sessionId } = m.params;
+    page.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    if (!wall0) return;
+    const file = `f${String(n++).padStart(5, '0')}.jpg`;
+    writeFileSync(join(work, file), Buffer.from(data, 'base64'));
+    frames.push({ file, wall: metadata.timestamp });
+  });
+  await page.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: OW, maxHeight: OH, everyNthFrame: 1 });
+  await new Promise(r => setTimeout(r, 500));
+  log('Recording (about 65 s, in real time)…');
+  wall0 = await page.evaluate(`(() => { const w = Date.now() / 1000; __tap.start(w); return w; })()`);
+  await page.evaluate(`D.run({ mark: m => console.log('mark ' + m) })`);
+  const wall1 = await page.evaluate(`(async () => {
+    const w = Date.now() / 1000, a = __tap.stop(w);
+    if (!a) return { w };
+    const all = new Float32Array(a.L.length * 2); all.set(a.L, 0); all.set(a.R, a.L.length);
+    await fetch('/__upload?name=audio.f32', { method: 'POST', body: all.buffer });
+    return { w, rate: a.rate, samples: a.L.length };
+  })()`);
+  await page.send('Page.stopScreencast');
+  const duration = wall1.w - wall0;
+  const list = frames.map(f => ({ file: f.file, t: f.wall - wall0 })).sort((a, b) => a.t - b.t);
+  log(`Captured ${list.length} frames over ${duration.toFixed(1)} s (${(list.length / duration).toFixed(1)} fps from the screencast), audio: ${wall1.rate ? wall1.rate + ' Hz' : 'none'}`);
+
+  // ---- Encode (in the browser, WebCodecs), then mux ----
+  log('Encoding…');
+  await page.goto(`http://127.0.0.1:${port}/__blank`);
+  await new Promise(r => setTimeout(r, 500));
+  const enc = await page.evaluate(`(async () => {
+    const { encode } = await import('/tools/trailer/encode.js');
+    return encode(${JSON.stringify({ frames: list, dir: '/__work/', fps: FPS, duration, width: OW, height: OH, rate: wall1.rate, pcmSamples: wall1.samples })});
+  })()`);
+  const split = (buf, index) => { let o = 0; return index.map(x => ({ ...x, data: buf.subarray(o, (o += x.size)) })); };
+  const video = { width: OW, height: OH, fps: FPS, desc: Buffer.from(enc.video.desc, 'base64'), samples: split(readFileSync(join(work, 'video.h264')), enc.video.index) };
+  if (video.samples.some((x, i) => i && x.ts < video.samples[i - 1].ts)) throw new Error('encoder reordered frames (B-frames); the muxer does not write ctts');
+  const audio = enc.audio && { rate: enc.audio.rate, desc: Buffer.from(enc.audio.desc, 'base64'), samples: split(readFileSync(join(work, 'audio.aac')), enc.audio.index) };
+  const file = join(outDir, 'salvage-drone-trailer.mp4');
+  writeFileSync(file, mux(video, audio));
+  rmSync(work, { recursive: true, force: true });
+  log(`Saved ${file}`);
+  log(`  ${OW}×${OH} · ${FPS} fps · ${enc.video.codec}${audio ? ' + AAC ' + audio.rate + ' Hz' : ' (no audio)'} · ${(video.samples.length / FPS).toFixed(1)} s · ${(readFileSync(file).length / 1e6).toFixed(1)} MB`);
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  done();
+}

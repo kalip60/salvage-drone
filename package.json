@@ -3,6 +3,7 @@
   "type": "module",
   "scripts": {
     "sim": "node tools/sim.mjs",
-    "stamp": "node tools/stamp.mjs"
+    "stamp": "node tools/stamp.mjs",
+    "trailer": "node tools/trailer/record.mjs"
   }
 }

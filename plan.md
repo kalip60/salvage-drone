@@ -940,6 +940,60 @@ spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those par
   disagrees with the cargo arrows. Matchups vs the zone can come later.
 - ✔️ **Bubble sits beside Scrappy's head**, not above it: the HP plate is above the drone.
 
+## Random events (active bonus) — idea, first one: Roll Rush
+
+Every so often a short **event** takes over the fight scene for 20–60 s: a banner, a countdown and a
+twist on what's on screen. It breaks up long farming stretches (the Dead Mall alone is ~68 min) and gives
+an active player something to do with their hands. The first event, **Roll Rush**, builds on the scrap
+rollers (3.5): many rollers at once instead of one every minute or two.
+
+### EV.1 Event system
+- **Data, not code per event:** an `EVENTS` table in data.js (id, name, icon, duration, weight, unlock,
+  `ready(state)`), plus a small handler per event for start / tick / end. A new event is a row and a
+  handler. The module is `src/happenings.js` (`events.js` is already the event bus).
+- **Scheduler:** same rules as rollers: only after the tutorial, with the drone up and no modal open,
+  page clock only (so **never offline** — it's an active bonus, principle 4). First event 4–6 min into a
+  session, then every 8–15 min, weighted by `EVENTS[].weight`. One event at a time; normal rollers wait
+  while one runs. Pauses with the game (tutorial "Got it" steps) and when the tab is hidden.
+- **Never breaks a gate** (principle 6): payouts are scrap and parts at the current stage, like rollers.
+  Scrap and drops aren't gates since 6.6, so events speed you up without skipping a system.
+- **UI:** a banner across the top of the scene ("🛞 ROLL RUSH! · 25 s") with a draining bar; at the end
+  a summary line in the banner and the battle log ("Roll Rush: 14 / 18 smashed · +12.3K 🔩"). Phone:
+  the banner fits at 375 px and doesn't cover the objectives strip.
+- **Bus events:** `eventStart(ev)` · `eventEnd(ev, result)` (added to the list in events.js), so fx.js,
+  audio.js and feelings.js can react (Scrappy: "Incoming!" at the start, "Nailed it!" on a good result).
+- **Statistics:** events seen, and a best result per event. `state.happenings` filled in by `migrate()`
+  defaults (no save bump). `startEvent('rollRush')` in the console for testing.
+- **Sim:** not modelled, like rollers (active bonus, small next to the run). Revisit if events grow.
+
+### EV.2 Roll Rush (first event)
+- **25 s** of rollers: one every 0.8–1.5 s, sometimes **2–3 at once** on different lanes (heights and
+  speeds), so you can't always tap them all. Zone art as today, golden chance unchanged (8%).
+- **Payout:** 2 kills' worth each (a normal roller is 5, but a rush has ~15–20), plus a **combo**: every 5
+  smashed in a row without a miss adds +1 kill's worth to the next ones. A miss resets the combo, no loss.
+- **Finale (optional):** a **Big One** rolls in last (the zone roller at 2× size) that takes 3 taps;
+  breaking it pays like a golden roller.
+- Unlocks after the first roller is smashed (so the roller tip comes first). Its first run gets a short
+  coach tip ("Roll Rush! Smash as many as you can").
+- Tap targets ≥ 44 px on phones; lanes spaced so stacked rollers don't overlap. Reduced motion: rollers
+  slide in without spin or hop, as today.
+- Sound: a rumble swell at the start, the usual crunch per smash with a rising pitch along the combo.
+
+### EV.3 More event ideas (later)
+- **Supply Drop:** a crate parachutes in; tap it 5 times before it lands to open it → a part one rarity
+  above your usual drops (capped by the Recycler's fuse rarity, so it doesn't skip fusing).
+- **Scrap Storm:** scrap rains for 20 s; tap the falling chunks.
+- **Power Surge:** one damage type ×2 for 30 s (zone-themed: Metro flooding → ⚡ Electric). Ties into the
+  *Weather* idea.
+- **Seed Pod** (greenhouse open): a pod floats across; tap it for a seed of this zone's plant.
+- **Elite Ambush** (opt-in, "Fight / Skip"): the next 3 enemies are elites with ×2 drops; risky, so it asks.
+- **Radio call:** the *Radio* idea from Wilder ideas as an event with a choice.
+
+### Open questions
+- Automatic or opt-in? Proposal: harmless events (Roll Rush, Scrap Storm) start on their own; risky ones
+  (Elite Ambush) show a "📡 Event incoming — Start / Skip" chip.
+- Should events run while farming a boss? Proposal: yes, farming is when they help most.
+
 ## Phase 7 — Expeditions & crafting materials
 
 - Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.
@@ -996,7 +1050,8 @@ become normal unlocks instead.
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
-7. Re-balance with the sim after each phase, then Phase 7/8 content
+7. Random events (EV.1 system + EV.2 Roll Rush) — small, builds on rollers, can slot in any time
+8. Re-balance with the sim after each phase, then Phase 7/8 content
 
 ## Open questions for us
 

@@ -9,7 +9,7 @@ import {
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
-  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, VERSION_TAG, CHANGELOG, EVENTS,
+  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, EVENTS,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -1404,7 +1404,7 @@ export function settingsModal() {
 // Sidebar label; the version itself lives in data.js so the label and the changelog never disagree.
 export function renderVersion() {
   const el = document.getElementById('version');
-  if (el) el.textContent = `v${VERSION} · ${VERSION_TAG}`;
+  if (el) el.textContent = `v${VERSION}`;
 }
 
 export function changelogModal() {

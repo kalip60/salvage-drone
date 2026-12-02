@@ -2,7 +2,6 @@
 
 // Game version shown in the sidebar and the changelog. Bump it when a release ships.
 export const VERSION = '0.5';
-export const VERSION_TAG = 'Phase 2';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Optional headline',
 //   changes: ['One line per change', ...] }. The changelog modal (render.js changelogModal) reads this.

@@ -682,6 +682,152 @@ export function dmgSVG(dmg) {
   return `<svg class="dmg-svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true">${DMG_ICONS[dmg](DMG[dmg].color)}</svg>`;
 }
 
+// ===== Achievement medallions (Achievements page + unlock toast) =====
+// A 48×48 gear-rimmed badge: the rim is bronze / silver / gold by tier, the disc is tinted by category
+// and each achievement has its own glyph drawn on top (roughly inside 11..37). No gradients or ids, so
+// many copies on one page never clash. Locked ones are greyed out in CSS; ??? ones get a question mark.
+const AW = '#f4f7fa';
+const ln = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${OL}" stroke-width="${w + 2.2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const sh = (d, c, w = 1.6) => `<path d="${d}" fill="${c}" stroke="${OL}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const dot = (x, y, r, c, w = 1.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"${w ? ` stroke="${OL}" stroke-width="${w}"` : ''}/>`;
+const P = (cx, cy, a, r) => `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
+function gearD(cx, cy, ro, ri, n) {
+  const st = 2 * Math.PI / n;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = i * st - Math.PI / 2;
+    d += `${i ? 'L' : 'M'}${P(cx, cy, a - st * .3, ri)} L${P(cx, cy, a - st * .18, ro)} L${P(cx, cy, a + st * .18, ro)} L${P(cx, cy, a + st * .3, ri)} `;
+  }
+  return d + 'Z';
+}
+function starD(cx, cy, ro, ri, n = 5) {
+  let d = '';
+  for (let i = 0; i < n * 2; i++) d += `${i ? 'L' : 'M'}${P(cx, cy, -Math.PI / 2 + i * Math.PI / n, i % 2 ? ri : ro)} `;
+  return d + 'Z';
+}
+const gear = (cx, cy, ro, n, c) => sh(gearD(cx, cy, ro, ro * .78, n), c, 1.4) + dot(cx, cy, ro * .32, '#2a2f35', 1.2);
+const hexD = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => `${i ? 'L' : 'M'}${P(cx, cy, i * Math.PI / 3, r)}`).join(' ') + 'Z';
+const tyre = (cx, cy, r) => dot(cx, cy, r, '#2a2f35', 2) + dot(cx, cy, r * .52, '#c9d3dd', 1.4) + spokes(5, r * .14, r * .45, 1.3, '#5d6773', cx, cy) + dot(cx, cy, r * .14, '#5d6773', 0);
+const RIM = { bronze: '#d08a52', silver: '#dfe6ee', gold: '#ffc93d' };
+const ACH_DISC = { boss: '#5b2323', combat: '#5a3016', progress: '#173d5e', loot: '#3b2759', scrap: '#433d1c', outpost: '#2f3a45', hydro: '#1e4a2b', hidden: '#2c2b3d' };
+const ACH_TIER = { kills1: 'bronze', kills2: 'silver', lv10: 'bronze', lv25: 'silver', rollers1: 'bronze', mil: 'silver' };
+const ACH_GLYPH = {
+  // Bosses: one trophy per boss, drawn after it.
+  boss0: () => `<path d="M12 36 L13.5 32 L15 36 L16.5 31.5 L18 36 M30 36 L31.5 32 L33 36 L34.5 31 L36 36" fill="none" stroke="#5fd068" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    ${ln('M28 24 L34 13 M32 13 H37', '#9aa3ad', 1.8)}${sh('M17 19 H26 V24 H17 Z', '#6b7680')}${sh('M13 24 H32 L34 30 H11 Z', '#d94a3a')}
+    ${dot(15.5, 31, 3.2, '#2a2f35')}${dot(29.5, 31, 3.2, '#2a2f35')}${dot(15.5, 31, 1.1, '#c9d3dd', 0)}${dot(29.5, 31, 1.1, '#c9d3dd', 0)}`,
+  boss1: () => `${sh('M24 31 V23 C20 23 15.5 20 13 14 C17 16.5 21 16.8 24 19 C27 16.8 31 16.5 35 14 C32.5 20 28 23 24 23', '#4b8fb8')}
+    <path d="M11 32 q3.25 -3 6.5 0 t6.5 0 t6.5 0 t6.5 0" fill="none" stroke="${OL}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M11 32 q3.25 -3 6.5 0 t6.5 0 t6.5 0 t6.5 0" fill="none" stroke="#8fd3ff" stroke-width="2" stroke-linecap="round"/>
+    <path d="M15 36 q3 -2.4 6 0 t6 0 t6 0" fill="none" stroke="#8fd3ff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/>`,
+  boss2: () => `${sh('M24 19 C20 11 13.5 14.5 19.5 19 Z', '#ffd34d')}${sh('M24 19 C28 11 34.5 14.5 28.5 19 Z', '#ffd34d')}
+    ${sh('M15 23 H33 V36 H15 Z', '#c8322e')}${sh('M13 18.5 H35 V23.5 H13 Z', '#e0443d')}
+    <path d="M22 18.5 H26 V36 H22 Z" fill="#ffd34d" stroke="${OL}" stroke-width="1.2"/>`,
+  boss3: () => `${ln('M20 26 C20 30 17 32 14.5 35.5 M24 26 V37 M28 26 C28 30 31 32 33.5 35.5 M24 31 L20.5 34.5 M24 31 L27.5 34.5', '#a8774a', 1.8)}
+    ${ln('M14 15.5 H16 M14 19.5 H16 M14 23.5 H16 M32 15.5 H34 M32 19.5 H34 M32 23.5 H34', '#c9d3dd', 1.2)}
+    ${sh('M16 11.5 H32 V27 H16 Z', '#3a4550')}${sh('M19.5 15 H28.5 V23.5 H19.5 Z', '#ff7ad9', 1.2)}
+    <path d="M22 17.5 C23 16.5 25 16.5 26 17.5 M22 21 C23 20 25 20 26 21" fill="none" stroke="${OL}" stroke-width="1" stroke-linecap="round"/>`,
+  boss4: () => {
+    let d = '';
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3 + Math.PI / 2;
+      d += `M${P(24, 24, a, 12)} L${P(24, 24, a + Math.PI, 12)} `;
+      for (const k of [1, -1]) {
+        const tip = (24 + Math.cos(a) * k * 7.5), tipY = (24 + Math.sin(a) * k * 7.5), b = k > 0 ? a : a + Math.PI;
+        d += `M${P(tip, tipY, b + 2.4, 3.6)} L${tip.toFixed(2)} ${tipY.toFixed(2)} L${P(tip, tipY, b - 2.4, 3.6)} `;
+      }
+    }
+    return ln(d, '#bfe9ff', 2) + dot(24, 24, 2.4, AW, 1.2);
+  },
+  mastery: () => `${sh('M15.5 10.5 H21 L25 22 H19.5 Z', '#4aa8ff', 1.4)}${sh('M27 10.5 H32.5 L28.5 22 H23 Z', '#ff5a4e', 1.4)}
+    ${dot(24, 28.5, 8, '#ffc93d', 1.8)}${dot(24, 28.5, 5.6, 'none', 0)}<circle cx="24" cy="28.5" r="5.8" fill="none" stroke="#b8860b" stroke-width="1"/>
+    <text x="24" y="31.4" text-anchor="middle" font-family="Russo One, sans-serif" font-size="8" fill="${OL}">IV</text>`,
+  // Combat
+  kills1: () => `${sh(hexD(24, 24, 11), '#9aa3ad', 1.8)}${dot(24, 24, 4.6, '#2a2f35', 1.4)}
+    <path d="M15.5 17 L20 20.5 L17.5 23 L21.5 26.5" fill="none" stroke="${OL}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 31 L28 28" stroke="${OL}" stroke-width="1.4" stroke-linecap="round"/>`,
+  kills2: () => gear(29, 19, 7.5, 8, '#c9d3dd') + gear(18.5, 28, 8.5, 9, '#9aa3ad') + sh('M28 31 L33 28 L35.5 32.5 L30.5 35.5 Z', '#7d8896', 1.3),
+  kills3: () => `${ln('M14 10.5 L17 14 M17 14 L20 15 M20 15 L22.5 18 M22.5 18 L25.5 19', '#9aa3ad', 1.6)}
+    ${dot(28.5, 26, 9.5, '#3a4048', 2)}<path d="M23.5 21.5 A6.5 6.5 0 0 1 30 19.8" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+    ${ln('M12 25 L16 26.5 M11.5 31 L16 30.5 M14 36 L17.5 33.5', '#ffd34d', 1.4)}`,
+  crits: () => `<circle cx="24" cy="24" r="10" fill="none" stroke="${OL}" stroke-width="4.6"/><circle cx="24" cy="24" r="10" fill="none" stroke="#ff5a4e" stroke-width="2.4"/>
+    ${ln('M24 10 V15 M24 33 V38 M10 24 H15 M33 24 H38', '#ff5a4e', 2)}${sh(starD(24, 24, 6.5, 2.2, 4), '#ffd34d', 1.2)}`,
+  elites: () => `<circle cx="24" cy="24" r="12.5" fill="none" stroke="#ff8c2a" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="3 2.4"/>
+    ${sh(starD(24, 24.8, 11, 4.7), '#ffc93d', 1.8)}<path d="M20.5 21.5 L23 20" stroke="#fff" stroke-opacity=".6" stroke-width="1.4" stroke-linecap="round"/>`,
+  // Progress
+  lv10: () => ln('M18 16.8 A9.5 9.5 0 1 0 30 16.8', '#5fe07a', 2.6) + ln('M24 11.5 V23', '#5fe07a', 2.6),
+  lv25: () => `${sh('M12.5 16.5 H33 V31.5 H12.5 Z', '#1b2228', 1.8)}${sh('M33 20.5 H36.5 V27.5 H33 Z', '#9aa3ad', 1.4)}
+    <rect x="15" y="19" width="4.4" height="10" fill="#5fe07a"/><rect x="20.6" y="19" width="4.4" height="10" fill="#5fe07a"/><rect x="26.2" y="19" width="4.4" height="10" fill="#5fe07a"/>
+    ${sh('M24.5 12 L19.5 25 H23.5 L21.5 36 L28.5 22 H24.5 L27 12 Z', '#ffd34d', 1.3)}`,
+  lv50: () => `${ln('M19 13 V16 M24 13 V16 M29 13 V16 M19 32 V35 M24 32 V35 M29 32 V35 M13 19 H16 M13 24 H16 M13 29 H16 M32 19 H35 M32 24 H35 M32 29 H35', '#c9d3dd', 1.2)}
+    ${sh('M16 16 H32 V32 H16 Z', '#3a4550', 1.8)}<g transform="translate(17.6 16.2) scale(.8)">${DMG_ICONS.thermal('#ff8c2a')}</g>`,
+  // Loot: rarity-coloured finds, then the signature collection.
+  mil: () => `${sh('M13 17 H35 V34 H13 Z', '#2f5f8f', 1.8)}${sh('M12 14 H36 V18.5 H12 Z', '#3d74aa', 1.6)}
+    <path d="M13 22.5 H35 M13 29 H35" stroke="${OL}" stroke-width="1.1" opacity=".7"/>${sh(starD(24, 26, 6, 2.5), AW, 1)}`,
+  proto: () => `${sh('M21 11.5 H27 V19 L34 32 Q35 36 31.5 36 H16.5 Q13 36 14 32 L21 19 Z', '#26303a', 1.8)}
+    <path d="M17.2 27 H30.8 L33.2 31.8 Q34 34.6 31.3 34.6 H16.7 Q14 34.6 14.8 31.8 Z" fill="#ff8c2a"/>
+    ${dot(21, 30.5, 1.4, '#ffd8a8', 0)}${dot(26.5, 24.5, 1.1, '#ff8c2a', 0)}${dot(24.5, 20.5, .8, '#ff8c2a', 0)}${ln('M19.5 11.5 H28.5', '#9aa3ad', 1.4)}`,
+  precursor: () => `${sh('M24 10.5 L36.5 35 H11.5 Z', '#3a1618', 1.8)}<path d="M24 14 L33.5 33 H14.5 Z" fill="none" stroke="#ff3b3b" stroke-opacity=".45" stroke-width="1"/>
+    ${sh('M16.5 26.5 Q24 19 31.5 26.5 Q24 34 16.5 26.5 Z', '#f2dccc', 1.3)}${dot(24, 26.5, 3, '#ff3b3b', 1)}${dot(24, 26.5, 1, OL, 0)}`,
+  sigs: () => [0, 1, 2, 3, 4].map(i => {
+    const [x, y] = P(24, 24.5, -Math.PI / 2 + i * 2 * Math.PI / 5, 9.5).split(' ').map(Number);
+    return sh(`M${x} ${y - 4} L${x + 3} ${y} L${x} ${y + 4} L${x - 3} ${y} Z`, ['#5fd068', '#4ea8ff', '#ff8c2a', '#ff3b3b', '#c47bff'][i], 1.2);
+  }).join('') + sh(starD(24, 24.5, 4, 1.4, 4), '#ffd34d', 1),
+  // Rollers & salvage
+  rollers1: () => `${tyre(24, 24, 11)}<path d="M15 15 L19 20 L17.5 22 L21 25" fill="none" stroke="#ffd34d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  rollers2: () => `${sh('M24 14 H34 V24.5 H24 Z', '#ffb020', 1.6)}${sh('M26 16 H32 V21 H26 Z', '#8fd3ff', 1.1)}${sh('M17 24 H36 V30 H17 Z', '#e09a1a', 1.6)}
+    ${sh('M10.5 22 H24.5 V36 H10.5 Z', '#8b95a1', 1.8)}<path d="M13.5 24 V34 M17.5 24 V34 M21.5 24 V34" stroke="${OL}" stroke-width="1" opacity=".55"/>${dot(32, 32, 4, '#2a2f35', 1.6)}${dot(32, 32, 1.3, '#c9d3dd', 0)}`,
+  rush: () => `${ln('M10.5 19 H17 M9.5 24 H15.5 M10.5 29 H17', '#ff8c2a', 1.8)}${tyre(27, 24, 10)}
+    <path d="M18.5 15.5 A12 12 0 0 0 18.5 32.5" fill="none" stroke="#ffd34d" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.5 2.2"/>`,
+  salvage: () => `${ln('M14.5 22 A10 10 0 0 1 31 16.5', '#5fd068', 2.4)}${sh('M33.5 12.5 L33.5 20.5 L26.5 18.5 Z', '#5fd068', 1.3)}
+    ${ln('M33.5 26 A10 10 0 0 1 17 31.5', '#5fd068', 2.4)}${sh('M14.5 35.5 L14.5 27.5 L21.5 29.5 Z', '#5fd068', 1.3)}
+    ${sh(hexD(24, 24, 4.6), '#c9d3dd', 1.3)}${dot(24, 24, 1.6, '#2a2f35', 0)}`,
+  // Outpost
+  retune: () => {
+    let t = '';
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * .75 + i * Math.PI * 1.5 / 8; t += `M${P(24, 25, a, 11)} L${P(24, 25, a, 13.2)} `; }
+    return `<path d="${t}" stroke="#ffd34d" stroke-width="1.6" stroke-linecap="round"/>${sh(gearD(24, 25, 9, 8.1, 14), '#5d6773', 1.6)}${dot(24, 25, 6.8, '#3a4550', 1.2)}
+      ${ln(`M24 25 L${P(24, 25, -Math.PI * .2, 6)}`, '#ffd34d', 1.8)}${dot(24, 25, 1.4, '#ffd34d', 0)}`;
+  },
+  reforge: () => `${sh('M12.5 23 H34 C34 26 31 27 28.5 27 V30 H31.5 V34.5 H16 V30 H19.5 V27 C15.5 27 12.5 26 12.5 23 Z', '#5d6773', 1.8)}
+    ${ln('M30.5 10 L23 18.5', '#a8774a', 2.2)}${sh('M25.5 9.5 L31.5 14.5 L34.5 11 L28.5 6 Z', '#9aa3ad', 1.5)}
+    ${ln('M17 19.5 L15 16.5 M20.5 18.5 L20 15 M14 21.5 L11.5 20', '#ffd34d', 1.2)}`,
+  fuse: () => [0, 60, 120].map(r => `<ellipse cx="24" cy="24" rx="12" ry="4.6" transform="rotate(${r} 24 24)" fill="none" stroke="${OL}" stroke-width="3.6"/>`).join('')
+    + [0, 60, 120].map(r => `<ellipse cx="24" cy="24" rx="12" ry="4.6" transform="rotate(${r} 24 24)" fill="none" stroke="#ffb020" stroke-width="1.6"/>`).join('')
+    + dot(24, 24, 3.6, '#ff5a4e', 1.4) + dot(35.5, 24, 1.6, '#8fd3ff', 1),
+  builder: () => `${ln('M30.5 36 V11.5 M19.5 12 H37 M34.5 12 V19', '#ffb020', 1.6)}${sh('M32.5 18.5 H36.5 V21.5 H32.5 Z', '#9aa3ad', 1.1)}
+    ${sh('M12 21.5 H27 V36 H12 Z', '#8b95a1', 1.8)}
+    <path d="M15 24.5 h3 v3 h-3 Z M21 24.5 h3 v3 h-3 Z M15 30 h3 v3 h-3 Z" fill="#ffd34d" stroke="${OL}" stroke-width=".8"/>${sh('M21 30 h3 V36 h-3 Z', '#5d6773', .8)}`,
+  // Hydroponics
+  harvest: () => `${ln('M24 28 V19', '#4caf50', 2)}${sh('M24 21 C19 21 15.5 18 15 13 C20 13 23.5 15.5 24 21 Z', '#5fd068', 1.4)}
+    ${sh('M24 19 C28.5 18.5 32.5 15.5 33 11 C28 11 24.5 14 24 19 Z', '#5fd068', 1.4)}${sh('M15.5 27 H32.5 L30.5 36 H17.5 Z', '#c4521f', 1.6)}${sh('M14.5 26 H33.5 V29 H14.5 Z', '#d9692e', 1.4)}`,
+  hybrid: () => `${ln('M18 12 C31 18 17 30 30 36', '#5fd068', 2)}${ln('M30 12 C17 18 31 30 18 36', '#ff7ad9', 2)}
+    <path d="M20.5 15.6 H27.5 M22.5 19.8 H25.5 M22.5 28.2 H25.5 M20.5 32.4 H27.5" stroke="#e8ebef" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>`,
+  grafts: () => `${ln('M13 35 L23.5 24.5', '#8a5a34', 2.6)}${ln('M24.5 23.5 L34 13', '#6fae3f', 2.4)}
+    <g transform="rotate(-45 24 24)">${sh('M20.5 21 H27.5 V27 H20.5 Z', '#ffb020', 1.3)}<path d="M22.8 21 V27 M25.2 21 V27" stroke="${OL}" stroke-width=".8" opacity=".6"/></g>
+    ${sh('M30 16.5 C31 12 35 10 37 11 C36.5 14.5 33.5 17 30 16.5 Z', '#5fd068', 1.2)}`,
+  book: () => `${sh('M14 11.5 H32 Q34 11.5 34 13.5 V36 H16 Q14 36 14 34 Z', '#2f7a3e', 1.8)}${sh('M16.5 32 H34 V36 H16.5 Q14.5 36 14.5 34 Q14.5 32 16.5 32 Z', '#efe6cf', 1.2)}
+    ${ln('M17.5 11.5 V32', '#1f5a2c', 1)}${sh('M25 28.5 C20 27 19.5 20 25 15.5 C30.5 20 30 27 25 28.5 Z', '#8fe39a', 1.2)}<path d="M25 18 V28" stroke="#1f5a2c" stroke-width="1"/>`,
+  // Hidden
+  flawless: () => `${sh('M24 10.5 L35 15 V23 C35 29.5 30.5 33.5 24 37 C17.5 33.5 13 29.5 13 23 V15 Z', '#4aa8ff', 1.8)}
+    <path d="M24 13.5 L32 16.8 V23 C32 27.8 28.8 31 24 33.8 Z" fill="#fff" fill-opacity=".14"/>${sh(starD(24, 23.5, 6.5, 2.3, 4), AW, 1.1)}`,
+  stubborn: () => `${ln('M30.5 15 A10.5 10.5 0 1 0 34.5 24', '#ff8c2a', 2.6)}${sh('M27 10.5 L35.5 12.5 L30 19.5 Z', '#ff8c2a', 1.3)}
+    <text x="24" y="28" text-anchor="middle" font-family="Russo One, sans-serif" font-size="10" fill="${AW}" stroke="${OL}" stroke-width=".6">25</text>`,
+  veteran: () => `${sh('M14.5 10.5 H33.5 V13.5 H14.5 Z', '#a8774a', 1.4)}${sh('M14.5 34.5 H33.5 V37.5 H14.5 Z', '#a8774a', 1.4)}
+    ${sh('M17 13.5 H31 C31 19.5 25.5 21.5 25.5 24 C25.5 26.5 31 28.5 31 34.5 H17 C17 28.5 22.5 26.5 22.5 24 C22.5 21.5 17 19.5 17 13.5 Z', '#cfe8f5', 1.4)}
+    <path d="M19.5 17 H28.5 C27.5 19.5 24.5 20.5 24 23 C23.5 20.5 20.5 19.5 19.5 17 Z M18.5 34.5 C19 31 22 30 24 28.5 C26 30 29 31 29.5 34.5 Z" fill="#ffc93d"/>`,
+};
+const ACH_SECRET = () => `<text x="24" y="31.5" text-anchor="middle" font-family="Russo One, sans-serif" font-size="21" fill="#8b97a4" stroke="${OL}" stroke-width="1.2">?</text>`;
+// `secret` draws the ??? badge instead of the glyph (a hidden achievement not earned yet).
+export function achSVG(a, secret = false) {
+  const rim = RIM[ACH_TIER[a.id] || 'gold'];
+  return `<svg class="ach-svg" viewBox="0 0 48 48" aria-hidden="true">
+    <path d="${gearD(24, 24, 23, 20.2, 16)}" fill="${secret ? '#4a525c' : rim}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="24" cy="24" r="17.8" fill="${secret ? '#1b2026' : ACH_DISC[a.cat]}" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M10.5 20 A14.3 14.3 0 0 1 37.5 20" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="3" stroke-linecap="round"/>
+    ${secret ? ACH_SECRET() : (ACH_GLYPH[a.id] || ACH_SECRET)()}</svg>`;
+}
+
 // ===== Scrap rollers (plan 3.5) =====
 // Junk that rolls across the scene toward the drone, one kind per zone. Round rollers spin as a whole
 // (`.r-spin`); the cart stays level and spins its castors. rollers.js rotates every `.r-spin`.

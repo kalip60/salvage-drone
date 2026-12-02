@@ -998,18 +998,35 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .kv { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #ffffff0f; }
-/* ===== Achievements: Statistics list and the unlock toast ===== */
+/* ===== Achievements page (render.js achievementsModal), the Statistics link and the unlock toast ===== */
+.kv-link { width: 100%; margin-top: 10px; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid #ffffff0f; box-shadow: none; cursor: pointer; padding: 6px 0; border-radius: 0; }
+.kv-link:hover b { color: #ffd27a; }
+.modalbox.ach-box { width: min(680px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
+.ach-all { height: 8px; margin: 0 0 8px; }
+.ach-all > span, .achc-prog .lbar > span { background: linear-gradient(90deg, var(--amber), #ffd27a); }
 .ach-total { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 4px; }
 .ach-sum { font-size: 12px; font-weight: 700; color: #ffd98a; background: #ffb0201a; border: 1px solid #ffb02055; border-radius: 6px; padding: 1px 6px; }
-.ach-cat { font-size: 11px; font-weight: 700; color: var(--muted); margin: 10px 0 2px; }
-.ach { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #ffffff0f; opacity: .55; }
-.ach.got { opacity: 1; }
-.ach-icon { width: 24px; text-align: center; font-size: 17px; flex: none; filter: grayscale(1); }
-.ach.got .ach-icon { filter: none; }
-.ach-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
-.ach-txt .muted { font-size: 12px; }
-.ach-b { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.ach.got .ach-b { color: var(--good); }
+.ach-cat { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #ffffff14; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 6px; }
+.achc { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 9px; background: #ffffff06; border: 1px solid #ffffff10; }
+.achc.got { background: linear-gradient(135deg, #ffb02014, #ffffff05); border-color: #ffb02040; }
+.achc-icon { flex: none; width: 52px; height: 52px; }
+.ach-svg { display: block; width: 100%; height: 100%; }
+.achc:not(.got) .ach-svg { filter: grayscale(1) brightness(.75); opacity: .85; }
+.achc.secret .ach-svg { filter: none; }
+.achc.got .ach-svg { filter: drop-shadow(0 0 5px #ffb02055); }
+.achc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+.achc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.achc-head b { font-family: var(--head); font-weight: 400; font-size: 14px; }
+.achc:not(.got) .achc-head b { color: #c4ccd5; }
+.achc-b { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.achc.got .achc-b { color: var(--good); }
+.achc-req { font-size: 12px; font-weight: 600; }
+.achc-detail { font-size: 12px; color: var(--muted); font-style: italic; }
+.achc.secret .achc-detail { font-style: normal; color: #b9a6e6; }
+.achc.secret .achc-detail b { color: #d4c4ff; }
+.achc-prog { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.achc-prog .lbar { flex: 1; }
 .ach-toast {
   position: fixed; top: 12px; left: 50%; z-index: 80; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 8px 14px 8px 10px;
@@ -1018,7 +1035,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 }
 .ach-toast[hidden] { display: none; }
 .ach-toast.show { animation: achToast 3.8s ease-out both; }
-.ach-toast .at-icon { font-size: 26px; flex: none; }
+.ach-toast .at-icon { width: 40px; height: 40px; flex: none; }
 .ach-toast .at-txt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 .ach-toast .at-k { font-size: 11px; font-weight: 700; color: #ffd27a; text-transform: uppercase; letter-spacing: .5px; }
 .ach-toast b { font-family: var(--head); font-size: 15px; }

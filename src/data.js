@@ -851,6 +851,44 @@ export const bestRarity = s => Math.max(s.life.bestR, ...[...s.inv, ...Object.va
 const bossAch = (z, id, name) => ({ id, cat: 'boss', icon: ZONES[z].boss.icon, name,
   text: `Destroy ${ZONES[z].boss.name}${z === ZONES.length - 1 ? ' and finish Chapter 1' : ''}`, done: s => (s.mastery[z] || 0) > 0 });
 const rarAch = (r, id, name) => ({ id, cat: 'loot', icon: '📦', name, text: `Find a ${RARITIES[r].name} part`, done: s => bestRarity(s) >= r });
+// For the Achievements page: `detail` is a line of flavour, `hint` stands in for it while a hidden one
+// is still ???, and `prog(s)` / `goal` draw a progress bar for the countable ones.
+const count = (goal, prog) => ({ goal, prog });
+const ACH_INFO = {
+  boss0: { detail: "The Warlord's reign over the cul-de-sac is over. The grass can grow again." },
+  boss1: { detail: "Something that big shouldn't fit in a sewer. It doesn't anymore." },
+  boss2: { detail: "Santa-Tron's naughty list has been permanently archived." },
+  boss3: { detail: 'Every bug has a source. You found this one and unplugged it.' },
+  boss4: { detail: 'The core is cold and the alarms are quiet. Chapter 1, done.' },
+  mastery: { detail: "You've fought it so often you could write its patch notes.", ...count(4, s => Math.max(0, ...Object.values(s.mastery).map(masteryTier))) },
+  kills1: { detail: 'A thousand machines, one tidy pile.', ...count(1000, s => s.totalKills) },
+  kills2: { detail: 'You could open a scrapyard. You basically have.', ...count(10000, s => s.totalKills) },
+  kills3: { detail: 'Somewhere, a factory is running out of robots.', ...count(50000, s => s.totalKills) },
+  crits: { detail: 'Right between the bolts. A thousand times.', ...count(1000, s => s.life.crits) },
+  elites: { detail: "Every zone's toughest has met Scrappy, and lost.", ...count(ZONES.length, s => ZONES.filter((_, z) => (s.elites[z] || 0) > 0).length) },
+  lv10: { detail: 'All systems online. Mostly.', ...count(10, s => s.level) },
+  lv25: { detail: 'Battery at 100%. Ego at 110%.', ...count(25, s => s.level) },
+  lv50: { detail: 'Running hotter than the warranty allows.', ...count(50, s => s.level) },
+  mil: { detail: 'Built to survive a war. Now it has to survive Scrappy.' },
+  proto: { detail: 'No manual, no warranty, lots of blinking lights.' },
+  precursor: { detail: 'Older than the ruins it was buried in. Still works.' },
+  sigs: { detail: 'Every boss drops a part with its own look. You keep them all.', ...count(5, s => Object.keys(s.sigsFound).length) },
+  rollers1: { detail: 'Fifty rolling pieces of junk: all present, all smashed.', ...count(50, s => s.rollers) },
+  rollers2: { detail: 'Nothing rolls past Scrappy anymore.', ...count(500, s => s.rollers) },
+  rush: { detail: 'Traffic was heavy. Scrappy was heavier.', ...count(25, s => s.happenings.best.rollRush || 0) },
+  salvage: { detail: "One drone's junk is the same drone's scrap.", ...count(500, s => s.salvaged) },
+  retune: { detail: 'A twist of a dial, a whole new part.', ...count(5, s => s.workshop.retunes) },
+  reforge: { detail: 'Melt it down, hammer it out, try again.', ...count(10, s => s.workshop.reforges) },
+  fuse: { detail: 'Parts go in, one better part comes out.', ...count(25, s => s.workshop.fused) },
+  builder: { detail: 'The Outpost is starting to look like a town.', ...count(5, s => Math.max(0, ...Object.values(s.outpost))) },
+  harvest: { detail: "Plants in a wasteland. Scrappy's proudest work.", ...count(10, s => s.hydro.harvests) },
+  hybrid: { detail: 'Two seeds, one trough, something new.' },
+  grafts: { detail: 'Half machine, half plant, fully weird.', ...count(5, s => s.workshop.grafts || 0) },
+  book: { detail: 'Every seed catalogued, pressed and labelled.', ...count(Object.keys(SEEDS).length, s => s.hydro.found.length) },
+  flawless: { detail: 'Not a scratch on the paint.', hint: 'Some boss fights end cleaner than others. Like, really clean.' },
+  stubborn: { detail: 'Rebooting is just a long blink.', hint: 'Getting knocked down is part of the job. A lot of getting knocked down.' },
+  veteran: { detail: 'Ten hours of salvage. Scrappy has stories now.', hint: "Nothing to do but keep salvaging. It'll come." },
+};
 export const ACHIEVEMENTS = [
   bossAch(0, 'boss0', 'Lawn Order'),
   bossAch(1, 'boss1', 'Deep Clean'),
@@ -888,7 +926,7 @@ export const ACHIEVEMENTS = [
   { id: 'flawless', cat: 'hidden', hidden: true, icon: '🛡️', name: 'Untouchable', text: 'Destroy a boss without taking a hit', done: s => s.life.flawless > 0 },
   { id: 'stubborn', cat: 'hidden', hidden: true, icon: '🔁', name: 'Stubborn', text: 'Reboot 25 times', done: s => s.deaths >= 25 },
   { id: 'veteran', cat: 'hidden', hidden: true, icon: '⏳', name: 'Old Timer', text: 'Play for 10 hours', done: s => s.playTime >= 10 * 3600 },
-].map(a => ({ ...a, stat: ACH_STAT[a.cat] }));
+].map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
 export const achOf = id => ACHIEVEMENTS.find(a => a.id === id);
 // Stat → bonus from the achievements earned, e.g. { atk: 1.5, crit: 2 }.
 export function achBonus(s) {

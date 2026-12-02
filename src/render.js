@@ -19,7 +19,7 @@ import {
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
   ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
 } from './sim.js';
-import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
+import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
 import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
@@ -40,12 +40,17 @@ on('log', (html, cls = '') => {
 // Achievement unlocked: a toast at the top of the page, one at a time.
 const achQueue = [];
 let achShowing = false;
-on('achievement', a => { achQueue.push(a); if (!achShowing) nextAchToast(); });
+let achNew = 0;   // earned since the Achievements page was last opened (sidebar badge, not saved)
+on('achievement', a => {
+  achQueue.push(a); if (!achShowing) nextAchToast();
+  achNew++; renderAchBadge();
+});
+function renderAchBadge() { const b = $('achBadge'); b.hidden = !achNew; b.textContent = achNew; }
 function nextAchToast() {
   const el = $('achToast'), a = achQueue.shift();
   if (!a) { achShowing = false; el.hidden = true; return; }
   achShowing = true;
-  el.innerHTML = `<span class="at-icon">${a.icon}</span><span class="at-txt"><span class="at-k">🏆 Achievement</span><b>${a.name}</b><span class="at-b">${achBonusText(a)}</span></span>`;
+  el.innerHTML = `<span class="at-icon">${achSVG(a)}</span><span class="at-txt"><span class="at-k">🏆 Achievement</span><b>${a.name}</b><span class="at-b">${achBonusText(a)}</span></span>`;
   el.hidden = false;
   el.classList.remove('show');
   void el.offsetWidth;   // restart the animation for back-to-back toasts
@@ -696,22 +701,37 @@ export function statsModal() {
   const mastery = ZONES.map((z, i) => state.mastery[i]
     ? `<div class="kv"><span class="muted">${z.boss.icon} ${z.boss.name}</span><b>${MASTERY_NAMES[masteryTier(state.mastery[i])]} · ${fmt(state.mastery[i])} kills</b></div>` : '').join('');
   showModal(`<h2>📊 Statistics</h2>${rows.map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}
-    ${mastery ? `<h3>🏅 Boss mastery</h3>${mastery}` : ''}${achievementsHTML()}`, 'wide-box');
+    ${mastery ? `<h3>🏅 Boss mastery</h3>${mastery}` : ''}
+    <button class="kv kv-link" data-action="openAch"><span class="muted">🏆 Achievements</span><b>${state.ach.got.length} / ${ACHIEVEMENTS.length} ›</b></button>`, 'wide-box');
 }
-// Achievements in Statistics: the bonus they add up to, then every one by category. Hidden ones show
-// as ??? until earned.
-function achievementsHTML() {
-  const got = new Set(state.ach.got), bonus = achBonus(state);
+// ---- Achievements page: the bonus they add up to, then a card per achievement by category. Each card
+// has its medallion (art.js achSVG), what to do, a line of flavour and a progress bar while locked.
+// Hidden ones stay ??? with a hint until earned.
+export function achievementsModal() {
+  achNew = 0; renderAchBadge();
+  const got = new Set(state.ach.got), bonus = achBonus(state), n = ACHIEVEMENTS.length;
   const total = STAT_KEYS.filter(k => bonus[k]).map(k => `<span class="ach-sum">+${bonus[k]}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span>`).join('');
-  const row = a => {
+  const card = a => {
     const has = got.has(a.id), hide = a.hidden && !has;
-    return `<div class="ach${has ? ' got' : ''}"><span class="ach-icon">${hide ? '❔' : a.icon}</span>
-      <span class="ach-txt"><b>${hide ? '???' : a.name}</b><span class="muted">${hide ? 'Hidden achievement' : a.text}</span></span>
-      <span class="ach-b" title="${hide ? '' : achBonusText(a)}">${has ? '✔ ' : ''}+${ACH_PCT}% ${STAT_INFO[a.stat].icon}</span></div>`;
+    const cur = !has && !hide && a.prog ? Math.min(a.goal, a.prog(state)) : null;
+    const bar = cur === null ? '' : `<div class="achc-prog"><div class="lbar"><span style="width:${(cur / a.goal * 100).toFixed(1)}%"></span></div><span>${fmt(cur)} / ${fmt(a.goal)}</span></div>`;
+    return `<div class="achc${has ? ' got' : ''}${hide ? ' secret' : ''}">
+      <div class="achc-icon">${achSVG(a, hide)}</div>
+      <div class="achc-body">
+        <div class="achc-head"><b>${hide ? '???' : a.name}</b><span class="achc-b" title="${achBonusText(a)}">${has ? '✔ ' : ''}+${ACH_PCT}% ${STAT_INFO[a.stat].icon}</span></div>
+        <div class="achc-req">${hide ? 'Hidden achievement' : a.text}</div>
+        <div class="achc-detail">${hide ? `<b>Hint:</b> ${a.hint}` : a.detail}</div>${bar}
+      </div></div>`;
   };
-  return `<h3>🏆 Achievements · ${got.size} / ${ACHIEVEMENTS.length}</h3>
+  const cats = ACH_CATS.map(c => {
+    const list = ACHIEVEMENTS.filter(a => a.cat === c.id);
+    return `<div class="ach-cat">${c.name} <span>${list.filter(a => got.has(a.id)).length} / ${list.length}</span></div>
+      <div class="ach-grid">${list.map(card).join('')}</div>`;
+  }).join('');
+  showModal(`<h2>🏆 Achievements <span class="muted" style="font-size:13px">${got.size} / ${n} earned</span></h2>
+    <div class="lbar ach-all"><span style="width:${(got.size / n * 100).toFixed(1)}%"></span></div>
     <div class="ach-total">${total || '<span class="muted">Each one adds a tiny permanent bonus to one stat.</span>'}</div>
-    ${ACH_CATS.map(c => `<div class="ach-cat">${c.name}</div>${ACHIEVEMENTS.filter(a => a.cat === c.id).map(row).join('')}`).join('')}`;
+    ${cats}`, 'ach-box');
 }
 // Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';

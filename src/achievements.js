@@ -24,7 +24,7 @@ export function checkAchievements(dt = 0) {
   for (const a of ACHIEVEMENTS) if (!got.includes(a.id) && a.done(state)) { got.push(a.id); fresh.push(a); }
   if (!state.ach.init) {
     state.ach.init = true;
-    if (fresh.length) emit('log', `🏆 <b>Achievements</b> are here! You'd already earned <b>${fresh.length}</b> — their bonuses are on. See 📊 Statistics.`, 'big');
+    if (fresh.length) emit('log', `🏆 <b>Achievements</b> are here! You'd already earned <b>${fresh.length}</b> — their bonuses are on. See 🏆 Achievements.`, 'big');
     return fresh;
   }
   for (const a of fresh) {

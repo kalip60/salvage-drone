@@ -1759,3 +1759,12 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
   .zbtn:disabled + .zbtn:disabled { display: none; }
   .si-label { font-size: 10px; }
 }
+
+/* Buy Me a Coffee: fixed bottom-left; on phones it sits above the bottom nav bar. */
+.bmc { position: fixed; left: 12px; bottom: 12px; z-index: 35; display: block; line-height: 0; border-radius: 8px; opacity: .9; transition: opacity .15s, transform .15s; box-shadow: 0 3px 8px #0008; }
+.bmc:hover, .bmc:focus-visible { opacity: 1; transform: translateY(-2px); }
+.bmc img { display: block; width: 145px; height: 40px; border-radius: 8px; }
+@media (max-width: 860px) {
+  .bmc { left: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .bmc img { width: 109px; height: 30px; }
+}

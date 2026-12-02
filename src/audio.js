@@ -110,36 +110,92 @@ function sfx(name, minGap, fn) {
 }
 const jitter = (f, c = 60) => f * Math.pow(2, (Math.random() * 2 - 1) * c / 1200);
 
-// Laser shot: a fast downward "pew" sweep plus a bright zap transient. Each damage type tints the
-// pitch and timbre slightly so arms still sound distinct.
-const LASER = {
-  kinetic:   { f0: 1900, f1: 220, wave: 'square',   filter: 5000 },
-  thermal:   { f0: 1300, f1: 140, wave: 'sawtooth', filter: 3200 },
-  electric:  { f0: 2600, f1: 380, wave: 'square',   filter: 7000, buzz: true },
-  corrosive: { f0: 1600, f1: 260, wave: 'sawtooth', filter: 4000 },
-  signal:    { f0: 3000, f1: 600, wave: 'sine',     filter: 0, send: 0.25 },
-};
-function laser(type, t) {
-  const L = LASER[type] || LASER.kinetic;
-  const o = tone({ t, type: L.wave, f0: jitter(L.f0, 80), f1: L.f1, sweep: 0.13, a: 0.002, dur: 0.14, peak: L.wave === 'sine' ? 0.18 : 0.09,
-    filter: L.filter, q: 4, send: L.send || 0 });
-  tone({ t, type: 'sine', f0: jitter(L.f0 * 1.5, 80), f1: L.f1 * 1.5, sweep: 0.1, a: 0.002, dur: 0.09, peak: 0.06 });
-  if (L.buzz) {
+// Attack sounds, one weapon per damage type to match fx.js: a launch sound now and an impact sound
+// timed to when the visual shot lands. `tier` is the arm's rarity: more rounds / forks / globs / waves
+// like the visuals, a charge shimmer from Military, an impact boom from Prototype, a chime on Precursor.
+const rnd = (a, b) => a + Math.random() * (b - a);
+const SHOT_SFX = {
+  // Gunfire: a crack and a thump per round, a casing tink, a small ricochet on impact.
+  kinetic(t, tier) {
+    const rounds = tier >= 4 ? 3 : tier >= 2 ? 2 : 1;
+    for (let i = 0; i < rounds; i++) {
+      const s = t + i * 0.055;
+      noise({ t: s, dur: 0.04, peak: 0.22, type: 'bandpass', f0: jitter(2600, 200), q: 0.8 });
+      tone({ t: s, type: 'sine', f0: jitter(170), f1: 55, sweep: 0.06, dur: 0.07, peak: 0.25 });
+      noise({ t: s + 0.09, dur: 0.03, peak: 0.08, type: 'highpass', f0: 4000 });
+      if (tier >= 1) tone({ t: s + rnd(0.16, 0.24), type: 'triangle', f0: jitter(3400, 150), dur: 0.05, peak: 0.025 });
+    }
+    if (Math.random() < 0.35) tone({ t: t + 0.09, type: 'sine', f0: jitter(2200, 200), f1: 1500, sweep: 0.12, dur: 0.12, peak: 0.03, send: 0.15 });
+    return 0.09;
+  },
+  // Fireball: a rising whoosh with a low roar, then a flame burst and a soft boom.
+  thermal(t, tier) {
+    const big = 1 + tier * 0.1;
+    noise({ t, dur: 0.18, peak: 0.16, type: 'bandpass', f0: 400, f1: 1800, q: 1.5 });
+    tone({ t, type: 'sawtooth', f0: jitter(95), f1: 70, sweep: 0.17, dur: 0.17, peak: 0.07, filter: 600 });
+    const hit = t + 0.17;
+    noise({ t: hit, dur: 0.32 * big, peak: 0.22, type: 'lowpass', f0: 2400, f1: 250, q: 0.7 });
+    tone({ t: hit, type: 'sine', f0: 120, f1: 45, sweep: 0.2, dur: 0.22 * big, peak: 0.28 });
+    noise({ t: hit + 0.05, dur: 0.25, peak: 0.04, type: 'highpass', f0: 3500 });   // crackle tail
+    return 0.17;
+  },
+  // Lightning: a buzzing zap made of random crackles, more with every fork, and a sharp snap.
+  electric(t, tier) {
+    const o = tone({ t, type: 'square', f0: jitter(110, 100), f1: 90, sweep: 0.18, dur: 0.18, peak: 0.07, filter: 2500, q: 6 });
     const lfo = ctx.createOscillator(), lg = ctx.createGain();
-    lfo.frequency.value = 70; lg.gain.value = 300;
-    lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + 0.2);
-  }
-  noise({ t, dur: 0.03, peak: 0.1, type: 'highpass', f0: 5000 });
-}
+    lfo.type = 'square'; lfo.frequency.value = rnd(45, 70); lg.gain.value = 60;
+    lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + 0.25);
+    const crackles = 4 + tier;
+    for (let i = 0; i < crackles; i++) noise({ t: t + rnd(0, 0.18), dur: rnd(0.008, 0.02), peak: rnd(0.1, 0.2), type: 'highpass', f0: rnd(2500, 6000) });
+    noise({ t: t + 0.03, dur: 0.05, peak: 0.22, type: 'highpass', f0: 1800 });
+    tone({ t: t + 0.03, type: 'sawtooth', f0: jitter(2400, 150), f1: 600, sweep: 0.05, dur: 0.06, peak: 0.05, filter: 7000 });
+    return 0.03;
+  },
+  // Acid: a wet "thwup" per glob, then a splat, bubbles and a sizzle.
+  corrosive(t, tier) {
+    const globs = tier >= 4 ? 3 : tier >= 2 ? 2 : 1;
+    for (let g = 0; g < globs; g++) {
+      const s = t + g * 0.06, hit = s + 0.26;
+      tone({ t: s, type: 'sine', f0: jitter(260), f1: 720, sweep: 0.07, dur: 0.08, peak: g ? 0.1 : 0.16 });
+      noise({ t: hit, dur: 0.1, peak: g ? 0.1 : 0.18, type: 'bandpass', f0: 900, f1: 300, q: 1.2 });
+      tone({ t: hit, type: 'sine', f0: jitter(180), f1: 90, sweep: 0.06, dur: 0.07, peak: 0.12 });
+    }
+    const hit = t + 0.26;
+    for (let i = 0; i < 3 + Math.ceil(tier / 2); i++) {
+      const f = rnd(500, 1100);
+      tone({ t: hit + 0.06 + i * rnd(0.035, 0.06), type: 'sine', f0: f, f1: f * 1.6, sweep: 0.03, dur: 0.035, peak: 0.04 });
+    }
+    noise({ t: hit + 0.04, dur: 0.35, peak: 0.05, type: 'highpass', f0: 5000, a: 0.04 });
+    return 0.26;
+  },
+  // Signal: pulsing sonar blips, one per wave, then a stuttering digital glitch on the target.
+  signal(t, tier) {
+    const waves = 2 + Math.floor(tier / 2);
+    for (let i = 0; i < waves; i++) {
+      const f = jitter(880 * Math.pow(1.12, i), 30);
+      tone({ t: t + i * 0.045, type: 'sine', f0: f, f1: f * 1.5, sweep: 0.12, dur: 0.12, peak: 0.08, send: 0.25 });
+    }
+    const hit = t + 0.2;
+    for (let i = 0; i < 4 + Math.floor(tier / 2); i++) {
+      const f = [220, 1760, 440, 3520, 880, 1320][Math.floor(Math.random() * 6)];
+      tone({ t: hit + i * 0.03, type: 'square', f0: f, dur: 0.025, a: 0.001, peak: 0.035, filter: 5000 });
+    }
+    noise({ t: hit, dur: 0.12, peak: 0.06, type: 'bandpass', f0: 3000, q: 8 });
+    return 0.2;
+  },
+};
 function sfxHit({ type, tag }) {
-  const crit = tag === 'crit';
+  const crit = tag === 'crit', arm = state.equipped.arm, tier = arm ? arm.r : 0;
   sfx(crit ? 'crit' : 'hit', crit ? 0.08 : 0.06, t => {
-    laser(type, t);
+    if (tier >= 3) tone({ t, type: 'sine', f0: 600, f1: 1800 + tier * 200, sweep: 0.08, dur: 0.09, peak: 0.03, send: 0.2 });
+    const hit = t + (SHOT_SFX[type] || SHOT_SFX.kinetic)(t, tier);
+    if (tier >= 4) tone({ t: hit, type: 'sine', f0: 75, f1: 32, sweep: 0.25, dur: 0.28, peak: 0.3 });
+    if (tier >= 5) [0, 7, 12].forEach((n, i) => tone({ t: hit + i * 0.03, type: 'triangle', f0: mtof(84 + n), dur: 0.2, peak: 0.025, send: 0.35 }));
     if (crit) {
-      tone({ t: t + 0.02, type: 'square', f0: 1760, f1: 2640, sweep: 0.05, dur: 0.12, peak: 0.08, filter: 6000, send: 0.3 });
-      tone({ t, type: 'sine', f0: 120, f1: 40, sweep: 0.15, dur: 0.18, peak: 0.4 });
+      tone({ t: hit, type: 'square', f0: 1760, f1: 2640, sweep: 0.05, dur: 0.12, peak: 0.08, filter: 6000, send: 0.3 });
+      tone({ t: hit, type: 'sine', f0: 120, f1: 40, sweep: 0.15, dur: 0.18, peak: 0.4 });
     } else if (tag === 'weak') {
-      tone({ t: t + 0.01, type: 'triangle', f0: 1320, dur: 0.06, peak: 0.06 });
+      tone({ t: hit + 0.01, type: 'triangle', f0: 1320, dur: 0.06, peak: 0.06 });
     }
   });
 }

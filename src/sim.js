@@ -433,10 +433,11 @@ function gainXp(x) {
 
 // ---- Scrap rollers (active bonus; the DOM side lives in rollers.js) ----
 // The player tapped a roller: pay out at the current stage. A golden one also drops a part.
-// `kills` overrides the payout; `quiet` skips the log line (a Roll Rush logs one summary instead).
-export function catchRoller(golden, { kills, quiet = false } = {}) {
+// `kills` overrides the payout and `pay` scales it; `quiet` skips the log line (a Roll Rush logs one
+// summary instead).
+export function catchRoller(golden, { kills, pay = 1, quiet = false } = {}) {
   const r = ZONES[zoneOf(state.lvl)].roller;
-  const scrap = rollerScrap(state.lvl, golden, kills) * (1 + calcStats().scrap / 100);
+  const scrap = rollerScrap(state.lvl, golden, kills) * pay * (1 + calcStats().scrap / 100);
   state.scrap += scrap;
   state.rollers++;
   if (!quiet) log(`${golden ? '✨ Golden' : '🔩'} <b>${r.name}</b> smashed! +${fmt(scrap)} 🔩`, golden ? 'big' : '');

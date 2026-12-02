@@ -72,9 +72,10 @@ function rushRoller(h, lane, time, big = false) {
   h.live++;
   const golden = !big && Math.random() < ROLLER_GOLD;
   spawnRoller(golden, {
-    lane, time, quiet: true,
+    lane, time, quiet: true, pay: RUSH.pay,
     ...(big ? { scale: 2, taps: RUSH.bigTaps, payGolden: true } : {}),
     // Golden ones and the Big One pay like a golden roller; the rest 2 kills' worth plus the combo.
+    // All of it × RUSH.pay.
     kills: golden || big ? undefined : () => RUSH.kills + Math.floor(h.streak / RUSH.combo),
     onSmash: scrap => { h.live--; h.smashed++; h.streak++; h.scrap += scrap; return { combo: h.streak }; },
     onMiss: () => { h.live--; h.streak = 0; },

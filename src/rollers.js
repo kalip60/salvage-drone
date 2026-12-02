@@ -33,7 +33,7 @@ const held = () => { if (rollerCtl.hold) return true; const st = coachStep(); re
 
 // Options (Roll Rush): lane (0 = the ground, 1–2 stacked above it), time (seconds to reach the drone),
 // scale (size), taps (taps to break it), kills (payout override: a number or a function called at the
-// smash), payGolden (pay, and drop a part, like a golden one without looking golden), quiet (no log
+// smash), pay (× the payout), payGolden (pay, and drop a part, like a golden one without looking golden), quiet (no log
 // line), onSmash(scrap) → extra fields for the rollerSmash event, onMiss().
 export function spawnRoller(golden = Math.random() < ROLLER_GOLD, opt = {}) {
   const { lane = 0, time = ROLLER_TIME, scale = 1, taps = 1 } = opt;
@@ -105,7 +105,7 @@ function tap(c) {
   }
   c.done = true;
   const { x, y } = center(c.el), o = c.opt;
-  const scrap = catchRoller(o.payGolden ?? c.golden, { kills: typeof o.kills === 'function' ? o.kills() : o.kills, quiet: o.quiet });
+  const scrap = catchRoller(o.payGolden ?? c.golden, { kills: typeof o.kills === 'function' ? o.kills() : o.kills, pay: o.pay, quiet: o.quiet });
   const extra = o.onSmash ? o.onSmash(scrap) : null;
   emit('rollerSmash', { el: c.el, x, y, scrap, golden: c.golden, ...extra });
   clear(c);

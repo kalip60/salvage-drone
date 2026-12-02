@@ -7,7 +7,7 @@
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
 //                      [--botset '{"upgrade":1}']   override the chosen bots' settings
-//                      [--taps 0.9] [--no-rush]   scrap rollers and Roll Rush (see below)
+//                      [--taps 0.9] [--no-rush] [--rushpay 0.25]   scrap rollers and Roll Rush (see below)
 //
 // Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
 // parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
@@ -30,7 +30,7 @@
 // Taps (--taps p): while someone is watching (active, and returning's online sessions; never idle) the
 // player taps scrap rollers on the real rollers.js timers and plays every Roll Rush (happenings.js
 // timers, data.js RUSH), smashing each roller with chance p (the Big One too). Paid through the real
-// sim.catchRoller, golden parts included. --no-rush keeps the normal rollers only. Without --taps the
+// sim.catchRoller, golden parts included. --no-rush keeps the normal rollers only; --rushpay overrides RUSH.pay. Without --taps the
 // rollers don't exist (the pre-3.5 sim), so old numbers stay comparable.
 //
 // At a wall (3 failures at the frontier) every bot farms: it puts farm mode on sim.farmTarget() (the
@@ -64,6 +64,7 @@ const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outp
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
 const TAPS = args.taps != null ? +args.taps : null;
 const RUSHES = TAPS != null && !args['no-rush'];
+if (args.rushpay != null) RUSH.pay = +args.rushpay;
 if (args.bal) { Object.assign(BAL, JSON.parse(args.bal)); setMastery(); }
 const POLICIES = {
   active:    { check: 30,        online: Infinity, cycle: Infinity },
@@ -410,15 +411,15 @@ const killRate = t => {
   const k = run.killLog, i = k.findIndex(x => x[0] >= t - 600), a = k[Math.max(0, i - 1)] || [0, 0];
   return t > a[0] ? (run.income.kills - a[1]) / (t - a[0]) : 0;
 };
-function smash(golden, kills) {
+function smash(golden, kills, pay) {
   if (golden) run.rollerParts++;
-  return sim.catchRoller(golden, { kills, quiet: true });
+  return sim.catchRoller(golden, { kills, pay, quiet: true });
 }
 // A whole Roll Rush, as happenings.js plays it: waves every RUSH.gap s for `dur` s, then the Big One.
 function playRush(t) {
   const ev = eventOf('rollRush');
   let n = 0, hit = 0, streak = 0, scrap = 0;
-  const one = (golden, kills) => { n++; if (tapRng() >= TAPS) { streak = 0; return; } hit++; streak++; scrap += smash(golden, kills); };
+  const one = (golden, kills) => { n++; if (tapRng() >= TAPS) { streak = 0; return; } hit++; streak++; scrap += smash(golden, kills, RUSH.pay); };
   for (let el = 0.4; el < ev.dur; el += trand(...RUSH.gap)) {
     const k = tapRng() < RUSH.multi ? 2 + (tapRng() < 0.4) : 1;
     for (let j = 0; j < k; j++) {

@@ -501,6 +501,9 @@ export const RUSH = {
   combo: 5,               // every 5 smashed in a row adds +1 kill's worth to the next ones; a miss resets it
   bigTaps: 3,             // the finale: a Big One (2× size) that takes 3 taps and pays like a golden roller
   bigTime: 7,
+  pay: 0.25,              // every Rush payout (base, combo, golden ones, the Big One) × this; parts still drop.
+                          // A rush has ~31 rollers, not the ~15–20 first planned, and at 1× one paid ~150
+                          // kills' worth: 15–33% of an active run's scrap (tools/sim.mjs --taps)
 };
 
 // ---- Boss signature parts & mastery ----

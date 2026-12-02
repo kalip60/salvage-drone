@@ -1008,6 +1008,8 @@ rollers (3.5): many rollers at once instead of one every minute or two.
   speeds), so you can't always tap them all. Zone art as today, golden chance unchanged (8%).
 - **Payout:** 2 kills' worth each (a normal roller is 5, but a rush has ~15–20), plus a **combo**: every 5
   smashed in a row without a miss adds +1 kill's worth to the next ones. A miss resets the combo, no loss.
+  **Rebalanced:** a rush turned out to have ~31 rollers and paid ~150 kills' worth (15–33% of an active
+  run's scrap in `tools/sim.mjs --taps`), so every Rush payout is now × `RUSH.pay` = 0.25. Parts still drop.
 - **Finale (optional):** a **Big One** rolls in last (the zone roller at 2× size) that takes 3 taps;
   breaking it pays like a golden roller.
 - Unlocks after the first roller is smashed (so the roller tip comes first). Its first run gets a short

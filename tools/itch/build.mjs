@@ -1,8 +1,8 @@
 // Packages the game for itch.io.
 //
-//   npm run itch                 build itch/salvage-drone/, itch/salvage-drone-web.zip and itch/cover.png
+//   npm run itch                 build itch/salvage-drone/ and itch/salvage-drone-web.zip
 //   npm run itch -- --serve      …then serve the built folder at http://localhost:8080 to try it
-//   node tools/itch/build.mjs --no-cover   skip the cover (no Chrome needed)
+//   npm run itch:cover           also re-render itch/cover.png (+ @2x) from tools/itch/cover.html (needs Chrome/Edge)
 //
 // Upload the zip on itch.io as an HTML game ("This file will be played in the browser"); index.html
 // sits at the zip root, as itch requires. Recommended embed size: 1280×720, with fullscreen enabled.
@@ -35,8 +35,8 @@ const files = (function walk(d) {
 writeFileSync(zipPath, zip(files.map(f => ({ name: relative(game, f).split(sep).join('/'), data: readFileSync(f) }))));
 console.log(`zip    → ${relative(root, zipPath)} (${files.length} files, ${(statSync(zipPath).size / 1024).toFixed(0)} KB)`);
 
-// 3. Cover image.
-if (!flag('no-cover')) {
+// 3. Cover image (opt-in: renders differ by a few bytes each run, and the covers are committed).
+if (flag('cover')) {
   const { serve, launchChrome, openPage } = await import('../trailer/cdp.mjs');
   const { srv, port } = await serve(root, out);
   const { proc, browser } = await launchChrome({ width: 630, height: 500 });

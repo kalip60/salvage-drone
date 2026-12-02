@@ -7,6 +7,7 @@
     "stamp": "node tools/stamp.mjs",
     "trailer": "node tools/trailer/record.mjs",
     "itch": "node tools/itch/build.mjs",
-    "itch:serve": "node tools/itch/build.mjs --serve"
+    "itch:serve": "node tools/itch/build.mjs --serve",
+    "itch:cover": "node tools/itch/build.mjs --cover"
   }
 }

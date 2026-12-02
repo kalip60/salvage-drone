@@ -820,10 +820,16 @@ sim already prints time per zone; 6.6 turns it into a share and checks it while 
 ### 6.6 Retune to 3–4 h (proposal)
 **Goal: no playstyle is behind.** Going for signature parts and re-forge, playing with random drops and
 upgrades, or ignoring the Outpost and just equipping drops should all finish at about the same time. No
-strategy should be the "right" one; they should just feel different. Signature parts may stay **a bit
-stronger** (they're boss drops and you farm for them), but not by much. Today the signature playstyle
+strategy should be the "right" one; they should just feel different. Today the signature playstyle
 is ~30% faster than the optimiser (1h33m vs 2h00m), and a player who skips the Outpost doesn't finish
 (~20 h, most seeds not in 48 h).
+
+**Sig may stay up to ~30% faster, but it has to earn it by using more systems.** *(2026-12-02)* The
+speed gap was never the real problem. The problem is that the fastest route uses the fewest systems:
+in 6.3 the sig bot needs only re-forge, upgrades and the boss loadout, and never touches fusing,
+retune, buildings or the greenhouse. That teaches players to skip half the game. The rule: **the more
+systems you use, the faster you go.** Casual (no Outpost) is slowest, the optimiser in between, sig
+fastest but asking the most of you.
 
 **Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
 it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
@@ -835,14 +841,15 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
    farming signature parts still pays, and the Workshop becomes a building you need. Slows the sig
    playstyle most (the one that's too fast). Fused parts (Recycler +ilvl) matter more as a side effect.
    - **Lower signature drop rates** (`SIG_CHANCE`, now 10–33% per boss kill by tier) so a full
-     signature set takes real farming; sig stays a bit stronger per part, but costs time to collect.
+     signature set takes real farming. Tune this **last**: items 1, 2 and 5 all slow sig down, so it
+     may already be within 30% without cutting drop rates much.
    - **Without the Outpost, the run must still finish** (the casual playstyle). Today re-forge is
      required (6.3: off = +2h45m or never). With a lagging cap, ordinary drops + upgrades have to carry a
      player who never opens the Workshop. ⚠️ This reverses the 4.4 decision "the Outpost is required";
      the Outpost becomes a faster/different route, not a gate.
 2. **Greenhouse:**
-   - **Graft socket on signature parts** (maybe at reduced strength), so a signature-gear player can
-     use sap at all.
+   - **Graft socket on signature parts, at full strength**, so the greenhouse is part of the sig route.
+     Reduced strength would leave it optional for sig again.
    - **Grow times ~10–15 min** for the five zone plants (hybrids follow at 2.5×, ~50–75 min); Vault G
      plants stay slower. Tried 10 min: optimiser 6 → 32 harvests and ~2 → ~6 grafts per run, run 2h00m
      → 1h47m, still 0 gates broken by Hydroponics alone. Alone it does nothing for the sig bot (no sockets).
@@ -860,23 +867,33 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
 4. **Upgrades worth their scrap:** cheaper scaling (cost ×1.45 → ~×1.3 per level) or more per level, so
    the random-drops playstyle (which lives on upgrades) keeps up with signature + re-forge. Tune after
    1–3, against the parity target.
-- Leave retune as a safety valve for damage-type bad luck.
-- Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts).
+5. **Give sig's skipped systems a job on the sig route:**
+   - **Retune:** signature parts come with a fixed damage type, and a couple of late bosses resist
+     some types. A sig player retunes, or swaps in a non-sig part for that fight. (Replaces "leave
+     retune as a safety valve", which left it worth ~0.)
+   - **Fusing feeds re-forge:** re-forging above some item level also costs salvage/fusion output, not
+     just scrap, so the duplicate parts sig farming produces have a use.
+   - The Workshop level (item 1) and signature sockets (item 2) cover buildings and the greenhouse.
+- Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts), so the bot grafts.
 
 **Targets:**
 - **Playstyle parity:** all three bots — optimiser (random drops + upgrades + Outpost), sig (signature
   parts + re-forge) and casual (drops + a few upgrades, no Outpost or greenhouse) — finish within
-  **~15%** of each other (median, active and returning); sig may be the fastest. `--seeds … --bot all`
+  **~30%** of the fastest (median, active and returning); sig may be the fastest. `--seeds … --bot all`
   prints the spread. Today (seeds 1–16): active **✘** (sig 1h33m, optimiser +30%, casual not done),
   returning ✘ (sig/optimiser ~12 h, casual not done).
+- **System dependence:** in `--knockouts`, per bot, switching off any system that bot uses costs it
+  **≥10%** run time (first guess). For sig, that list must include the Workshop level, grafts, retune
+  and fusing, not just re-forge, upgrades and the boss loadout. Casual is exempt by design.
 - All finish the active run in **3–4 h** (median; 3 h is the proposal, 4 h the ceiling).
 - No system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still 0 gates
   broken by Hydroponics alone.
 
 ### Open
-- How far signature drop rates go down, and how much stronger sig may stay (the ~15% band).
+- How far signature drop rates go down (tuned last, see item 1).
+- Which late bosses resist which damage types (item 5), and the re-forge level where fusion output kicks in.
+- The sig bot needs `retune`, `build` and `fuse` turned on, or the system-dependence check can't see them.
 - Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
-- Signature sockets: full or reduced graft strength?
 
 ## Scrappy's feelings (emotes + chat bubbles)
 

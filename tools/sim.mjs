@@ -469,8 +469,8 @@ if (args.seeds) {
   }
   // Playstyle parity (plan 6.6): no playstyle should be behind. Median run per bot (not done = the cap),
   // and how much slower each is than the fastest. Target: every bot within PARITY of the fastest (sig may
-  // be the fastest: signature parts are allowed to be a bit stronger).
-  const PARITY = 15;
+  // be the fastest, as long as it earns it by using more systems).
+  const PARITY = 30;
   if (botNames.length > 1) {
     console.log(`\n=== Playstyle parity (median run; not done counts as ${HOURS}h; target: all within ${PARITY}%) ===`);
     for (const p of chosen) {

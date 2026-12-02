@@ -1001,13 +1001,13 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 /* ===== Achievements page (render.js achievementsModal), the Statistics link and the unlock toast ===== */
 .kv-link { width: 100%; margin-top: 10px; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid #ffffff0f; box-shadow: none; cursor: pointer; padding: 6px 0; border-radius: 0; }
 .kv-link:hover b { color: #ffd27a; }
-.modalbox.ach-box { width: min(980px, calc(100% - 32px)); padding: 22px 26px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
+.modalbox.ach-box { width: min(1280px, calc(100% - 48px)); padding: 24px 30px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
 .ach-all { height: 8px; margin: 0 0 8px; }
 .ach-all > span, .achc-prog .lbar > span { background: linear-gradient(90deg, var(--amber), #ffd27a); }
 .ach-total { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 4px; }
 .ach-sum { font-size: 12px; font-weight: 700; color: #ffd98a; background: #ffb0201a; border: 1px solid #ffb02055; border-radius: 6px; padding: 1px 6px; }
 .ach-cat { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #ffffff14; }
-.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
 .achc { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 9px; background: #ffffff06; border: 1px solid #ffffff10; }
 .achc.got { background: linear-gradient(135deg, #ffb02014, #ffffff05); border-color: #ffb02040; }
 .achc-icon { flex: none; width: 52px; height: 52px; }

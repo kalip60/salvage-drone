@@ -94,43 +94,240 @@ function fxSmoke(x, y, n, size = 1) {
     ], { duration: rand(700, 1100), delay: i * 40, easing: 'ease-out', fill: 'backwards' }).onfinish = () => el.remove();
   }
 }
+// ---- Player attacks. The arm's damage type picks the weapon (bullets, fireball, lightning, acid,
+// signal waves); its rarity adds flourishes: more rounds / forks / globs, a charge-up glow (Military+),
+// a shockwave on impact (Prototype+) and a second ring with a flash (Precursor).
+const SVGNS = 'http://www.w3.org/2000/svg';
+// A positioned div in the FX layer, centred on (x, y). The animation removes it when done.
+function fxDiv(x, y, w, h, css) {
+  const el = document.createElement('div');
+  el.className = 'fxp';
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.width = w + 'px'; el.style.height = h + 'px';
+  el.style.margin = `${-h / 2}px 0 0 ${-w / 2}px`;
+  Object.assign(el.style, css);
+  $('fx').appendChild(el);
+  return el;
+}
+function play(el, frames, opts) {
+  const a = el.animate(frames, opts);
+  a.onfinish = () => el.remove();
+  return a;
+}
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+const angleOf = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+
+function fxFlash(p, color, size, ms = 180) {
+  play(fxDiv(p.x, p.y, size, size, { borderRadius: '50%', background: `radial-gradient(#fff 15%, ${color} 45%, transparent 70%)` }),
+    [{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: ms, easing: 'ease-out' });
+}
+function fxRing(p, color, size, ms = 380, delay = 0) {
+  play(fxDiv(p.x, p.y, size, size, { borderRadius: '50%', border: `3px solid ${color}`, boxShadow: `0 0 12px ${color}, inset 0 0 8px ${color}` }),
+    [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }],
+    { duration: ms, delay, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'backwards' });
+}
+// Particles that fly out then drop (acid droplets, shell casings) or drift up (embers).
+function fxBits(p, color, n, { spread = 40, grav = 0, size = 5, ms = 500, dir = null, round = true } = {}) {
+  if (reducedMotion()) { n = Math.ceil(n / 2); spread *= 0.5; }
+  for (let i = 0; i < n; i++) {
+    const s = size * rand(.7, 1.3);
+    const el = fxDiv(p.x, p.y, s, s, { background: color, boxShadow: `0 0 6px ${color}`, borderRadius: round ? '50%' : '1px' });
+    const ang = dir == null ? Math.random() * Math.PI * 2 : dir + rand(-.6, .6), d = rand(spread * .4, spread);
+    const mx = Math.cos(ang) * d, my = Math.sin(ang) * d;
+    play(el, [
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: `translate(${mx * .7}px, ${my * .7}px) scale(.9)`, opacity: 1, offset: .45 },
+      { transform: `translate(${mx}px, ${my + grav}px) scale(.3) rotate(${rand(90, 360)}deg)`, opacity: 0 },
+    ], { duration: ms * rand(.75, 1.2), easing: 'ease-out' });
+  }
+}
+
+// Kinetic: slug tracers, one per round (2 from Refurbished, 3 from Prototype), with ejected casings.
+function shotKinetic(from, to, tier, k, color, land) {
+  const rounds = tier >= 4 ? 3 : tier >= 2 ? 2 : 1, len = (16 + tier * 4) * k, ang = angleOf(from, to);
+  for (let i = 0; i < rounds; i++) {
+    const t = { x: to.x + rand(-6, 6), y: to.y + rand(-8, 8) }, delay = i * 55;
+    setTimeout(() => {
+      fxFlash(from, color, 18 * k, 120);
+      if (tier >= 1 && !reducedMotion()) fxBits({ x: from.x - 14, y: from.y - 4 }, '#e0b040', 1, { spread: 26, grav: 30, size: 4, ms: 520, dir: -Math.PI * .65, round: false });
+      const el = fxDiv(from.x, from.y, len, 3.5 * k, {
+        borderRadius: '2px', background: `linear-gradient(to right, transparent, ${color} 40%, #fff)`, boxShadow: `0 0 8px ${color}`,
+      });
+      el.style.margin = `${-1.75 * k}px 0 0 ${-len}px`; el.style.transformOrigin = '100% 50%';
+      play(el, [
+        { transform: `translate(0,0) rotate(${ang}deg)`, opacity: 1 },
+        { transform: `translate(${t.x - from.x}px, ${t.y - from.y}px) rotate(${ang}deg)`, opacity: 1 },
+      ], { duration: 90, easing: 'linear' }).onfinish = () => {
+        el.remove();
+        fxSparks(t.x, t.y, '#fff3c4', 4 + tier, 26 * k);
+        fxFlash(t, color, 16 * k, 120);
+        if (i === 0) land(t);
+      };
+    }, delay);
+  }
+}
+
+// Thermal: a fireball that grows with rarity, leaving embers; bursts into flame.
+function shotThermal(from, to, tier, k, color, land) {
+  const size = (12 + tier * 3) * k, ms = 170, embers = reducedMotion() ? 2 : 3 + tier * 2;
+  fxFlash(from, color, 24 * k, 160);
+  const orb = fxDiv(from.x, from.y, size, size, {
+    borderRadius: '50%', background: `radial-gradient(circle at 60% 50%, #fff 0 18%, #ffd45e 30%, ${color} 55%, transparent 72%)`,
+    boxShadow: `0 0 ${10 + tier * 3}px ${color}`,
+  });
+  play(orb, [
+    { transform: 'translate(0,0) scale(.5)' },
+    { transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(1)` },
+  ], { duration: ms, easing: 'ease-in' }).onfinish = () => {
+    orb.remove();
+    land(to);
+    play(fxDiv(to.x, to.y, size * 2.6, size * 2.6, { borderRadius: '50%', background: `radial-gradient(#fff 0 12%, #ffd45e 25%, ${color} 50%, transparent 70%)`, mixBlendMode: 'screen' }),
+      [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 300, easing: 'ease-out' });
+    fxBits(to, '#ffb347', 6 + tier * 2, { spread: 30 * k, grav: -35, size: 4, ms: 650 });
+  };
+  for (let i = 0; i < embers; i++) {
+    const t = (i + .5) / embers, p = lerp(from, to, t * t);   // ease-in, so the trail follows the orb
+    setTimeout(() => fxBits(p, i % 2 ? color : '#ffd45e', 1, { spread: 10, grav: -18, size: size * .35, ms: 420 }), ms * t);
+  }
+}
+
+// Electric: a flickering jagged bolt; forks branch off from Refurbished; arcs crackle round the target.
+function jag(a, b, segs, amp) {
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, pts = [a];
+  for (let i = 1; i < segs; i++) {
+    const t = i / segs, o = rand(-amp, amp) * Math.sin(Math.PI * t);
+    pts.push({ x: a.x + dx * t + nx * o, y: a.y + dy * t + ny * o });
+  }
+  pts.push(b);
+  return pts;
+}
+const ptsAttr = pts => pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+function boltSVG(color, glow) {
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'fx-svg');
+  svg.style.filter = `drop-shadow(0 0 ${glow}px ${color})`;
+  $('fx').appendChild(svg);
+  return svg;
+}
+function polyline(svg, pts, stroke, width) {
+  const l = document.createElementNS(SVGNS, 'polyline');
+  l.setAttribute('points', ptsAttr(pts)); l.setAttribute('fill', 'none');
+  l.setAttribute('stroke', stroke); l.setAttribute('stroke-width', width);
+  l.setAttribute('stroke-linejoin', 'round'); l.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(l);
+  return l;
+}
+function shotElectric(from, to, tier, k, color, land) {
+  const svg = boltSVG(color, 4 + tier), segs = 9, amp = (10 + tier * 2) * k, forks = Math.floor(tier * .8);
+  const draw = () => {
+    svg.replaceChildren();
+    const main = jag(from, to, segs, amp);
+    polyline(svg, main, color, 5 * k); polyline(svg, main, '#fff', 1.8 * k);
+    for (let f = 0; f < forks; f++) {
+      const s = main[1 + Math.floor(Math.random() * (segs - 2))], a = Math.atan2(to.y - from.y, to.x - from.x) + rand(-1, 1), d = rand(20, 45);
+      const br = jag(s, { x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d }, 4, 6);
+      polyline(svg, br, color, 2.5 * k); polyline(svg, br, '#fff', 1);
+    }
+  };
+  draw();
+  fxFlash(from, color, 22 * k, 140);
+  const flickers = reducedMotion() ? 0 : 2;
+  for (let i = 1; i <= flickers; i++) setTimeout(draw, i * 55);
+  play(svg, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 200 });
+  setTimeout(() => {
+    land(to);
+    fxFlash(to, color, 30 * k, 160);
+    // Crackle: short arcs around the impact point.
+    const arcs = boltSVG(color, 3), n = 2 + Math.ceil(tier / 2);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r1 = rand(6, 14), r2 = rand(22, 36) * k;
+      polyline(arcs, jag({ x: to.x + Math.cos(a) * r1, y: to.y + Math.sin(a) * r1 }, { x: to.x + Math.cos(a) * r2, y: to.y + Math.sin(a) * r2 }, 4, 5), color, 2);
+    }
+    play(arcs, [{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 260 });
+    fxSparks(to.x, to.y, '#e8f7ff', 4 + tier, 30 * k);
+  }, 30);
+}
+
+// Corrosive: lobbed globs of acid (2 from Refurbished, 3 from Prototype) that splash and drip.
+function shotCorrosive(from, to, tier, k, color, land) {
+  const globs = tier >= 4 ? 3 : tier >= 2 ? 2 : 1, ms = 260;
+  fxFlash(from, color, 20 * k, 160);
+  for (let g = 0; g < globs; g++) {
+    const t = { x: to.x + rand(-10, 10), y: to.y + rand(-12, 12) }, h = rand(35, 55), size = (10 + tier * 1.5) * k * (g ? .75 : 1);
+    const el = fxDiv(from.x, from.y, size, size, {
+      borderRadius: '55% 45% 50% 40%', background: `radial-gradient(circle at 35% 35%, #eaffd0 0 15%, ${color} 40%, #3f7d1a)`, boxShadow: `0 0 8px ${color}`,
+    });
+    const frames = [];
+    for (let i = 0; i <= 6; i++) {
+      const f = i / 6, p = lerp(from, t, f);
+      frames.push({ transform: `translate(${p.x - from.x}px, ${p.y - from.y - h * 4 * f * (1 - f)}px) rotate(${f * 300}deg) scale(${.7 + f * .3}, ${1 - f * .15})` });
+    }
+    play(el, frames, { duration: ms, delay: g * 60, easing: 'linear', fill: 'backwards' }).onfinish = () => {
+      el.remove();
+      if (g === 0) land(t);
+      fxBits(t, color, 5 + tier, { spread: 26 * k, grav: 28, size: 4.5, ms: 600 });
+      if (g === 0) play(fxDiv(t.x, t.y, size * 2.4, size * 2.4, { borderRadius: '50%', background: `radial-gradient(${color}cc 20%, transparent 70%)` }),
+        [{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.3, 1)', opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    };
+  }
+}
+
+// Signal: expanding wave arcs (more with rarity) and a glitch on the target.
+function shotSignal(from, to, tier, k, color, land) {
+  const waves = 2 + Math.floor(tier / 2), ms = 200, ang = angleOf(from, to);
+  fxFlash(from, color, 20 * k, 160);
+  for (let i = 0; i < waves; i++) {
+    const s = 22 * k;
+    const el = fxDiv(from.x, from.y, s, s * 1.6, {
+      borderRadius: '50%', borderRight: `${3 * k}px solid ${color}`, boxShadow: `6px 0 8px -4px ${color}`, filter: `drop-shadow(0 0 3px ${color})`,
+    });
+    play(el, [
+      { transform: `rotate(${ang}deg) translate(0,0) scale(.5)`, opacity: 1 },
+      { transform: `rotate(${ang}deg) translate(${Math.hypot(to.x - from.x, to.y - from.y)}px, 0) scale(${1.4 + tier * .1})`, opacity: .9 },
+    ], { duration: ms, delay: i * 45, easing: 'ease-in', fill: 'backwards' }).onfinish = () => {
+      el.remove();
+      if (i === 0) { land(to); glitch(to, color, tier, k); }
+    };
+  }
+}
+function glitch(p, color, tier, k) {
+  const art = $('enemySprite').firstElementChild;
+  if (art && !reducedMotion()) art.animate([
+    { transform: 'translate(4px,0)', filter: 'hue-rotate(90deg) saturate(2)' },
+    { transform: 'translate(-5px,1px)', filter: 'hue-rotate(-70deg)', offset: .3 },
+    { transform: 'translate(3px,-1px)', filter: 'hue-rotate(40deg) brightness(1.5)', offset: .6 },
+    { transform: 'none', filter: 'none' },
+  ], { duration: 240, easing: 'steps(4)' });
+  // Scanline bars across the target.
+  for (let i = 0; i < 3 + tier; i++) {
+    const w = rand(30, 70) * k, y = p.y + rand(-35, 35);
+    play(fxDiv(p.x + rand(-20, 20), y, w, rand(2, 5), { background: i % 2 ? color : '#fff', opacity: .8, mixBlendMode: 'screen' }),
+      [{ transform: 'translateX(0)', opacity: .9 }, { transform: `translateX(${rand(-14, 14)}px)`, opacity: .9, offset: .5 }, { opacity: 0 }],
+      { duration: rand(140, 260), delay: rand(0, 80), easing: 'steps(3)', fill: 'backwards' });
+  }
+}
+
+const SHOTS = { kinetic: shotKinetic, thermal: shotThermal, electric: shotElectric, corrosive: shotCorrosive, signal: shotSignal };
+
 function fxPlayerHit(type, dmg, tag) {
   if (!fxOn()) return;
   restartClass($('playerUnit'), 'attack');
-  const color = DMG[type].color;
-  // Laser beam from the arm's emitter (SVG tip at ~0.5 height) to the enemy.
+  const arm = state.equipped.arm, tier = arm ? arm.r : 0, rc = RARITIES[tier].color;
+  const color = DMG[type].color, k = tag === 'crit' ? 1.4 : 1;
   const from = scenePoint('playerUnit', 0.5), to = scenePoint('enemyUnit', 0.5);
   to.x += rand(-8, 8); to.y += rand(-10, 10);
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
-  const thick = tag === 'crit' ? 1.6 : 1;
-  const beam = document.createElement('div');
-  beam.className = 'laser';
-  beam.style.left = from.x + 'px'; beam.style.top = from.y + 'px'; beam.style.width = len + 'px';
-  beam.style.background = `linear-gradient(to bottom, transparent, ${color} 25%, #fff 45%, #fff 55%, ${color} 75%, transparent)`;
-  beam.style.boxShadow = `0 0 10px 2px ${color}, 0 0 22px 6px ${color}66`;
-  $('fx').appendChild(beam);
-  const muzzle = document.createElement('div');
-  muzzle.className = 'muzzle';
-  muzzle.style.left = from.x + 'px'; muzzle.style.top = from.y + 'px';
-  muzzle.style.background = `radial-gradient(#fff 15%, ${color} 45%, transparent 70%)`;
-  $('fx').appendChild(muzzle);
-  muzzle.animate([
-    { transform: 'scale(.4)', opacity: 1 },
-    { transform: `scale(${1.4 * thick})`, opacity: 0 },
-  ], { duration: 180, easing: 'ease-out' }).onfinish = () => muzzle.remove();
-  const rot = `rotate(${ang}deg)`;
-  beam.animate([
-    { transform: `${rot} scale(0, ${thick})`, opacity: 1 },
-    { transform: `${rot} scale(1, ${thick * 1.3})`, opacity: 1, offset: .3 },
-    { transform: `${rot} scale(1, ${thick * .2})`, opacity: 0 },
-  ], { duration: 200, easing: 'ease-out' }).onfinish = () => beam.remove();
-  setTimeout(() => {
-    fxSparks(to.x, to.y, color, tag === 'crit' ? 14 : 7, tag === 'crit' ? 60 : 36);
+  // Military+: a rarity-coloured charge glow at the emitter.
+  if (tier >= 3) fxFlash(from, rc, (26 + tier * 4) * k, 240);
+  let landed = false;
+  (SHOTS[type] || shotKinetic)(from, to, tier, k, color, p => {
+    if (landed) return;
+    landed = true;
     restartClass($('enemyUnit'), 'hurt');
     fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
-    if (tag === 'crit') restartClass($('scene'), 'shake');
-  }, 60);
+    if (tag === 'crit') { restartClass($('scene'), 'shake'); fxSparks(p.x, p.y, color, 10, 60); }
+    if (tier >= 4) fxRing(p, rc, (70 + tier * 8) * k);
+    if (tier >= 5) { fxRing(p, '#fff', 110 * k, 460, 70); fxFlash(p, rc, 60 * k, 220); }
+  });
 }
 function fxEnemyHit(dmg) {
   if (!fxOn()) return;

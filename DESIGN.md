@@ -171,6 +171,8 @@ about parts, never raw stats.
 - **Recycler:** fuse 3 cargo parts of one slot and rarity into 1 of the next rarity, at the best item level
   of the three (arms take one of the inputs' damage types). Not signature or Precursor parts. Auto-fuse
   per rarity fuses the 3 weakest of a full set as parts land, offline too, never loadout parts.
+  "Fuse all" (shown with 2+ sets) fuses every full set once, highest rarity first so results don't
+  chain; it skips loadout parts and asks first.
 
 - **Hydroponics** (plan 5): keep the last plants alive. Opens with the Tunnel Leviathan's first kill,
   which always drops a 🪷 Sewer Lotus seed. Its screen is a side-on greenhouse (`src/greenhouse.js`):

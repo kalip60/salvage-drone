@@ -1335,6 +1335,12 @@ button.op-hud.op-away { color: #9fd0ff; }
 .fz-set.on { border-color: var(--amber); box-shadow: 0 0 12px #ffb02055; }
 .fz-set-ic { font-size: 26px; display: grid; place-items: center; flex: none; }
 .fz-set-txt { display: grid; gap: 1px; font-size: 13px; line-height: 1.25; }
+.fz-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fz-all {
+  padding: 4px 10px; font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: 0;
+  border: 1px solid var(--amber); color: var(--amber); background: #ffb0201a;
+}
+.fz-all:hover { background: #ffb02033; }
 .fz-empty { margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--edge); }
 /* Auto-fuse: rarity chips */
 .fz-autobox { margin-top: 18px; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff14; background: #0b0e1166; }

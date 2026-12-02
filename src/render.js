@@ -15,7 +15,7 @@ import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
+  ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
@@ -1273,6 +1273,7 @@ function recyclerHTML() {
           <span class="muted">×${g.items.length} → <span style="color:${nr.color}">${nr.name}</span></span></span></button>`;
       }).join('')}</div>`
     : '<p class="muted ws-note fz-empty">No full sets yet — collect 3 parts of the same slot and rarity.</p>';
+  const allN = fuseAllCount();
 
   // Left, step 2: cargo. Only parts that could go in now are shown; the rest are counted.
   const inv = [...state.inv].sort((a, b) => a.slot.localeCompare(b.slot) || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
@@ -1326,7 +1327,8 @@ function recyclerHTML() {
   return `<p class="fz-rule">♻️ <b>3</b> parts of one slot &amp; rarity → <b>1</b> of the <b>next rarity</b>, at their best item level.</p>
     <div class="ws-layout">
     <section class="ws-pick">
-      <div class="ws-label"><span class="fz-step">1</span>Pick a set</div>${setsHTML}
+      <div class="ws-label fz-head"><span><span class="fz-step">1</span>Pick a set</span>${allN > 1
+        ? `<button class="fz-all" data-action="fzAll" title="Fuse every full set in cargo (loadout parts are left alone)">♻️ Fuse all · ${allN}</button>` : ''}</div>${setsHTML}
       <div class="ws-label"><span class="fz-step">2</span>${cargoLabel}${shown.length ? ` · ${shown.length}` : ''}</div>
       ${tiles ? `<div class="ws-grid">${tiles}</div>` : `<p class="muted ws-note">${inv.length ? 'Nothing here can be fused.' : 'Cargo is empty.'}</p>`}
       ${hiddenNote}

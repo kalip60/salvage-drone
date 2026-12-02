@@ -960,6 +960,23 @@ export function fuseSuggest(slot, r) {
   const top = pool.reduce((m, it) => (it.lvl > m.lvl ? it : m), pool[0]);
   return [top, ...pool.filter(it => it !== top).slice(0, FUSE_COUNT - 1)].map(it => it.id);
 }
+// "Fuse all": every full set in cargo, loadout parts left alone. Highest rarity first, so the parts it
+// makes don't chain into another fusion of the next rarity up. Each set uses fuseSuggest's pick.
+export const fuseAllCount = () =>
+  fuseGroups(state.inv, fuseProtected(), state.outpost.recycler).reduce((n, g) => n + Math.floor(g.items.length / FUSE_COUNT), 0);
+export function fuseAll() {
+  const groups = fuseGroups(state.inv, fuseProtected(), state.outpost.recycler).sort((a, b) => b.r - a.r);
+  let n = 0;
+  for (const { slot, r } of groups) {
+    for (;;) {
+      const prot = fuseProtected();
+      const ids = fuseSuggest(slot, r).filter(id => !prot.has(id));
+      if (ids.length < FUSE_COUNT || !fuse(ids)) break;
+      n++;
+    }
+  }
+  return n;
+}
 export function setAutoFuse(r, on) {
   state.autoFuse = state.autoFuse.filter(x => x !== r);
   if (on) { state.autoFuse.push(r); state.autoFuse.sort(); autoFuse(); }

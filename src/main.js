@@ -6,7 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseSuggest, setAutoFuse, startBuild,
+  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
   plantSeed, harvest, digUp, feed, graft, ownedPart,
 } from './sim.js';
 import { emit } from './events.js';
@@ -157,6 +157,15 @@ document.addEventListener('click', ev => {
     }
     case 'fzPick': setFuseSelection(fuseSuggest(el.dataset.slot, +el.dataset.r)); showOutpost(); return;
     case 'fzClear': setFuseSelection([]); showOutpost(); return;
+    case 'fzAll': {
+      const n = fuseAllCount();
+      if (!n) return;
+      guarded({
+        title: 'Fuse all sets?', ok: `Fuse ${n}×`,
+        text: `Fuses every full set in cargo (${n} fusion${n > 1 ? 's' : ''}), keeping the best item level in each. Loadout parts are left alone.`,
+      }, () => { fuseAll(); setFuseSelection([]); });
+      return;
+    }
     case 'fzDone': dismissFuseResult(); showOutpost(); return;
     case 'fzFuse': {
       const ids = fuseSelection(), sets = [...new Set(ids.flatMap(id => loadoutsUsing(id).map(l => l.name)))];

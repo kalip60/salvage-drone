@@ -163,6 +163,8 @@ on('escape', e => { if (!farming(e)) feel('grumble'); });
 on('death', () => { if (asleep) calm(); });
 on('revive', () => feel('reboot', { delay: 700 }));
 on('rollerSmash', ({ golden }) => { if (golden) feel('jackpot'); });
+on('eventStart', () => feel('incoming'));
+on('eventEnd', (ev, { good }) => { if (good) feel('nailedIt', { delay: 400 }); });
 on('story', id => { if (FEEL_STORY.includes(id)) setTimeout(() => feel('puzzled'), 2800); });
 
 // Idle a long time: Scrappy dozes off (lid closed, "z z z"). Any input wakes it; tapping Scrappy

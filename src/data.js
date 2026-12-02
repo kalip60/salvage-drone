@@ -474,7 +474,35 @@ export const ROLLER_TIME = 7;              // seconds to roll from the right edg
 export const ROLLER_GOLD = 0.08;           // chance a roller is golden
 export const ROLLER_KILLS = 5;             // payout: normal kills' worth of scrap at the current stage
 export const ROLLER_GOLD_KILLS = 25;       // golden: more scrap, plus a part (Refurbished or better)
-export const rollerScrap = (lvl, golden) => 2 * Math.pow(1.13, lvl - 1) * (golden ? ROLLER_GOLD_KILLS : ROLLER_KILLS);
+// `kills` overrides the payout (Roll Rush pays per roller and combo, see RUSH below).
+export const rollerScrap = (lvl, golden, kills) => 2 * Math.pow(1.13, lvl - 1) * (kills ?? (golden ? ROLLER_GOLD_KILLS : ROLLER_KILLS));
+
+// ---- Random events (plan EV.1) ----
+// Every so often a short event takes over the fight scene. They start on their own after a countdown
+// banner ("📡 Roll Rush incoming · 10 s") and run while farming a boss too. Page clock only: never
+// offline or in a hidden tab, and paused while a modal, a coach tip or the Outpost covers the scene.
+// One at a time; normal rollers wait while one is announced or running. happenings.js runs them.
+export const EVENT_FIRST = [240, 360];     // seconds of play before the first event each session
+export const EVENT_EVERY = [480, 900];     // then one every 8–15 min
+export const EVENT_WARN = 10;              // seconds of "incoming" countdown before it starts
+export const EVENT_SUMMARY = 5;            // seconds the result stays in the banner afterwards
+// A new event is a row here plus a handler in happenings.js. `ready(state)` gates it (unlocks);
+// `best(score)` words its best result for Statistics.
+export const EVENTS = [
+  { id: 'rollRush', name: 'Roll Rush', icon: '🛞', dur: 25, weight: 1, ready: s => s.rollers > 0, best: n => `${n} smashed` },
+];
+export const eventOf = id => EVENTS.find(e => e.id === id);
+// Roll Rush (plan EV.2): many rollers at once instead of one every minute or two.
+export const RUSH = {
+  gap: [0.8, 1.5],        // seconds between waves
+  multi: 0.3,             // chance a wave is 2–3 rollers on different lanes
+  tallScene: 320,         // px: a scene this tall has 3 lanes, a shorter one 2 (the top lane would cross the banner)
+  time: [3.6, 5.6],       // seconds each takes to reach the drone (a normal roller takes ROLLER_TIME)
+  kills: 2,               // payout per roller, in kills' worth of scrap (a normal roller is ROLLER_KILLS)
+  combo: 5,               // every 5 smashed in a row adds +1 kill's worth to the next ones; a miss resets it
+  bigTaps: 3,             // the finale: a Big One (2× size) that takes 3 taps and pays like a golden roller
+  bigTime: 7,
+};
 
 // ---- Boss signature parts & mastery ----
 // Perks are percentages (or seconds) on top of the part's normal stats, so a signature part stays
@@ -681,6 +709,9 @@ export const TIPS = [
   // The first scrap roller (plan 3.5): it holds still on screen while this is open (rollers.js).
   { id: 'rollers', target: 'roller', ready: (s, r) => !!(r && r.roller) && !s.rollers, ack: true, dim: true, icon: '🔩',
     text: 'Junk is <b>rolling toward Scrappy</b>! <b>Tap it</b> before it reaches the drone to smash it for bonus scrap — a <b>golden</b> one also drops a part. Miss it and it just bounces off.' },
+  // The first random event (plan EV.2): shown during its countdown, which waits for "Got it".
+  { id: 'rollRush', target: 'event', ready: (s, r) => !!(r && r.event === 'rollRush'), ack: true, dim: true, icon: '🛞',
+    text: '<b>Roll Rush</b> incoming! For a few seconds <b>lots of junk</b> rolls in at once. <b>Smash as many as you can</b> — every 5 in a row without a miss pays more, and a <b>Big One</b> rolls in last.' },
   { id: 'recycler', target: 'outpost', ready: s => outpostOpen(s) && s.tut.tips.includes('outpost') && fuseGroups(s.inv, undefined, s.outpost.recycler).length > 0,
     ack: true, dim: true, icon: '♻️',
     text: 'You have <b>3 matching parts</b> in cargo. The Outpost\'s <b>Recycler</b> fuses 3 parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the three — or turn on auto-fuse there.' },
@@ -774,6 +805,9 @@ export const FEELINGS = {
   sleepy:    { emote: 'sleep', voice: null, ms: 0, big: true, lines: ['z z z'] },
   awake:     { emote: 'nod', voice: 'up', ms: 1000, big: true, lines: ['Huh? I\'m up!', 'Wasn\'t sleeping!', 'Hi!'] },
   puzzled:   { emote: 'puzzled', voice: 'flat', ms: 2200, big: true, lines: ['…huh.'] },
+  // Random events (plan EV.1)
+  incoming:  { emote: 'alarm', voice: 'alarm', ms: 1400, big: true, lines: ['Incoming!', 'Here they come!', 'Heads up!'] },
+  nailedIt:  { emote: 'hop', voice: 'fanfare', ms: 1800, big: true, lines: ['Nailed it!', 'Smash-tastic!', 'Clean sweep!'] },
 };
 // Signature parts each have their own line (used instead of the mood's pool).
 export const FEEL_SIG_LINES = {

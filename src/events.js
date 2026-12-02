@@ -4,6 +4,8 @@
 //         levelUp() · loot(item) · newItem(item) · salvage(n) · travel() · loadout(i) · mastery(zone, tier)
 //         objective(goal, reward) · equip(item, old) · story(id)
 //         feel({ mood, line, voice }) — feelings.js, after Scrappy reacts (audio.js plays the voice)
+//         rollerSpawn(golden) · rollerSmash({ el, x, y, scrap, golden, combo }) · rollerHit({ x, y }) · rollerMiss() — rollers.js
+//         eventWarn(ev) · eventStart(ev) · eventEnd(ev, { score, text, good }) — happenings.js (random events)
 //         log(html, cls)
 
 const handlers = {};

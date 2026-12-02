@@ -13,6 +13,7 @@ import { emit } from './events.js';
 import './fx.js';
 import { calm } from './feelings.js';
 import './rollers.js';
+import './happenings.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {

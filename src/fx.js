@@ -438,6 +438,12 @@ on('rollerSmash', ({ el, x, y, scrap, golden }) => {
   fxSmoke(x, y, 3, 0.8);
   if (golden) restartClass($('scene'), 'shake');
 });
+// Roll Rush's Big One cracked but not broken yet.
+on('rollerHit', ({ x, y }) => {
+  if (!fxOn()) return;
+  fxSparks(x, y, '#ffb020', 12, 50);
+  fxDebris(x, y, 3);
+});
 on('escape', () => {
   fxNumber('ESCAPED!', 'enemyUnit', 'taken');
   const unit = $('enemyUnit');

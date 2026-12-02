@@ -26,7 +26,8 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 // ---- Runtime (not saved) ----
 // `roller`: a scrap roller is fully on screen and untouched (rollers.js sets it; the roller tip waits for it).
-export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false, haste: 0 };
+// `event`: id of the random event being announced or running, or null (happenings.js; its tip waits for it).
+export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false, event: null, haste: 0 };
 export function resetRuntime() {
   Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, haste: 0 });
 }
@@ -432,12 +433,13 @@ function gainXp(x) {
 
 // ---- Scrap rollers (active bonus; the DOM side lives in rollers.js) ----
 // The player tapped a roller: pay out at the current stage. A golden one also drops a part.
-export function catchRoller(golden) {
+// `kills` overrides the payout; `quiet` skips the log line (a Roll Rush logs one summary instead).
+export function catchRoller(golden, { kills, quiet = false } = {}) {
   const r = ZONES[zoneOf(state.lvl)].roller;
-  const scrap = rollerScrap(state.lvl, golden) * (1 + calcStats().scrap / 100);
+  const scrap = rollerScrap(state.lvl, golden, kills) * (1 + calcStats().scrap / 100);
   state.scrap += scrap;
   state.rollers++;
-  log(`${golden ? '✨ Golden' : '🔩'} <b>${r.name}</b> smashed! +${fmt(scrap)} 🔩`, golden ? 'big' : '');
+  if (!quiet) log(`${golden ? '✨ Golden' : '🔩'} <b>${r.name}</b> smashed! +${fmt(scrap)} 🔩`, golden ? 'big' : '');
   if (golden) addLoot(makeItem(state.lvl, undefined, 0, { minR: ELITE_MIN_RARITY }), true);
   return scrap;
 }

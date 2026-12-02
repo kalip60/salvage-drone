@@ -1,7 +1,7 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, ZONES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
+import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -54,6 +54,7 @@ export function newState() {
     deaths: 0,
     salvaged: 0,
     rollers: 0,      // scrap rollers smashed — a plain counter, defaults fill it in for older saves
+    happenings: { seen: {}, best: {} },   // random events (happenings.js): times seen and best score, by EVENTS id
     playTime: 0,
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
@@ -192,6 +193,10 @@ export function migrate(data) {
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
   s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
   s.workshop = Object.assign(newState().workshop, data.workshop);
+  // Random events: known ids only, whole counts. Saves from before them start empty (no version bump).
+  const evCounts = o => Object.fromEntries(Object.entries(o || {})
+    .filter(([k, n]) => EVENTS.some(e => e.id === k) && Number.isFinite(+n) && +n >= 0).map(([k, n]) => [k, Math.floor(+n)]));
+  s.happenings = { seen: evCounts(data.happenings && data.happenings.seen), best: evCounts(data.happenings && data.happenings.best) };
   s.outpost = Object.assign(newState().outpost, data.outpost);
   for (const k in s.outpost) s.outpost[k] = Math.max(0, Math.min(5, Math.floor(+s.outpost[k] || 0)));
   // Constructions in progress; saves from before parallel building hold one as build: { b, left }.

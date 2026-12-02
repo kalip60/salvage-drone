@@ -9,7 +9,7 @@ import {
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
-  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, VERSION_TAG, CHANGELOG,
+  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, VERSION_TAG, CHANGELOG, EVENTS,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -431,6 +431,7 @@ function coachTarget(step) {
     case 'loadouts': return { el: $('loadouts') };
     case 'outpost': return { el: $('outpostBtn') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
+    case 'event': return { el: $('eventBanner'), clip: $('scene') };
     case 'elite':   // the elite itself while it's on screen, else its pip
       return rt.enemy && rt.enemy.elite ? { el: $('enemyUnit'), clip: $('scene') } : { el: q('#pips .pip.elite') };
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
@@ -666,6 +667,8 @@ export function statsModal() {
     ['Times rebooted', fmt(state.deaths)],
     ['Parts salvaged', fmt(state.salvaged)],
     ['Rollers smashed', fmt(state.rollers)],
+    ...(Object.keys(state.happenings.seen).length ? [['Random events', fmt(Object.values(state.happenings.seen).reduce((a, b) => a + b, 0))]] : []),
+    ...EVENTS.filter(e => e.id in state.happenings.best).map(e => [`${e.icon} ${e.name} best`, e.best(state.happenings.best[e.id])]),
     ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Hybrids crossed', fmt(state.hydro.hybrids || 0)],
       ['Seed book', `${state.hydro.found.length} / ${Object.keys(SEEDS).length}`], ['Grafts', fmt(state.workshop.grafts || 0)], ['Nutrient packs used', fmt(state.hydro.packs || 0)]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],

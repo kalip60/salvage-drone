@@ -264,11 +264,30 @@ const sfxRollerSpawn = golden => sfx('rollerSpawn', 1, t => {
   for (let i = 0; i < 4; i++) tone({ t: t + 0.1 + i * 0.11, type: 'square', f0: jitter(220, 120), dur: 0.03, peak: 0.04, filter: 1800 });
   if (golden) [12, 16, 19, 24].forEach((n, i) => tone({ t: t + 0.2 + i * 0.07, type: 'sine', f0: mtof(84 + n - 12), dur: 0.3, peak: 0.07, send: 0.5 }));
 });
-const sfxRollerSmash = ({ golden }) => sfx('rollerSmash', 0.1, t => {
+// In a Roll Rush the chime climbs a semitone per smash in a row (`combo`), capped at an octave.
+const sfxRollerSmash = ({ golden, combo = 0 }) => sfx('rollerSmash', 0.06, t => {
   noise({ t, dur: 0.25, peak: 0.3, type: 'lowpass', f0: 5000, f1: 300 });
   tone({ t, type: 'square', f0: 260, f1: 70, sweep: 0.15, dur: 0.16, peak: 0.1, filter: 1500 });
-  const notes = golden ? [0, 4, 7, 12, 16, 19] : [0, 7, 12];
-  notes.forEach((n, i) => tone({ t: t + 0.05 + i * 0.05, type: 'square', f0: mtof(79 + n), dur: 0.08, peak: 0.05, filter: 5000, send: golden ? 0.4 : 0.15 }));
+  const notes = golden ? [0, 4, 7, 12, 16, 19] : [0, 7, 12], up = Math.min(12, Math.max(0, combo - 1));
+  notes.forEach((n, i) => tone({ t: t + 0.05 + i * 0.05, type: 'square', f0: mtof(79 + n + up), dur: 0.08, peak: 0.05, filter: 5000, send: golden ? 0.4 : 0.15 }));
+});
+// Roll Rush's Big One takes a few taps: a dull clank per crack.
+const sfxRollerHit = () => sfx('rollerHit', 0.05, t => {
+  noise({ t, dur: 0.12, peak: 0.22, type: 'lowpass', f0: 2200, f1: 400 });
+  tone({ t, type: 'square', f0: 180, f1: 90, sweep: 0.1, dur: 0.12, peak: 0.1, filter: 1200 });
+});
+// Random events: a radio ping when one is announced, a rumble swell when it starts, a jingle at the end.
+const sfxEventWarn = () => sfx('eventWarn', 1, t => {
+  [0, 0.16].forEach(d => tone({ t: t + d, type: 'sine', f0: 1320, dur: 0.1, peak: 0.07, send: 0.4 }));
+  noise({ t, dur: 0.35, peak: 0.03, type: 'bandpass', f0: 2500, f1: 2500 });
+});
+const sfxEventStart = () => sfx('eventStart', 1, t => {
+  noise({ t, dur: 1.4, peak: 0.16, type: 'lowpass', f0: 200, f1: 1100, a: 0.9 });
+  tone({ t, type: 'sawtooth', f0: 55, f1: 110, sweep: 1.2, dur: 1.3, peak: 0.07, filter: 700 });
+  [0, 7, 12].forEach((n, i) => tone({ t: t + 1 + i * 0.07, type: 'square', f0: mtof(72 + n), dur: 0.1, peak: 0.05, filter: 4000 }));
+});
+const sfxEventEnd = (ev, { good }) => sfx('eventEnd', 1, t => {
+  (good ? [0, 4, 7, 12] : [0, 3, 7]).forEach((n, i) => tone({ t: t + i * 0.09, type: 'square', f0: mtof(74 + n), dur: 0.14, peak: 0.05, filter: 4000, send: 0.3 }));
 });
 const sfxRollerMiss = () => sfx('rollerMiss', 0.5, t => {
   tone({ t, type: 'triangle', f0: 520, f1: 380, sweep: 0.2, dur: 0.25, peak: 0.08 });
@@ -293,6 +312,10 @@ on('hit', sfxHit);
 on('rollerSpawn', sfxRollerSpawn);
 on('rollerSmash', sfxRollerSmash);
 on('rollerMiss', sfxRollerMiss);
+on('rollerHit', sfxRollerHit);
+on('eventWarn', sfxEventWarn);
+on('eventStart', sfxEventStart);
+on('eventEnd', sfxEventEnd);
 on('hurt', sfxHurt);
 on('kill', sfxKill);
 on('spawn', sfxSpawn);

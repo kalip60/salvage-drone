@@ -7,6 +7,7 @@
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
 //                      [--botset '{"upgrade":1}']   override the chosen bots' settings
+//                      [--taps 0.9] [--no-rush]   scrap rollers and Roll Rush (see below)
 //
 // Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
 // parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
@@ -26,6 +27,12 @@
 //   idle       tab open, player checks in every 4 h
 //   returning  plays 15 min every 4 h, tab closed in between (offline progress at 50%, no stage progress)
 //
+// Taps (--taps p): while someone is watching (active, and returning's online sessions; never idle) the
+// player taps scrap rollers on the real rollers.js timers and plays every Roll Rush (happenings.js
+// timers, data.js RUSH), smashing each roller with chance p (the Big One too). Paid through the real
+// sim.catchRoller, golden parts included. --no-rush keeps the normal rollers only. Without --taps the
+// rollers don't exist (the pre-3.5 sim), so old numbers stay comparable.
+//
 // At a wall (3 failures at the frontier) every bot farms: it puts farm mode on sim.farmTarget() (the
 // boss that drops the arm type the wall is weak to), and retries once its best gear would win the
 // fight (sim.fightEstimate) — or after 10 minutes of play anyway. The gate report says, per gate,
@@ -36,7 +43,8 @@ import { writeFileSync } from 'node:fs';
 import {
   BAL, setMastery, TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
   outpostOpen, reforgeCap, reforgeCost, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
-  troughNB, plantProgress, rescaleStats,
+  troughNB, plantProgress, rescaleStats, killScrap, ROLLER_FIRST, ROLLER_EVERY, ROLLER_TIME, ROLLER_GOLD,
+  EVENT_FIRST, EVENT_EVERY, EVENT_WARN, eventOf, RUSH,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -54,6 +62,8 @@ const REPORT_MIN = +(args.report || 60);
 const RETRY = +(args.retry || 600);      // --retry s: while farming at a gate, retry it after this long anyway
 const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
+const TAPS = args.taps != null ? +args.taps : null;
+const RUSHES = TAPS != null && !args['no-rush'];
 if (args.bal) { Object.assign(BAL, JSON.parse(args.bal)); setMastery(); }
 const POLICIES = {
   active:    { check: 30,        online: Infinity, cycle: Infinity },
@@ -85,6 +95,7 @@ let BOT = BOTS[botNames[0]], botName = botNames[0];
 let run = null;
 on('kill', e => { if (run && e.boss && e.lvl === MAX_LVL) run.finished = true; });
 on('escape', () => { if (run) run.escapes++; });
+on('kill', e => { if (run) run.income.kills += killScrap(e.lvl, e.boss) * BAL.scrapGain * (1 + sim.calcStats().scrap / 100); });
 on('loot', it => { if (run && it.sig) run.sigs++; });
 // How each part came in (item level, damage type), so the power breakdown can undo re-forge and retune.
 const noteOrigin = it => { if (run && it && !run.origin[it.id]) run.origin[it.id] = { lvl: it.lvl, dmg: it.dmg }; };
@@ -389,20 +400,71 @@ function botCheck(t) {
 }
 
 // ---------------- One run ----------------
+// ---------------- Taps: scrap rollers and Roll Rush (--taps) ----------------
+// One tap model per run. `tr` holds the page-clock timers; a new session (page load) restarts them.
+let tr = null, tapRng = Math.random;
+const trand = (a, b) => a + tapRng() * (b - a);
+const tapsReset = () => { tr = { wait: trand(...ROLLER_FIRST), busy: 0, evWait: trand(...EVENT_FIRST) }; };
+// Kill scrap per second over the last 10 min of play (what a Rush is measured against).
+const killRate = t => {
+  const k = run.killLog, i = k.findIndex(x => x[0] >= t - 600), a = k[Math.max(0, i - 1)] || [0, 0];
+  return t > a[0] ? (run.income.kills - a[1]) / (t - a[0]) : 0;
+};
+function smash(golden, kills) {
+  if (golden) run.rollerParts++;
+  return sim.catchRoller(golden, { kills, quiet: true });
+}
+// A whole Roll Rush, as happenings.js plays it: waves every RUSH.gap s for `dur` s, then the Big One.
+function playRush(t) {
+  const ev = eventOf('rollRush');
+  let n = 0, hit = 0, streak = 0, scrap = 0;
+  const one = (golden, kills) => { n++; if (tapRng() >= TAPS) { streak = 0; return; } hit++; streak++; scrap += smash(golden, kills); };
+  for (let el = 0.4; el < ev.dur; el += trand(...RUSH.gap)) {
+    const k = tapRng() < RUSH.multi ? 2 + (tapRng() < 0.4) : 1;
+    for (let j = 0; j < k; j++) {
+      const golden = tapRng() < ROLLER_GOLD;
+      one(golden, golden ? undefined : RUSH.kills + Math.floor(streak / RUSH.combo));
+    }
+  }
+  one(true);   // the Big One pays (and drops) like a golden one
+  const rate = killRate(t);
+  run.rush.push({ t, n, hit, scrap, mins: rate > 0 ? scrap / rate / 60 : 0 });
+  run.income.rush += scrap;
+  return ev.dur + RUSH.bigTime;   // seconds the event holds the scene (the caller adds the warning)
+}
+function tapsStep(t, dt) {
+  if (tr.busy > 0) { tr.busy -= dt; return; }
+  if (RUSHES && (tr.evWait -= dt) <= 0) {      // an event is due: countdown, then the Rush
+    tr.busy = EVENT_WARN + playRush(t);
+    tr.evWait = trand(...EVENT_EVERY);
+    return;
+  }
+  if ((tr.wait -= dt) <= 0) {                   // a normal roller (holds events until it's gone)
+    const golden = tapRng() < ROLLER_GOLD;
+    run.rollers++;
+    if (tapRng() < TAPS) { run.income.rollers += smash(golden); tr.busy = trand(1.5, ROLLER_TIME); }
+    else tr.busy = ROLLER_TIME;
+    tr.wait = trand(...ROLLER_EVERY);
+  }
+}
+
 function simulate(policyName, seed = SEED) {
   const pol = POLICIES[policyName];
   sim.setRng(mulberry32(seed));
+  tapRng = mulberry32(seed * 7919 + 13);
   setState(newState());
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, income: { kills: 0, rollers: 0, rush: 0 }, killLog: [], rush: [], rollers: 0, rollerParts: 0, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
   // A wall = no new stage for this long. For "returning", offline gaps are expected, so a wall means
   // a whole cycle (session + offline) went by without progress.
   const wallAfter = pol.cycle === Infinity ? 30 * 60 : pol.cycle + pol.online;
+  const watching = TAPS != null && pol.check < 3600;
+  tapsReset();
 
   const record = () => run.rows.push({
     policy: policyName, hours: +(t / 3600).toFixed(2), maxStage: state.maxLvl,
@@ -447,13 +509,16 @@ function simulate(policyName, seed = SEED) {
       t += gap;
       sim.resetRuntime();
       sim.spawn();
+      tapsReset();
       nextCheck = t;
       while (nextReport <= t) { record(); nextReport += REPORT_MIN * 60; }
       continue;
     }
     if (t >= nextCheck) { botCheck(t); nextCheck = t + pol.check; }
     sim.tick(TICK);
+    if (watching) tapsStep(t, TICK);
     t += TICK;
+    if (t - (run.killLog.at(-1)?.[0] ?? -60) >= 60) run.killLog.push([t, run.income.kills]);
     progress();
     if (t >= nextReport) { record(); nextReport += REPORT_MIN * 60; }
   }
@@ -468,6 +533,17 @@ function simulate(policyName, seed = SEED) {
 }
 
 // ---------------- Report ----------------
+// --taps: where the scrap came from, and what one Roll Rush is worth (minutes of kill income at the time).
+function tapsLine(rs) {
+  const sum = k => rs.reduce((n, r) => n + r.income[k], 0), all = sum('kills') + sum('rollers') + sum('rush') || 1;
+  const ev = rs.flatMap(r => r.rush), q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) * f)] : 0; };
+  const mins = ev.map(e => e.mins), hit = ev.reduce((n, e) => n + e.hit, 0), tot = ev.reduce((n, e) => n + e.n, 0);
+  return `  taps ${TAPS}: scrap from kills ${(sum('kills') / all * 100).toFixed(1)}% · rollers ${(sum('rollers') / all * 100).toFixed(1)}% · Roll Rush ${(sum('rush') / all * 100).toFixed(1)}%` +
+    ` · ${(rs.reduce((n, r) => n + r.rollers, 0) / rs.length).toFixed(0)} rollers + ${(ev.length / rs.length).toFixed(1)} rushes per run` +
+    (ev.length ? ` · ${(tot / ev.length).toFixed(1)} rollers/rush (${Math.round(hit / tot * 100)}% hit)` +
+      ` · a rush = ${q(mins, 0.5).toFixed(1)} min of kill income (p10 ${q(mins, 0.1).toFixed(1)} · p90 ${q(mins, 0.9).toFixed(1)} · max ${q(mins, 1).toFixed(1)})` : '') +
+    ` · ${(rs.reduce((n, r) => n + r.rollerParts, 0) / rs.length).toFixed(1)} golden parts per run`;
+}
 const stageName = lvl => `${ZONES[zoneOf(lvl)].name} ${stageOf(lvl) === 10 ? 'boss' : stageOf(lvl)}`;
 
 // --seeds a-b: every policy on every seed, then one table (median and range per policy).
@@ -544,6 +620,7 @@ if (args.seeds) {
     const gl = {};
     for (const r of rs) for (const x of r.graftLog) gl[x] = (gl[x] || 0) + 1;
     if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
+    if (TAPS != null) console.log(tapsLine(rs));
     console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
     (medRun[p] ||= {})[bn] = med(rs.map(r => (r.finished ? r.t : HOURS * 3600)));
     (notDone[p] ||= {})[bn] = rs.length - done.length;
@@ -594,6 +671,7 @@ for (const r of results) {
   const sp = r.scrapSpent, all = Object.values(sp).reduce((a, b) => a + b, 0) || 1;
   console.log(`  outpost: ${r.retunes} retunes (${r.retuneHits} to the weakness) · ${r.reforges} re-forges · ${r.fused} fusions · ${r.builds} builds (W${r.outpost.workshop} R${r.outpost.recycler}) · scrap spent: ` +
     Object.entries(sp).map(([k, v]) => `${k} ${Math.round(v / all * 100)}%`).join(' '));
+  if (TAPS != null) console.log(tapsLine([r]));
   if (HYDRO) console.log(`  greenhouse: Hydroponics L${r.outpost.hydro} · ${r.plants} planted · ${r.harvests} harvests · ${r.hybrids} hybrids · book ${r.found} · ${r.grafts} grafts${r.graftLog.length ? ` (${r.graftLog.join(', ')})` : ''}`);
   if (args.quiet) continue;
   for (const g of r.gates) {

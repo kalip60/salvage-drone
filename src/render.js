@@ -1,13 +1,13 @@
 // DOM rendering: HUD, panels, tooltips, context menu, modals, battle log.
 
 import {
-  DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, BOSS_TIME, LOADOUT_TRIGGERS,
+  BAL, DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_ILVL, TUTORIAL, TUTORIAL_JUNK,
+  SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, bossIlvl, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
-  outpostOpen, retuneCost, reforgeCap, reforgeCost, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, affixSpd,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
-  SEEDS, SEED_GO, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
+  SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
   growSpeed, PACKS, packCost, isVault, vaultOpen,
 } from './data.js';
@@ -15,7 +15,7 @@ import { state } from './state.js';
 import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants, canFeed,
+  ownedPart, chooseRetune, fuseLevel, bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
@@ -270,8 +270,12 @@ export function renderHUD() {
     const badge = (t, kind, mult, label) =>
       `<span class="emu-b ${kind}${s.dmgType === t ? ' hit' : ''}" style="--c:${DMG[t].color}" title="${label} ${DMG[t].name}: ×${mult} damage">` +
       `<span class="emu-i">${DMG[t].icon}</span><span class="emu-k">×${mult}</span></span>`;
-    setHTML($('enemyMatch'), badge(e.weak, 'weak', 1.5, 'Weak to') + (e.resist ? badge(e.resist, 'res', 0.6, 'Resists') : ''));
-    let m = s.dmgType === e.resist ? `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>` : '';
+    setHTML($('enemyMatch'), badge(e.weak, 'weak', BAL.weakMult, 'Weak to') + (e.resist ? badge(e.resist, 'res', 0.6, 'Resists') : '')
+      + (e.armor ? `<span class="emu-b res" title="Armoured: every type but its weakness does ×${BAL.armor}">🛡️</span>` : '')
+      + (e.repair ? `<span class="emu-b res" title="Repairs itself fast; rust stops it">🔧</span>` : ''));
+    let m = e.armor && s.dmgType !== e.weak ? `<div class="chip bad">🛡️ Armoured — only ${DMG[e.weak].icon} ${DMG[e.weak].name} gets through</div>`
+      : s.dmgType === e.resist ? `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>` : '';
+    if (e.repair && !(s.perks && s.perks.rust)) m += `<div class="chip bad">🔧 It repairs itself — ${BOSS_GATE.repair}</div>`;
     const w = wallStage();
     if (w) {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
@@ -641,15 +645,15 @@ export function wikiModal() {
   const types = Object.keys(DMG), mine = calcStats().dmgType, reached = zoneOf(state.maxLvl);
   const cls = (...c) => c.filter(Boolean).join(' ');
   const head = `<tr><th></th>${types.map(t => `<th class="${cls(t === mine && 'mine')}" title="${DMG[t].name}" style="--dc:${DMG[t].color}">${dmgSVG(t)}<span>${DMG[t].name}</span></th>`).join('')}</tr>`;
-  const row = (e, tag = '') => `<tr class="${tag}"><td class="wk-foe"><span>${e.icon}</span><span class="wk-name">${tag === 'elite' ? '★ ' : ''}${e.name}</span></td>${types.map(t =>
-    `<td class="${cls(t === mine && 'mine', e.weak === t && 'wk-weak', e.resist === t && 'wk-res')}">${e.weak === t ? '×1.5' : e.resist === t ? '×0.6' : ''}</td>`).join('')}</tr>`;
+  const row = (e, tag = '') => `<tr class="${tag}"><td class="wk-foe"><span>${e.icon}</span><span class="wk-name">${tag === 'elite' ? '★ ' : ''}${e.name}${e.armor ? ' 🛡️' : ''}${e.repair ? ' 🔧' : ''}</span></td>${types.map(t =>
+    `<td class="${cls(t === mine && 'mine', e.weak === t && 'wk-weak', e.resist === t && 'wk-res')}">${e.weak === t ? `×${BAL.weakMult}` : e.armor ? `×${Math.round(BAL.armor * (e.resist === t ? 0.6 : 1) * 100) / 100}` : e.resist === t ? '×0.6' : ''}</td>`).join('')}</tr>`;
   const span = types.length + 1;
   const body = ZONES.map((z, i) => i > reached
     ? `<tr class="wk-zone locked"><td colspan="${span}">🔒 Unscanned zone</td></tr>`
     : `<tr class="wk-zone"><td colspan="${span}">${z.icon} ${z.name}</td></tr>`
       + z.enemies.map(e => row(e)).join('') + row(eliteOf(i), 'elite') + row(z.boss, 'boss')).join('');
   showModal(`<h2>📖 Wiki <span class="muted" style="font-size:13px">damage matchups</span></h2>
-    <p class="muted wk-note">Hit a <b class="wk-weak-t">weakness</b> for ×1.5 damage; a <b class="wk-res-t">resisted</b> type only does ×0.6. Blank is ×1. Your equipped arm's column is highlighted.</p>
+    <p class="muted wk-note">Hit a <b class="wk-weak-t">weakness</b> for ×${BAL.weakMult} damage; a <b class="wk-res-t">resisted</b> type only does ×0.6. Blank is ×1. 🛡️ Armoured bosses barely feel anything but their weakness — ${BOSS_GATE.armor}. Your equipped arm's column is highlighted.</p>
     <div class="wk-wrap"><table class="wk">${head}${body}</table></div>`, 'wide-box');
 }
 export function statsModal() {
@@ -685,7 +689,8 @@ function sigPreview(key) {
     .sort((a, b) => itemScore(b) - itemScore(a))[0];
   if (owned) return { it: owned, owned: true };
   const lvl = partLevel(g.zone * 10 + 10), base = SLOTS[g.slot].stats(lvl), stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[SIG_MIN_RARITY].mult * SIG_STAT_MULT;
+  for (const k in base) stats[k] = base[k] * RARITIES[SIG_MIN_RARITY].mult * SIG_STAT_MULT * BAL.sigMult;
+  if (affixSpd(SIG_MIN_RARITY)) stats.spd = (stats.spd || 0) + affixSpd(SIG_MIN_RARITY);
   const it = { slot: g.slot, r: SIG_MIN_RARITY, lvl, up: 0, stats, sig: key, name: g.name };
   if (g.dmg) it.dmg = g.dmg;
   return { it, owned: false };
@@ -788,13 +793,13 @@ export function lootModal(lvl = state.lvl) {
     <p class="muted lt-note">${t.boss ? `An <b>extra</b> drop on top of the normal part: ${pct(bt.sigChance)} per kill, either one.` : `Only the zone boss (stage 10) drops these: ${pct(bt.sigChance)} per kill.`}</p>
     ${bt.sigs.map(k => sigCard(k, each)).join('')}
     <div class="lt-mastery"><span>🏅 ${masteryLabel(zi)}</span>
-      <span class="muted">Each tier (${MASTERY.join(' / ')} kills) raises boss rarity odds and the signature chance.</span></div>
+      <span class="muted">Each tier (${MASTERY.join(' / ')} kills) raises boss rarity odds, item level and the signature chance.</span></div>
   </section>`;
 
   const dropTxt = t.boss ? '100%' : pct(dropChanceWith(t, find));
   const chips = `<div class="lt-chips">
     <div class="lt-chip"><span class="muted">Part drop per kill</span><b>${dropTxt}</b>${!t.boss && find ? `<small class="muted">${pct(t.dropChance)} + ${fmt(find)}% find</small>` : ''}</div>
-    <div class="lt-chip"><span class="muted">Part level</span><b>L${partLevel(lvl)}</b>${t.boss ? `<small class="muted">+${BOSS_ILVL} for bosses</small>` : ''}</div>
+    <div class="lt-chip"><span class="muted">Part level</span><b>L${partLevel(lvl, t.tier)}</b>${t.boss ? `<small class="muted">+${bossIlvl(t.tier)} for bosses (mastery adds more)</small>` : ''}</div>
     ${elite ? `<div class="lt-chip elite"><span class="muted">★ First defeat</span><b>${eliteBeaten(zi) ? `done · ${fmt(state.elites[zi])}×` : `${RARITIES[ELITE_MIN_RARITY].name}+`}</b><small class="muted">${eliteBeaten(zi) ? 'bonus collected' : `guaranteed, +${ELITE_ILVL} levels`}</small></div>` : ''}
   </div>`;
   const farmBtn = isCleared(lvl) && state.farm !== lvl ? `<button class="wide" data-action="farmAt" data-lvl="${lvl}">🔁 Farm ${t.boss ? z.boss.name : `stage ${stageOf(lvl)}`}</button>` : '';
@@ -867,7 +872,7 @@ function opInfo() {
     return { name: BUILDINGS[b].name, lv: l, building: b in bds,
       canUp: !(b in bds) && l < cap && l < BUILD_MAX && state.scrap >= buildCost(l + 1) };
   };
-  const workshop = bld('workshop'), recycler = bld('recycler'), depot = bld('depot'), sets = fuseGroups(state.inv).length;
+  const workshop = bld('workshop'), recycler = bld('recycler'), depot = bld('depot'), sets = fuseGroups(state.inv, undefined, state.outpost.recycler).length;
   const hydro = { ...bld('hydro'), locked: !hydroOpen(state), alert: ripePlants() || '' };
   if (state.retune) workshop.alert = '!';
   if (sets) recycler.alert = sets;
@@ -962,10 +967,10 @@ function refreshGreenhouse(view, enter) {
       <div class="gh-bottom"><div class="panel gh-tray" id="ghTray"></div><div class="panel gh-store" id="ghStore"></div></div>
     </div>`);
   }
-  // Plots: rebuilt when a plant changes stage, starts going to seed, or the selection moves. A plant
+  // Plots: rebuilt when a plant changes stage, gets a nutrient pack, or the selection moves. A plant
   // that just reached a new stage pops up once.
   const now = h.troughs.map(t => (t ? t.sp + plantStage(t) : ''));
-  const key = h.troughs.map((t, i) => now[i] + (t && plantProgress(t) >= (1 + SEED_GO) / 2 ? 's' : '') + (t && t.fed ? 'f' : '') + (t && t.pollen ? 'p' : '')).join('|')
+  const key = h.troughs.map((t, i) => now[i] + (t && t.fed ? 'f' : '') + (t && t.pollen ? 'p' : '')).join('|')
     + sel + '/' + state.outpost.hydro;
   if (ui.ghPlotsKey !== key) {
     const grew = ui.ghSeen ? now.map((k, i) => !!k && k !== ui.ghSeen[i]) : [];
@@ -984,8 +989,7 @@ function refreshGreenhouse(view, enter) {
   const t = h.troughs[sel], left = $('ghLeft'), fill = $('ghFill');
   if (t && left) {
     const p = plantProgress(t);
-    left.textContent = p < 1 ? `ripe in ${fmtTime(growLeft(t, 1))}`
-      : `goes to seed in ${fmtTime(growLeft(t, SEED_GO))} (a spare seed, nothing lost)`;
+    left.textContent = p < 1 ? `ripe in ${fmtTime(growLeft(t, 1))}` : 'ripe — it waits for you';
     fill.style.width = Math.min(100, p * 100) + '%';
   }
   if (ui.ghFx) { ghHarvestFx(ui.ghFx, calm); ui.ghFx = null; }
@@ -1088,6 +1092,7 @@ function ghStoreHTML() {
     ${buildingHTML('hydro')}
     <div class="ws-label">Seed pouch</div>${list(h.seeds, 'Empty — every seed is in the soil.', '')}
     <div class="ws-label">Sap</div>${list(h.sap, 'Harvest a ripe plant for its sap.', ' sap')}
+    ${Object.keys(h.sap).length ? `<p class="muted ws-note">🌿 Graft it at the 🛠️ Workshop: ${GRAFT_SAP} sap of one plant puts its perk into a part.</p>` : ''}
   </div>`;
 }
 // A building's screen: its picture and card on the left, its tools on the right.
@@ -1101,7 +1106,7 @@ function opScreenHTML(b, enter) {
       ${buildingHTML(b)}
     </div>
     <div class="op-main panel">
-      <p class="ws-scrap">🔩 <b id="wsScrap"></b> scrap${b === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b>, your best item level` : ''}</p>
+      <p class="ws-scrap">🔩 <b id="wsScrap"></b> scrap${b === 'workshop' ? ` · re-forge reaches <b>L${reforgeCap(state)}</b> (furthest stage + Workshop level)` : ''}</p>
       ${tools}
     </div>
   </div>`;
@@ -1134,7 +1139,7 @@ function retuneMatch(dmg) {
   const icons = list => list.map(e => `<span title="${escapeAttr(e.name)}">${e.icon}</span>`).join(' ');
   return `<div class="ws-match">${ZONES[z].icon} ${ZONES[z].name}:</div>
     ${boss.weak === dmg ? `<div class="ws-match good">👑 ${boss.name} is weak to it</div>` : ''}
-    ${weak.length ? `<div class="ws-match good">×1.5 vs ${icons(weak)}</div>` : '<div class="ws-match muted">No weak spots here</div>'}
+    ${weak.length ? `<div class="ws-match good">×${BAL.weakMult} vs ${icons(weak)}</div>` : '<div class="ws-match muted">No weak spots here</div>'}
     ${res.length ? `<div class="ws-match bad">×0.6 vs ${icons(res)}</div>` : ''}`;
 }
 function wsPartHead(it) {
@@ -1180,20 +1185,25 @@ function workshopHTML() {
 
   const cap = reforgeCap(state);
   let reforge;
-  if (sel.lvl >= cap) reforge = act('🔨 Re-forge', '', `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or beat the next boss to raise the limit.</p>`, true);
+  if (sel.lvl >= cap) reforge = act('🔨 Re-forge', '', `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or build up the Workshop to raise the limit.</p>`, true);
   else {
     const c = reforgeCost(sel, cap, state.outpost.workshop), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
     const after = { ...sel, dmg: undefined, lvl: cap, stats: Object.fromEntries(Object.entries(sel.stats).map(([k, v]) => [k, from[k] ? v * to[k] / from[k] : v])) };
+    // Plan 6.6: above FORGE_DONOR_LVL a donor part of the same slot is melted down.
+    const donor = forgeDonor(sel, cap), minR = RARITIES[Math.min(sel.r, FORGE_DONOR_R)];
+    const donorNote = !needsDonor(cap) ? ''
+      : donor ? `<p class="ws-note">♻️ Melts down <b style="color:${RARITIES[donor.r].color}">${escapeHTML(donor.name)}</b> <span class="muted">(${RARITIES[donor.r].name} · L${donor.lvl}, the weakest fitting part in cargo)</span></p>`
+      : `<p class="ws-note ws-cost short">♻️ Needs a donor: a ${minR.name} or better ${SLOTS[sel.slot].name.toLowerCase()} in cargo to melt down. Fuse parts at the Recycler or farm a boss for one.</p>`;
     reforge = act(`🔨 Re-forge <span class="ws-lv">L${sel.lvl} → L${cap}</span>`,
-      `<button class="primary" data-action="wsReforge" data-id="${sel.id}" ${state.scrap < c ? 'disabled' : ''}>Re-forge ${price(c)}</button>`,
+      `<button class="primary" data-action="wsReforge" data-id="${sel.id}" ${reforgeBlock(sel, cap) ? 'disabled' : ''}>Re-forge ${price(c)}</button>`,
       `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
-      <p class="muted ws-note">Rarity, upgrades and perks stay.</p>`);
+      ${donorNote}<p class="muted ws-note">Rarity, upgrades and perks stay.</p>`);
   }
 
   // Graft (plan 5.2): once the greenhouse is open. One option per species found; sap pays.
   let graftCard = '';
   if (hydroOpen(state)) {
-    if (!graftable(sel)) graftCard = act('🌿 Graft', '', '<p class="muted ws-note">Signature parts have no graft socket.</p>', true);
+    if (!graftable(sel)) graftCard = act('🌿 Graft', '', '<p class="muted ws-note">This part has no graft socket.</p>', true);
     else {
       const found = Object.keys(SEEDS).filter(sp => state.hydro.found.includes(sp));
       const pct = Math.round(graftPower(sel, state) * 100), cap = reforgeCap(state);
@@ -1247,7 +1257,7 @@ function fuseResultHTML() {
 }
 function recyclerHTML() {
   // Keep the selection valid: owned cargo parts matching the first one picked.
-  const sel = (ui.fuseSel || []).map(id => state.inv.find(it => it.id === id)).filter(it => it && fusable(it));
+  const sel = (ui.fuseSel || []).map(id => state.inv.find(it => it.id === id)).filter(it => it && fusable(it, state.outpost.recycler));
   const lead = sel[0];
   ui.fuseSel = sel.filter(it => it.slot === lead.slot && it.r === lead.r).slice(0, FUSE_COUNT).map(it => it.id);
   const picked = ui.fuseSel.map(id => state.inv.find(it => it.id === id));
@@ -1255,7 +1265,7 @@ function recyclerHTML() {
   const busy = it => state.retune && state.retune.id === it.id;
 
   // Left, step 1: the full sets in cargo; one tap picks the best 3.
-  const groups = fuseGroups(state.inv).sort((a, b) => b.r - a.r || a.slot.localeCompare(b.slot));
+  const groups = fuseGroups(state.inv, undefined, state.outpost.recycler).sort((a, b) => b.r - a.r || a.slot.localeCompare(b.slot));
   const setsHTML = groups.length
     ? `<div class="fz-sets">${groups.map(g => {
         const nr = RARITIES[g.r + 1], on = lead && lead.slot === g.slot && lead.r === g.r;
@@ -1268,13 +1278,13 @@ function recyclerHTML() {
 
   // Left, step 2: cargo. Only parts that could go in now are shown; the rest are counted.
   const inv = [...state.inv].sort((a, b) => a.slot.localeCompare(b.slot) || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
-  const shown = inv.filter(it => fusable(it) && !busy(it) && (!lead || (it.slot === lead.slot && it.r === lead.r)));
+  const shown = inv.filter(it => fusable(it, state.outpost.recycler) && !busy(it) && (!lead || (it.slot === lead.slot && it.r === lead.r)));
   const hidden = inv.length - shown.length;
   const tiles = shown.map(it => tileHTML(it, `data-action="fzToggle" data-id="${it.id}" title="${escapeAttr(it.name)}"`,
     ui.fuseSel.includes(it.id) ? ' on' : '', inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '')).join('');
   const cargoLabel = lead ? `Matching ${RARITIES[lead.r].name} ${SLOTS[lead.slot].name} parts` : 'Or pick parts from cargo';
   const hiddenNote = hidden ? `<p class="muted ws-note">${lead ? `${hidden} other part${hidden > 1 ? 's' : ''} hidden — they don't match.`
-    : `${hidden} part${hidden > 1 ? 's' : ''} hidden — signature, grafted and ${RARITIES[FUSE_MAX_R + 1].name} parts can't be fused.`}</p>` : '';
+    : `${hidden} part${hidden > 1 ? 's' : ''} hidden — signature, grafted and ${RARITIES[fuseTop(state.outpost.recycler)].name}+ parts can't be fused${fuseTop(state.outpost.recycler) <= FUSE_MAX_R ? ' (build up the Recycler to fuse higher)' : ''}.`}</p>` : '';
 
   const auto = RARITIES.slice(0, FUSE_MAX_R + 1).map((rr, i) =>
     `<label class="fz-chip${state.autoFuse.includes(i) ? ' on' : ''}" style="--rc:${rr.color}"><input type="checkbox" data-autofuse="${i}" ${state.autoFuse.includes(i) ? 'checked' : ''}>${rr.name}</label>`).join('');
@@ -1291,6 +1301,7 @@ function recyclerHTML() {
     const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];
     const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, dmg: types.length === 1 ? types[0] : undefined,
       stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
+    if (affixSpd(lead.r + 1)) avg.stats.spd = (avg.stats.spd || 0) + affixSpd(lead.r + 1);
     const eq = state.equipped[lead.slot];
     preview = `<div class="fz-out${ready ? ' ready' : ''}" style="--rc:${nr.color}">
         <div class="ws-head">${tileHTML(avg, '', ' still ws-big')}

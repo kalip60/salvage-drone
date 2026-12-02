@@ -511,8 +511,8 @@ made outliers worse.
 - ✔️ Active run ≈ 2 h; gates are still broken by parts (one gate in each run, the first boss, falls
   to levels alone, as before).
 - ⚠️ **The Outpost is now required:** without re-forge, boss drops at +5 can't keep up with the tougher
-  bosses. ~~Decided: accept it, the Outpost is a core system. *(2026-12-01)*~~ Reversed in 6.6: every playstyle,
-  including one that skips the Outpost, should finish at about the same time. *(2026-12-02)*
+  bosses. Decided: accept it, the Outpost is a core system. *(2026-12-01)* (Briefly reversed in 6.6, then
+  confirmed: without the Outpost you get stuck at the second boss. *(2026-12-02)*)
 - ⚠️ Late gates (Server Farm, Reactor boss) run 50–75 min on some seeds, over the 25% target.
 - ⚠️ The idle/returning gap did not shrink (everyone got slower). Upgrades still take 83–98% of scrap;
   buildings ~1–2%, so they are a weak scrap sink. The active bot almost never retunes (it usually owns
@@ -817,83 +817,68 @@ off for nobody). Add it later if we want to watch it after 6.6.
 Each zone's share of the run, so a slower curve spreads out instead of piling onto the last boss. The
 sim already prints time per zone; 6.6 turns it into a share and checks it while tuning.
 
-### 6.6 Retune to 3–4 h (proposal)
-**Goal: no playstyle is behind.** Going for signature parts and re-forge, playing with random drops and
-upgrades, or ignoring the Outpost and just equipping drops should all finish at about the same time. No
-strategy should be the "right" one; they should just feel different. Today the signature playstyle
-is ~30% faster than the optimiser (1h33m vs 2h00m), and a player who skips the Outpost doesn't finish
-(~20 h, most seeds not in 48 h).
+### 6.6 Systems as gates, 3–4 h ✅ (save v17; open items below)
+**Goal *(2026-12-02, revised)*: you only finish in 3–4 h if you use every system, and use it right.**
+Skip one, or use it wrong (retune to the wrong type, graft the wrong perk), and you get stuck: no amount
+of grinding gets you past that boss. Casual play without the Outpost gets stuck
+too. Signature parts may stay up to ~30% faster, as a shortcut through one gate, never all of them.
 
-**Sig may stay up to ~30% faster, but it has to earn it by using more systems.** *(2026-12-02)* The
-speed gap was never the real problem. The problem is that the fastest route uses the fewest systems:
-in 6.3 the sig bot needs only re-forge, upgrades and the boss loadout, and never touches fusing,
-retune, buildings or the greenhouse. That teaches players to skip half the game. The rule: **the more
-systems you use, the faster you go.** Casual (no Outpost) is slowest, the optimiser in between, sig
-fastest but asking the most of you.
+**Why tuning stalled (first 6.6 attempt):** every system added the same thing (attack / item level),
+so the bot made up for a missing one with drone levels, drops or another system. Knockouts cost 0–10%
+and swung ±10% with seed noise. Knobs that shipped from that attempt and stay: re-forge cap = furthest
+stage + 2 × Workshop level, re-forge donors above L20, graft sockets on signature parts, ripe plants
+wait, 10–15 min zone plants, each zone's first elite drops its seed, Lotus heal in `fightEstimate`,
+resisted signature arm types, and the `BAL` knobs in `data.js` (`--bal` in the sim).
 
-**Root cause (6.1–6.3):** the re-forge cap jumps to the latest boss's drop level (stage + 5) the moment
-it's beaten, so every part can be lifted to the newest level at once. That's why the signature-gear +
-re-forge playstyle is fastest, upgrades are only an "unstuck" button, and buildings, fusing, retune and
-the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
+**The design: each system is a separate multiplier or a key, and bosses need all of them.** No level or
+upgrade caps *(decided 2026-12-02)*. Bosses are sized so they're out of reach until the system for that
+gate is in use; grinding can't stand in for it, because drops trail the frontier, high rarities drop
+rarely, and XP and upgrade costs grow exponentially.
 
-1. **Re-forge cap lags; the Workshop raises it.** E.g. cap = furthest stage reached + Workshop level
-   (0–5), instead of the boss drop level. A real boss drop (stage + 5) is then ahead of re-forge, so
-   farming signature parts still pays, and the Workshop becomes a building you need. Slows the sig
-   playstyle most (the one that's too fast). Fused parts (Recycler +ilvl) matter more as a side effect.
-   - **Lower signature drop rates** (`SIG_CHANCE`, now 10–33% per boss kill by tier) so a full
-     signature set takes real farming. Tune this **last**: items 1, 2 and 5 all slow sig down, so it
-     may already be within 30% without cutting drop rates much.
-   - **Without the Outpost, the run must still finish** (the casual playstyle). Today re-forge is
-     required (6.3: off = +2h45m or never). With a lagging cap, ordinary drops + upgrades have to carry a
-     player who never opens the Workshop. ⚠️ This reverses the 4.4 decision "the Outpost is required";
-     the Outpost becomes a faster/different route, not a gate.
-2. **Greenhouse:**
-   - **Graft socket on signature parts, at full strength**, so the greenhouse is part of the sig route.
-     Reduced strength would leave it optional for sig again.
-   - **Grow times ~10–15 min** for the five zone plants (hybrids follow at 2.5×, ~50–75 min); Vault G
-     plants stay slower. Tried 10 min: optimiser 6 → 32 harvests and ~2 → ~6 grafts per run, run 2h00m
-     → 1h47m, still 0 gates broken by Hydroponics alone. Alone it does nothing for the sig bot (no sockets).
-   - **Ripe plants wait** instead of going to seed: a plant left ripe stays ripe until you harvest it,
-     so an idle or returning player never loses a harvest and picks it up on return (the welcome-back
-     screen already lists ripe plants). Drop `SEED_GO` and the go-to-seed spare; seeds come from drops
-     and harvests instead.
-   - **More species:** e.g. each zone's first elite kill always drops that zone's seed (as the Leviathan
-     always drops the Lotus), so sap isn't 9-in-10 Sewer Lotus.
-   - **Sap UX:** a tip after the first harvest pointing to Workshop → 🌿 Graft, and a pointer from the
-     tray's Sap list.
-3. **One global knob for 3–4 h:** probably the XP curve (`xpNeeded`, 1.2 per level; level is ~⅓ of
-   power and slows every playstyle evenly) or enemy HP growth (1.19 per stage). Sweep it until the
-   optimiser and the sig bot both land between 3 and 4 h, with zone shares (6.5) roughly even.
-4. **Upgrades worth their scrap:** cheaper scaling (cost ×1.45 → ~×1.3 per level) or more per level, so
-   the random-drops playstyle (which lives on upgrades) keeps up with signature + re-forge. Tune after
-   1–3, against the parity target.
-5. **Give sig's skipped systems a job on the sig route:**
-   - **Retune:** signature parts come with a fixed damage type, and a couple of late bosses resist
-     some types. A sig player retunes, or swaps in a non-sig part for that fight. (Replaces "leave
-     retune as a safety valve", which left it worth ~0.)
-   - **Fusing feeds re-forge:** re-forging above some item level also costs salvage/fusion output, not
-     just scrap, so the duplicate parts sig farming produces have a use.
-   - The Workshop level (item 1) and signature sockets (item 2) cover buildings and the greenhouse.
-- Fix `fightEstimate` to count the Lotus heal on kill (it's most of the grafts), so the bot grafts.
+| Gate | Needs | Why grinding can't replace it |
+|---|---|---|
+| Re-forge | Workshop re-forge | Drops come `dropLag` (10) levels below their stage, boss drops +2; only re-forge lifts a part past that |
+| Fusing | Recycler | Military+ still drops, but ×0.01 as often *(decided: keep them, much rarer)*. Fusing is the way up; the Recycler level sets the highest rarity you can fuse to (Refurbished, then +1 per level) |
+| Gear stats | Fusing / rarity | Military / Prototype / Precursor parts roll an extra **Atk Speed** line (+20 / 40 / 70%), so rarity adds a stat axis, not just a bigger number |
+| Retune | Workshop retune | Santa-Tron, Root Process and The Meltdown are **armoured**: anything but their weakness does ×0.05. Weakness arms still drop, but ×0.05 as often *(decided: they can drop)*. A retune always offers the frontier boss's weakness |
+| Greenhouse | A graft | Root Process **self-repairs** 200% of its max HP per second; each rust stack cuts that by 10%, so a Rust Moss graft shuts it down. Without it, it can't be beaten |
+| Buildings | Workshop, Recycler, Hydroponics levels | Their levels set re-forge reach, fuse rarity and troughs |
+| Boss loadout | Swapping to the weak arm for bosses | Armour makes the farming arm useless on the boss |
+| Signature | Optional shortcut | Signature parts are Refurbished+ (was Military+) with normal stats (`sigMult` 1, was 1.3) plus their perk: a shortcut past fusing, not past retune or the greenhouse |
 
-**Targets:**
-- **Playstyle parity:** all three bots — optimiser (random drops + upgrades + Outpost), sig (signature
-  parts + re-forge) and casual (drops + a few upgrades, no Outpost or greenhouse) — finish within
-  **~30%** of the fastest (median, active and returning); sig may be the fastest. `--seeds … --bot all`
-  prints the spread. Today (seeds 1–16): active **✘** (sig 1h33m, optimiser +30%, casual not done),
-  returning ✘ (sig/optimiser ~12 h, casual not done).
-- **System dependence:** in `--knockouts`, per bot, switching off any system that bot uses costs it
-  **≥10%** run time (first guess). For sig, that list must include the Workshop level, grafts, retune
-  and fusing, not just re-forge, upgrades and the boss loadout. Casual is exempt by design.
-- All finish the active run in **3–4 h** (median; 3 h is the proposal, 4 h the ceiling).
-- No system is worth ~0 in the knockouts (6.3), grafts are in use well before the end, and still 0 gates
-  broken by Hydroponics alone.
+The wall message, the enemy plate (🛡️ / 🔧 badges and a hint chip) and the wiki explain the armour and
+the repair and point to the Workshop retune / a Rust Moss graft. Save v17 adds the Atk Speed line to
+Military+ parts in old saves.
+
+**Sim check (tools/sim.mjs):** knockouts print ✔ when the bot is stuck on every seed (48 h cap), · when
+it's at least 10% slower, ✘ otherwise. Casual (no Outpost) must be stuck on every seed. The optimiser and
+sig bots finish in **3–4 h** (median, active), sig at most ~30% faster.
+
+**Result (seeds 1–16, active, defaults):** optimiser **3h02m**, sig **2h49m** (8% apart), casual stuck on
+16/16. Zones (optimiser): Suburb 8m · Metro 36m · Mall 68m · Server Farm 40m · Reactor 30m.
+
+| Knockout | Optimiser | Sig |
+|---|---|---|
+| upgrades | +97% (5/16 stuck) | +24% |
+| re-forge | +130% | stuck 16/16 |
+| retune | −7% (weakness arms drop) | stuck 15/16 |
+| fusing | +74% | +21% |
+| buildings | +925% (8/16 stuck) | +14% |
+| greenhouse | stuck 16/16 | stuck 16/16 |
+| boss loadout | +737% (3/16 stuck) | +7% |
+
+Bot fixes along the way: the boss set now targets the boss the bot is standing on (it used to wear the
+next boss's arm while farming an earlier one, escaping forever).
+
+**Returning policy (15 min every 4 h):** optimiser 24 h (3/16 not done), sig 16 h (2/16), up from ~12 h.
 
 ### Open
-- How far signature drop rates go down (tuned last, see item 1).
-- Which late bosses resist which damage types (item 5), and the re-forge level where fusion output kicks in.
-- The sig bot needs `retune`, `build` and `fuse` turned on, or the system-dependence check can't see them.
-- Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
+- Optimiser doesn't need retune (weakness arms drop and get fused). Rarer weakness drops would fix it,
+  but then it's nearly a lock.
+- Sig barely needs fusing, buildings, upgrades or the boss loadout. Its signature parts carry it.
+- Dead Mall is the longest zone (68 m, the stage-5 elite is a wall on most seeds).
+- Returning players take 16–24 h; decide whether that's fine.
+- Upgrades: a scrap sink, not a hard gate.
 
 ## Scrappy's feelings (emotes + chat bubbles) — ✅ E.1–E.3 shipped (2026-12-02)
 
@@ -1010,7 +995,7 @@ become normal unlocks instead.
 3. Phase 3: Early game & onboarding (~~tutorial drops, motion setting, elites, objectives, scrap rollers, story logs~~ ✅)
 4. Phase 4: Outpost (Workshop retune/re-forge, Recycler fusing, building upgrades)
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
-6. **Phase 6: balance checks ✅ (6.1–6.3), then the 6.6 retune to 3–4 h** ← next
+6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. Re-balance with the sim after each phase, then Phase 7/8 content
 
 ## Open questions for us

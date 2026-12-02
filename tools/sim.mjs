@@ -5,6 +5,8 @@
 //                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
+//                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
+//                      [--botset '{"upgrade":1}']   override the chosen bots' settings
 //
 // Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
 // parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
@@ -13,8 +15,9 @@
 // Bots (plan 6.1) — how the player plays:
 //   optimiser  does everything: upgrades cheapest-first with all its scrap, boss loadout, retune/re-forge
 //              of the boss arm, builds, auto-fuses, greenhouse + grafts (the 4.4/5.5 bot; default)
-//   sig        the playtest: signature parts wherever it has one, re-forges its equipped parts with all its
-//              scrap, no upgrades, buildings, retune or fusing; plants and grafts what it can
+//   sig        signature parts wherever it has one, re-forges every equipped part first, retunes its
+//              signature arm to the gate boss's weakness, builds, auto-fuses (donors for re-forge), plants and
+//              grafts, then upgrades with what's left (plan 6.6: the sig route uses the most systems)
 //   casual     equips the best drop, upgrades a little (only when it costs ≤ 25% of its scrap), no boss
 //              loadout, ignores the Outpost and the greenhouse
 //
@@ -31,7 +34,7 @@
 
 import { writeFileSync } from 'node:fs';
 import {
-  TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
+  BAL, setMastery, TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
   outpostOpen, reforgeCap, reforgeCost, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
   troughNB, plantProgress,
 } from '../src/data.js';
@@ -48,8 +51,10 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) =>
 const HOURS = +(args.hours || 48);
 const SEED = +(args.seed || 1);
 const REPORT_MIN = +(args.report || 60);
+const RETRY = +(args.retry || 600);      // --retry s: while farming at a gate, retry it after this long anyway
 const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
+if (args.bal) { Object.assign(BAL, JSON.parse(args.bal)); setMastery(); }
 const POLICIES = {
   active:    { check: 30,        online: Infinity, cycle: Infinity },
   idle:      { check: 4 * 3600,  online: Infinity, cycle: Infinity },
@@ -60,15 +65,20 @@ for (const p of chosen) if (!POLICIES[p]) { console.error(`Unknown policy "${p}"
 //   upgrade   share of its scrap one upgrade may cost (1 = spend it all, 0 = never upgrade)
 //   reforge   'arm' (the boss arm) · 'all' (every equipped part, cheapest first) · null
 //   sigFirst  a signature part beats any ordinary part in its slot
+//   smartUp   upgrades the part that helps most against the gate per scrap (else cheapest first)
+//   buildFirst  a building it always upgrades first
+//   bossArm   no loadout sets, but its one set uses the best arm for the boss it's fighting or farming (the
+//             objective strip names the weakness; a player who skips the Outpost still reads it)
 //   stuckUpgrade  seconds stuck at one gate after which it upgrades with all its scrap anyway (a player
 //             who never upgrades still would when nothing else moves); counted as `stuckUps`
 const BOTS = {
-  optimiser: { upgrade: 1,    loadouts: true,  sigFirst: false, retune: true,  reforge: 'arm', build: true,  fuse: true,  greenhouse: true },
-  sig:       { upgrade: 0,    loadouts: true,  sigFirst: true,  retune: false, reforge: 'all', build: false, fuse: false, greenhouse: true, stuckUpgrade: 15 * 60 },
-  casual:    { upgrade: 0.25, loadouts: false, sigFirst: false, retune: false, reforge: null,  build: false, fuse: false, greenhouse: false },
+  optimiser: { upgrade: 1,    smartUp: true, loadouts: true,  sigFirst: false, retune: true,  reforge: 'arm', build: true,  fuse: true,  greenhouse: true },
+  sig:       { upgrade: 1,    smartUp: true, buildFirst: 'workshop', loadouts: true,  sigFirst: true,  retune: true,  reforge: 'all', build: true,  fuse: true,  greenhouse: true, stuckUpgrade: 15 * 60 },
+  casual:    { upgrade: 0.25, loadouts: false, bossArm: true, sigFirst: false, retune: false, reforge: null,  build: false, fuse: false, greenhouse: false },
 };
 const botNames = !args.bot ? ['optimiser'] : args.bot === 'all' ? Object.keys(BOTS) : [args.bot];
 for (const b of botNames) if (!BOTS[b]) { console.error(`Unknown bot "${b}"`); process.exit(1); }
+if (args.botset) for (const b of botNames) Object.assign(BOTS[b], JSON.parse(args.botset));   // --botset '{"loadouts":true}': tweak the chosen bots
 let BOT = BOTS[botNames[0]], botName = botNames[0];
 
 // ---------------- Event hooks (one set, pointed at the current run) ----------------
@@ -157,8 +167,8 @@ function shares(p, k) {
   const total = STEPS.reduce((n, l) => n + Math.log(Math.max(p[l][k], 1e-9)), 0) || 1;
   return Object.fromEntries(STEPS.map(l => [l, Math.log(Math.max(p[l][k], 1e-9)) / total]));
 }
-// The gear the bot fights a gate with (the casual bot has no boss loadout: its farm set).
-const gateGear = stage => (BOT.loadouts ? bestGear(stage) : bestGear(null));
+// The gear the bot fights a gate with (no boss loadout: its farm set; bossArm picks the arm for the gate).
+const gateGear = stage => (BOT.loadouts || BOT.bossArm ? bestGear(stage) : bestGear(null));
 const fx = v => (Math.abs(v - 1) < 0.005 ? '—' : `×${v < 10 ? v.toFixed(2) : v.toFixed(0)}`);
 const pct = v => (Math.abs(v) < 0.005 ? '—' : `${Math.round(v * 100)}%`);
 const powerLine = (p, k) => STEPS.map(l => `${LAYER_NAME[l]} ${fx(p[l][k])}`).join(' · ');
@@ -173,7 +183,7 @@ function gateStep(t) {
   if (!wall) { run.farmT = null; return; }
   const isReady = ready(wall, bestGear(wall));
   if (state.farm) {
-    if (isReady || t - run.farmT >= 600) { sim.travel(wall); run.farmT = null; }
+    if (isReady || t - run.farmT >= RETRY) { sim.travel(wall); run.farmT = null; }
     return;
   }
   if (state.lvl === wall) return;                         // currently retrying
@@ -187,17 +197,24 @@ function gateStep(t) {
 
 // Outpost (plan 4.4): retune the boss arm to the boss's weakness, re-forge it, build, auto-fuse.
 // Runs before upgrades, so gate tools come first and buildings take what's left before upgrades.
-function outpostStep(bossLvl) {
+function outpostStep() {
   if (!OUTPOST || !outpostOpen(state)) return;
+  // Workshop work aims at the gate (the frontier boss), not at a boss it's only farming: retuning for
+  // both would flip the arm back and forth.
+  const bossLvl = zoneOf(state.maxLvl) * 10 + 10;
   state.autoFuse = BOT.fuse ? [1, 2, 3, 4] : [];   // Common → Precursor (Junk is auto-salvaged on drop)
   const boss = ZONES[zoneOf(bossLvl)].boss;
   const hard = (arm, dmg) => { const f = sim.fightEstimate(bossLvl, sim.calcStats({ ...bestGear(null), arm: { ...arm, dmg } })); return f.ttk / Math.min(f.limit, f.survive); };
-  // Retune: only when no owned arm hits the boss's weakness. Pick the weakness if offered, else the
-  // best offer for this boss (or keep the current type).
+  // Retune: only when no arm the bot would use hits the boss's weakness. Never the arm it farms the gate's
+  // farm target with (that would ruin farming); a spare arm instead, if it has one. Pick the weakness if
+  // offered, else the best offer for this boss (or keep the current type).
   let arm = bestGear(bossLvl).arm;
+  const ft = sim.farmTarget(bossLvl), farmArm = ft && stageOf(ft.lvl) === 10 ? bestGear(ft.lvl).arm : null;
+  const spare = slotPool(owned(), 'arm').filter(it => it !== farmArm)
+    .sort((a, b) => hard(a, boss.weak) - hard(b, boss.weak))[0];
   const s0 = state.scrap;
-  if (BOT.retune && arm && !state.retune && !owned().some(it => it.slot === 'arm' && it.dmg === boss.weak) &&
-      sim.retune(arm.id)) {
+  if (BOT.retune && spare && arm && !state.retune && spare.dmg !== boss.weak && hard(spare, boss.weak) < 0.9 * hard(arm, arm.dmg) &&
+      (arm = spare) && sim.retune(arm.id)) {
     run.scrapSpent.retune += s0 - state.scrap;
     const { opts } = state.retune;
     const pickDmg = opts.includes(boss.weak) ? boss.weak : [arm.dmg, ...opts].sort((a, b) => hard(arm, a) - hard(arm, b))[0];
@@ -210,14 +227,15 @@ function outpostStep(bossLvl) {
   const toForge = BOT.reforge === 'arm' ? [arm]
     : BOT.reforge === 'all' ? [...new Set([...Object.values(state.equipped), arm])] : [];
   const cap = reforgeCap(state);
-  for (const it of toForge.filter(it => it && it.lvl < cap).sort((a, b) => reforgeCost(a, cap) - reforgeCost(b, cap))) {
+  // (smartUp bots weigh re-forge against upgrades in spendStep instead)
+  if (!BOT.smartUp) for (const it of toForge.filter(it => it && it.lvl < cap).sort((a, b) => reforgeCost(a, cap) - reforgeCost(b, cap))) {
     const s0 = state.scrap;
     if (sim.reforge(it.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
   }
   // Buildings: lowest level first (Workshop on ties); any not already under construction.
   if (!BOT.build) return;
   const blds =['workshop', 'recycler', ...(HYDRO && hydroOpen(state) ? ['hydro'] : [])];
-  for (const b of blds.sort((a, c) => state.outpost[a] - state.outpost[c])) {
+  for (const b of blds.sort((a, c) => (c === BOT.buildFirst) - (a === BOT.buildFirst) || state.outpost[a] - state.outpost[c])) {
     const s0 = state.scrap;
     if (sim.startBuild(b)) { run.builds++; run.scrapSpent[b === 'hydro' ? 'hydro' : 'build'] += s0 - state.scrap; }
   }
@@ -270,34 +288,75 @@ function graftStep(bossLvl) {
   }
 }
 
+// Spending (smartUp bots): each step buys whatever cuts the gate fight's hardness most per scrap — an
+// upgrade of an equipped part or a re-forge of a part it would fight the gate with — and saves up when the
+// best buy isn't affordable yet. Nothing helps at the gate: the cheapest upgrade (scrap and XP parts).
+function spendStep(t, frontier) {
+  const gate = zoneOf(frontier) * 10 + 10, cap = reforgeCap(state), wl = state.outpost.workshop;
+  const hardness = g => { const f = sim.fightEstimate(gate, sim.calcStats(g)); return f.ttk / Math.min(f.limit, f.survive); };
+  for (let n = 0; n < 200; n++) {
+    const g0 = bestGear(gate), h0 = hardness(g0);
+    const with_ = (it, x) => (g0[it.slot] && g0[it.slot].id === it.id ? hardness({ ...g0, [it.slot]: x }) : h0);
+    const buys = [];
+    if (BOT.upgrade) for (const it of Object.values(state.equipped).filter(Boolean)) {
+      buys.push({ kind: 'upgrade', it, cost: upgradeCost(it), h: with_(it, { ...it, up: it.up + 1 }) });
+    }
+    if (OUTPOST && outpostOpen(state) && BOT.reforge) {
+      const pool = BOT.reforge === 'arm' ? [g0.arm] : Object.values(g0);
+      for (const it of pool.filter(Boolean)) {
+        const why = sim.reforgeBlock(it, cap);
+        if (why === 'max' || why === 'donor') continue;
+        const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap), stats = {};
+        for (const k in it.stats) stats[k] = from[k] ? it.stats[k] * to[k] / from[k] : it.stats[k];
+        buys.push({ kind: 'reforge', it, cost: reforgeCost(it, cap, wl), h: with_(it, { ...it, lvl: cap, stats }) });
+      }
+    }
+    if (!buys.length) return;
+    const val = b => (h0 - b.h) / b.cost;
+    let best = buys.reduce((m, b) => (val(b) > val(m) ? b : m), buys[0]);
+    if (!(val(best) > 0)) best = buys.filter(b => b.kind === 'upgrade').sort((a, b) => a.cost - b.cost)[0];
+    if (!best || best.cost > state.scrap) return;   // save up for it
+    const s0 = state.scrap;
+    if (best.kind === 'upgrade') { sim.upgrade(best.it.slot); run.scrapSpent.upgrade += s0 - state.scrap; }
+    else if (sim.reforge(best.it.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
+    else return;
+  }
+}
+
 function botCheck(t) {
   gateStep(t);
   state.autoSalvage = 1; // auto-salvage Junk
   const onBoss = stageOf(state.lvl) === 10;
   const frontier = state.maxLvl;
 
-  if (!onBoss) {
-    // Farm set: best part per slot by score.
-    const farm = bestGear(null);
+  // Farm set: best part per slot by score (bossArm: the arm for that boss). Kept current on boss
+  // stages too: a bot farming one boss and retrying the next never sees a normal stage. With loadouts it's
+  // worn on normal stages; without, everywhere.
+  // The boss we're about to fight: the one we're standing on, else the farmed one, else the frontier's.
+  const bossLvl = onBoss ? state.lvl : state.farm && stageOf(state.farm) === 10 ? state.farm : zoneOf(frontier) * 10 + 10;
+  const farm = bestGear(null);
+  if (BOT.bossArm && !BOT.loadouts) farm.arm = bestGear(bossLvl).arm;
+  if (!onBoss || !BOT.loadouts) {
     for (const slot in SLOTS) if (farm[slot] && state.equipped[slot] !== farm[slot]) sim.equip(farm[slot].id);
     sim.saveLoadout(0);
-    state.loadouts[0].name = 'Farm';
-    state.loadouts[0].trigger = 'normal';
-  }
-  // Boss set: best arm against the boss we're about to fight (the farmed one, else the frontier's).
-  const bossLvl = state.farm && stageOf(state.farm) === 10 ? state.farm : zoneOf(frontier) * 10 + 10;
+  } else for (const slot in SLOTS) state.loadouts[0].parts[slot] = farm[slot] ? farm[slot].id : null;
+  state.loadouts[0].name = 'Farm';
+  state.loadouts[0].trigger = 'normal';
+  // Boss set: best arm against that boss.
   const arm = bestGear(bossLvl).arm;
   if (BOT.loadouts && arm && arm.id !== state.loadouts[0].parts.arm) {
     state.loadouts[1].parts = { ...state.loadouts[0].parts, arm: arm.id };
     state.loadouts[1].name = 'Boss';
     state.loadouts[1].trigger = 'boss';
   } else sim.clearLoadout(1);
+  // On a boss stage, wear the current boss set (or the farm set if there's none).
+  if (BOT.loadouts && onBoss) sim.applyLoadout(sim.loadoutEmpty(1) ? 0 : 1, true);
 
-  outpostStep(bossLvl);
+  outpostStep();
   greenhouseStep(bossLvl);
 
-  // Upgrades: cheapest first while affordable (the casual bot only while one costs ≤ 25% of its scrap).
-  for (;;) {
+  if (BOT.smartUp) { spendStep(t, frontier); } else for (;;) {
+    // Casual: upgrades cheapest first while one costs ≤ its share of scrap.
     const eq = Object.values(state.equipped).filter(Boolean).sort((a, b) => upgradeCost(a) - upgradeCost(b))[0];
     const stuck = BOT.stuckUpgrade && run.gate && t - run.gate.from >= BOT.stuckUpgrade;
     const share = stuck ? 1 : BOT.upgrade;
@@ -308,8 +367,11 @@ function botCheck(t) {
   }
 
   // Cargo hygiene: drop Commons (unless the Recycler fuses them), then the weakest unprotected parts above 24.
+  // Like a player, it keeps its best arm of each damage type (the next boss may need it).
   if (!state.autoFuse.length) sim.salvageBelow(1);
-  const keep = sim.loadoutIds();
+  const keep = sim.loadoutIds(), bestArm = {};
+  for (const it of owned()) if (it.slot === 'arm' && (!bestArm[it.dmg] || itemScore(it) > itemScore(bestArm[it.dmg]))) bestArm[it.dmg] = it;
+  for (const it of Object.values(bestArm)) keep.add(it.id);
   const extra = state.inv.filter(it => !keep.has(it.id)).sort((a, b) => itemScore(a) - itemScore(b));
   while (state.inv.length > 24 && extra.length) sim.salvage(extra.shift().id);
 
@@ -390,7 +452,7 @@ function simulate(policyName, seed = SEED) {
   record();
   const eq = Object.values(state.equipped).filter(Boolean);
   const drone = { level: state.level, up: Math.round(eq.reduce((n, it) => n + it.up, 0) / (eq.length || 1)), sigs: eq.filter(it => it.sig).length };
-  return { policy: botNames.length > 1 ? `${botName}/${policyName}` : policyName, t, ...run, fused: state.workshop.fused,
+  return { policy: botNames.length > 1 ? `${botName}/${policyName}` : policyName, t, ...run, fused: state.workshop.fused, donors: state.workshop.donors || 0,
     outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone };
 }
 
@@ -416,11 +478,15 @@ if (args.seeds) {
       greenhouse: { greenhouse: false },
       'boss loadout': { loadouts: false },
     };
+    // System dependence (plan 6.6): switching off a system the bot uses should leave it stuck (no finish
+    // within the cap on any seed: ✔). Short of that it should at least cost DEPEND of its median run (·);
+    // less is ✘. Casual is exempt: it uses next to nothing by design.
+    const DEPEND = 10;
     const cap = HOURS * 3600, timeOf = r => (r.finished ? r.t : cap);
     for (const [bn, p] of botNames.flatMap(bn => chosen.map(p => [bn, p]))) {
       BOT = BOTS[bn]; botName = bn;
       const base = seeds.map(s => simulate(p, s)), bt = base.map(timeOf);
-      console.log(`\n${bn} · ${p} knockouts       full run (range)                   not done   vs full bot, per seed (median · worst)`);
+      console.log(`\n${bn} · ${p} knockouts       full run (range)                   not done   vs full bot, per seed (median · worst)${bn === 'casual' ? '' : `   median run (✔ stuck on every seed · ≥ +${DEPEND}% slower ✘ less)`}`);
       console.log(`  ${'(full bot)'.padEnd(14)} ${span(base.filter(r => r.finished).map(r => r.t)).padEnd(34)} ${String(base.length - base.filter(r => r.finished).length).padStart(8)}`);
       for (const [name, ko] of Object.entries(KOS)) {
         // Skip a system this bot doesn't use anyway.
@@ -428,12 +494,15 @@ if (args.seeds) {
         BOT = { ...BOTS[bn], ...ko };
         const rs = seeds.map(s => simulate(p, s)), d = rs.map((r, i) => timeOf(r) - bt[i]);
         const sd = x => `${x < 0 ? '−' : '+'}${fmtTime(Math.abs(x))}`;
-        console.log(`  ${name.padEnd(14)} ${span(rs.filter(r => r.finished).map(r => r.t)).padEnd(34)} ${String(rs.length - rs.filter(r => r.finished).length).padStart(8)}   ${sd(med(d))} · ${sd(Math.max(...d))}`);
+        const share = Math.round((med(rs.map(timeOf)) / med(bt) - 1) * 100);
+        const stuck = rs.filter(r => !r.finished).length;
+        const dep = bn === 'casual' ? '' : `   ${share >= 0 ? '+' : ''}${share}% ${stuck === rs.length ? '✔' : share >= DEPEND ? '·' : '✘'}`;
+        console.log(`  ${name.padEnd(14)} ${span(rs.filter(r => r.finished).map(r => r.t)).padEnd(34)} ${String(rs.length - rs.filter(r => r.finished).length).padStart(8)}   ${sd(med(d))} · ${sd(Math.max(...d))}${dep}`);
       }
     }
     process.exit(0);
   }
-  const medRun = {};
+  const medRun = {}, notDone = {};
   for (const [bn, p] of botNames.flatMap(bn => chosen.map(p => [bn, p]))) {
     BOT = BOTS[bn]; botName = bn;
     const rs = seeds.map(s => simulate(p, s));
@@ -441,7 +510,7 @@ if (args.seeds) {
     const longest = rs.map(r => r.gates.reduce((m, g) => Math.max(m, g.dur), 0) / (r.finished ? r.t : HOURS * 3600));
     const zone = z => span(rs.map(r => r.milestones[z]).filter(x => x != null));
     console.log(`\n${bn} · ${p}: full run ${span(done.map(r => r.t))}${done.length < rs.length ? `, ${rs.length - done.length} not done` : ''}`);
-    console.log(`  at the end: level ${med(rs.map(r => r.end.level))} · upgrades +${med(rs.map(r => r.end.up))} per part · ${med(rs.map(r => r.end.sigs))}/5 signature parts equipped · ${med(rs.map(r => r.reforges))} re-forges · ${med(rs.map(r => r.builds))} builds · ${med(rs.map(r => r.fused))} fusions`);
+    console.log(`  at the end: level ${med(rs.map(r => r.end.level))} · upgrades +${med(rs.map(r => r.end.up))} per part · ${med(rs.map(r => r.end.sigs))}/5 signature parts equipped · ${med(rs.map(r => r.reforges))} re-forges (${med(rs.map(r => r.donors))} donors) · ${med(rs.map(r => r.retunes))} retunes · ${med(rs.map(r => r.builds))} builds (W${med(rs.map(r => r.outpost.workshop))}) · ${med(rs.map(r => r.fused))} fusions`);
     if (BOT.stuckUpgrade) console.log(`  had to upgrade when stuck: ${rs.filter(r => r.stuckGates).length}/${rs.length} runs, ${rs.reduce((n, r) => n + r.stuckGates, 0)} gates, ${rs.reduce((n, r) => n + r.stuckUps, 0)} upgrades`);
     console.log(`  zones: ${ZONES.map((zz, i) => `${zz.name} ${zone(i + 1)}`).join(' · ')}`);
     console.log(`  gates ${gates.length} · levels alone ${gates.filter(g => g.levelsAlone).length} · Outpost alone ${gates.filter(g => g.outpostAlone).length} · Hydroponics alone ${gates.filter(g => g.hydroAlone).length} · longest gate ≤ ${Math.round(Math.max(...longest) * 100)}% (median ${Math.round(med(longest) * 100)}%)`);
@@ -466,18 +535,21 @@ if (args.seeds) {
     if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
     console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
     (medRun[p] ||= {})[bn] = med(rs.map(r => (r.finished ? r.t : HOURS * 3600)));
+    (notDone[p] ||= {})[bn] = rs.length - done.length;
   }
-  // Playstyle parity (plan 6.6): no playstyle should be behind. Median run per bot (not done = the cap),
-  // and how much slower each is than the fastest. Target: every bot within PARITY of the fastest (sig may
-  // be the fastest, as long as it earns it by using more systems).
+  // Playstyle parity (plan 6.6): the routes that use the systems (optimiser, sig) finish within PARITY of
+  // each other. Casual skips the Outpost and the greenhouse, so it gets stuck (plan 6.6: you only finish by
+  // using the systems). Median run per bot; not done = the cap.
   const PARITY = 30;
   if (botNames.length > 1) {
-    console.log(`\n=== Playstyle parity (median run; not done counts as ${HOURS}h; target: all within ${PARITY}%) ===`);
+    console.log(`\n=== Playstyle parity (median run; not done counts as ${HOURS}h; target: optimiser and sig within ${PARITY}%, casual stuck: it skips the Outpost) ===`);
     for (const p of chosen) {
-      const m = medRun[p], best = Math.min(...Object.values(m)), worst = Math.max(...Object.values(m));
-      const gap = (x, y) => Math.round((Math.max(x, y) / Math.min(x, y) - 1) * 100);
+      const m = medRun[p], sys = Object.entries(m).filter(([bn]) => bn !== 'casual').map(([, t]) => t);
+      const best = Math.min(...Object.values(m)), gap = (x, y) => Math.round((Math.max(x, y) / Math.min(x, y) - 1) * 100);
+      const spread = sys.length > 1 ? gap(Math.max(...sys), Math.min(...sys)) : 0;
+      const cas = 'casual' in m ? `  ·  casual ${notDone[p].casual === seeds.length ? 'stuck ✔' : `finishes on ${seeds.length - notDone[p].casual} seed${seeds.length - notDone[p].casual > 1 ? 's' : ''} ✘`}` : '';
       console.log(`${p}: ${Object.entries(m).map(([bn, t]) => `${bn} ${fmtTime(t)}${t > best ? ` (+${gap(t, best)}%)` : ''}`).join(' · ')}` +
-        `  →  spread ${gap(worst, best)}% ${gap(worst, best) <= PARITY ? '✔' : '✘'}`);
+        `  →  systems spread ${spread}% ${spread <= PARITY ? '✔' : '✘'}${cas}`);
     }
   }
   process.exit(0);

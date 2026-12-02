@@ -5,11 +5,11 @@ import {
   DMG, RARITIES, SLOTS, ARM_NAMES, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, OFFLINE_CAP,
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
-  droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, MASTERY_NAMES, masteryTier,
+  droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, BUILDINGS, BUILD_TIME, buildCost, buildCap,
-  fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups,
-  HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_GO, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
+  storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, needsDonor, donorOk, BUILDINGS, BUILD_TIME, buildCost, buildCap,
+  fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups, affixSpd,
+  BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
   VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK,
@@ -52,14 +52,21 @@ export function makeItem(lvl, slot, tier = 0, { minR = 0, ilvl = 0 } = {}) {
   const tot = pool.reduce((a, p) => a + p.chance, 0);
   const kind = pool[rollIndex(pool.map(p => p.chance / tot))];
   const r = Math.max(minR, rollIndex(table.rarities));
-  return rollPart(kind.slot, r, partLevel(lvl) + ilvl, kind.dmg);
+  return rollPart(kind.slot, r, partLevel(lvl, tier) + ilvl, kind.dmg);
 }
 // A fresh random part of a known slot, rarity, item level and (arms) damage type: rolled stats and name.
+// Military+ parts get their extra Atk Speed line (plan 6.6) on top of the slot's stats.
+function addAffix(stats, r) {
+  const a = affixSpd(r);
+  if (a) stats.spd = (stats.spd || 0) + a;
+  return stats;
+}
 function rollPart(slot, r, il, dmg) {
   const rar = RARITIES[r];
   const base = SLOTS[slot].stats(il);
   const stats = {};
   for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
+  addAffix(stats, r);
   const item = { id: state.nextId++, slot, r, lvl: il, up: 0, stats };
   let noun;
   if (dmg) {
@@ -76,6 +83,7 @@ function makeFixedItem(def, lvl, ilvl = 0) {
   const base = SLOTS[def.slot].stats(il);
   const stats = {};
   for (const k in base) stats[k] = base[k] * RARITIES[def.r].mult;
+  addAffix(stats, def.r);
   const item = { id: state.nextId++, slot: def.slot, r: def.r, lvl: il, up: 0, stats, name: def.name };
   if (def.dmg) item.dmg = def.dmg;
   return item;
@@ -85,10 +93,11 @@ function makeFixedItem(def, lvl, ilvl = 0) {
 export function makeSignature(key, lvl, tier = 0) {
   const sig = SIGNATURES[key];
   const r = Math.max(SIG_MIN_RARITY, rollIndex(lootTable(lvl, tier).rarities));
-  const il = partLevel(lvl);
+  const il = partLevel(lvl, tier);
   const base = SLOTS[sig.slot].stats(il);
   const stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[r].mult * SIG_STAT_MULT * rand(0.9, 1.1);
+  for (const k in base) stats[k] = base[k] * RARITIES[r].mult * SIG_STAT_MULT * BAL.sigMult * rand(0.9, 1.1);
+  addAffix(stats, r);
   const item = { id: state.nextId++, slot: sig.slot, r, lvl: il, up: 0, stats, sig: key, name: sig.name };
   if (sig.dmg) item.dmg = sig.dmg;
   state.sigsFound[key] = (state.sigsFound[key] || 0) + 1;   // the loot table previews found ones
@@ -162,17 +171,21 @@ export function makeEnemy(lvl, avg = false, foe = null) {
 // softer so Zone 1 keeps its ~7 min; later bosses are tougher so each gate needs real farming (plan 4.4).
 export const BOSS_HP = 11;
 export const FIRST_BOSS_HP = 8;
-export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP);
+export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP * BAL.bossHp);
 
 export function hitDamage(s, e) {
   let mult = 1, tag = '';
   const p = s.perks || {};
-  if (s.dmgType === e.weak) { mult = 1.5 * (1 + (p.weakDmg || 0) / 100); tag = 'weak'; }
+  if (s.dmgType === e.weak) { mult = BAL.weakMult * (1 + (p.weakDmg || 0) / 100); tag = 'weak'; }
   else if (s.dmgType === e.resist) { mult = 0.6; tag = 'resist'; }
+  // Armoured bosses (plan 6.6): only their weakness gets through properly.
+  if (e.armor && s.dmgType !== e.weak) { mult *= BAL.armor; tag = 'resist'; }
   if (e.boss && p.bossDmg) mult *= 1 + p.bossDmg / 100;
   if (p.rust && e.rust) mult *= 1 + p.rust * e.rust / 100;
   return { dmg: Math.max(s.atk * 0.2, s.atk - e.def) * mult, tag };
 }
+// HP per second a self-repairing boss gets back with `rust` stacks on it.
+export const repairRate = (e, rust) => (e.repair ? e.maxHp * BAL.repair * Math.max(0, 1 - rust / RUST_STACKS) : 0);
 export const takenDamage = (s, e) =>
   Math.max(e.atk * 0.15, e.atk - s.def) * (1 - ((s.perks && s.perks.dmgTaken) || 0) / 100);
 
@@ -196,12 +209,16 @@ export function fightEstimate(lvl, s = calcStats()) {
     const rust = 1 + (pk.rust || 0) * RUST_STACKS * 0.7 / 100;
     const haste = 1 + ((pk.critHaste || 0) / 100) * (1 - Math.pow(1 - crit, HASTE_TIME / s.interval));
     const dps = hit * rust * haste * (1 + crit * (s.critMult - 1)) * (1 + (pk.chain || 0) / 100) / s.interval;
-    const ttk = e.maxHp / dps;
+    // Self-repair (Root Process): rust stacks shut it down, so with Rust Moss it's about gone after the first hits.
+    const fix = repairRate(e, pk.rust ? RUST_STACKS : 0);
+    const ttk = dps > fix ? e.maxHp / (dps - fix) : Infinity;
     const netIn = takenDamage(s, e) / e.interval - s.regen;
     // A normal stage is KILLS_PER_STAGE fights back to back with little time to regen, so the drone
-    // has to last the whole stage: its HP is shared across those fights.
+    // has to last the whole stage: its HP is shared across those fights. Heal on kill (Sewer Lotus)
+    // tops it up after each kill, so on normal stages it counts as that much extra HP per fight.
     const fights = e.boss ? 1 : KILLS_PER_STAGE;
-    const survive = netIn > 0 ? s.hp / netIn / fights : Infinity;
+    const heal = e.boss ? 0 : s.hp * (pk.healKill || 0) / 100;
+    const survive = netIn > 0 ? (s.hp + heal * fights) / netIn / fights : Infinity;
     const limit = e.boss ? s.bossTime : Infinity;
     const r = { ttk, survive, limit, ok: ttk < survive && ttk < limit, boss: e.boss };
     if (!worst || r.ttk / Math.min(r.survive, r.limit) > worst.ttk / Math.min(worst.survive, worst.limit)) worst = r;
@@ -245,6 +262,7 @@ export function tick(dt) {
     e.timeLeft -= dt;
     if (e.timeLeft <= 0) return bossEscaped(e);
   }
+  if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + repairRate(e, e.rust || 0) * dt);
   e.timer += dt;
   if (e.timer >= e.interval) {
     e.timer -= e.interval;
@@ -283,7 +301,7 @@ function playerAttack(s, e) {
 
 function onKill(s, e) {
   const xp = killXp(e.lvl, e.boss) * (1 + s.xp / 100);
-  const scrap = killScrap(e.lvl, e.boss) * (1 + s.scrap / 100);
+  const scrap = killScrap(e.lvl, e.boss) * BAL.scrapGain * (1 + s.scrap / 100);
   state.scrap += scrap;
   state.totalKills++;
   let tier = 0;
@@ -302,6 +320,7 @@ function onKill(s, e) {
       // The Leviathan was guarding a seed: the first one, and the Outpost's greenhouse opens with it.
       addSeed(FIRST_SEED);
       log(`🌱 A <b>${SEEDS[FIRST_SEED].icon} ${SEEDS[FIRST_SEED].name} seed</b>! <b>Hydroponics</b> is open at the Outpost — keep the last plants alive.`, 'big');
+      eliteSeedsAtOpen();
     }
     if (first && z === VAULT_ZONE) openVault();
   }
@@ -311,6 +330,8 @@ function onKill(s, e) {
     firstElite = !state.elites[z];
     state.elites[z] = (state.elites[z] || 0) + 1;
     if (firstElite) log(`★ <b>${e.name}</b> defeated! Its weakness, ${DMG[e.weak].icon} ${DMG[e.weak].name}, is ${b.icon} ${b.name}'s too.`, 'big');
+    // Plan 6.6: the first elite kill of each zone with the greenhouse open always drops that zone's seed.
+    if (hydroOpen(state) && !state.hydro.eliteSeeds.includes(z)) { state.hydro.eliteSeeds.push(z); dropSeed(seedOfZone(z)); }
   }
   emit('kill', e);
   gainXp(xp);
@@ -330,7 +351,7 @@ function onKill(s, e) {
   state.kills++;
   if (state.kills >= (e.boss ? 1 : KILLS_PER_STAGE)) stageCleared(e);
   rt.enemy = null;
-  rt.spawnT = e.boss && state.farm === e.lvl ? BOSS_RESPAWN : TRAVEL_TIME;
+  rt.spawnT = (e.boss && state.farm === e.lvl ? BOSS_RESPAWN : TRAVEL_TIME) * BAL.pace;
 }
 
 function stageCleared(e) {
@@ -357,7 +378,8 @@ function recordFailure(lvl) {
   else state.wall = { lvl, fails: 1 };
   if (bossPaused() && state.wall.fails === WALL_FAILS) {
     const b = ZONES[zoneOf(lvl)].boss;
-    log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`, 'bad');
+    log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`
+      + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : ''), 'bad');
   }
 }
 // The stage the player keeps failing at, or null.
@@ -385,7 +407,7 @@ function bossEscaped(e) {
     state.bossEscapes++;
     emit('escape', e);
     rt.enemy = null;
-    rt.spawnT = BOSS_RESPAWN;
+    rt.spawnT = BOSS_RESPAWN * BAL.pace;
     return;
   }
   log(`⏱️ <b>${e.name}</b> got away! Falling back to regroup.`, 'bad');
@@ -393,7 +415,7 @@ function bossEscaped(e) {
   recordFailure(e.lvl);
   emit('escape', e);
   rt.enemy = null;
-  rt.spawnT = TRAVEL_TIME;
+  rt.spawnT = TRAVEL_TIME * BAL.pace;
   state.kills = 0;
   if (state.lvl > 1) state.lvl--;
   fullHp();
@@ -655,6 +677,9 @@ export function retune(id) {
   if (state.scrap < c) return false;
   state.scrap -= c;
   const pool = Object.keys(DMG).filter(t => t !== it.dmg), opts = [];
+  // BAL.retuneWeak: the frontier boss's weakness is always offered (retune is the sure way to a weak arm).
+  const want = ZONES[zoneOf(state.maxLvl)].boss.weak;
+  if (BAL.retuneWeak && pool.includes(want)) opts.push(pool.splice(pool.indexOf(want), 1)[0]);
   while (opts.length < retuneOffers(state.outpost.workshop) && pool.length) opts.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
   state.retune = { id, opts };
   return true;
@@ -678,20 +703,35 @@ export function chooseRetune(dmg) {
   emit('retune', it);
 }
 
+// Re-forge donor (plan 6.6): the cargo part a re-forge to `cap` would melt down, or null if it needs
+// none. The weakest fitting part, never one saved in a loadout or waiting on a retune; grafted parts last.
+export function forgeDonor(it, cap = reforgeCap(state)) {
+  if (!it || !needsDonor(cap)) return null;
+  const keep = fuseProtected();
+  return state.inv.filter(d => donorOk(it, d) && !keep.has(d.id))
+    .sort((a, b) => !!a.graft - !!b.graft || a.r - b.r || itemScore(a) - itemScore(b))[0] || null;
+}
+// Can this part be re-forged now? Returns why not ('max', 'scrap', 'donor'), or '' if it can.
+export function reforgeBlock(it, cap = reforgeCap(state)) {
+  if (!it || it.lvl >= cap) return 'max';
+  if (state.scrap < reforgeCost(it, cap, state.outpost.workshop)) return 'scrap';
+  if (needsDonor(cap) && !forgeDonor(it, cap)) return 'donor';
+  return '';
+}
 // Re-forge: raise the item level to reforgeCap, scaling every stat like a fresh drop of that level.
-// Rarity, roll quality, upgrades and perks stay.
+// Rarity, roll quality, upgrades and perks stay. Above FORGE_DONOR_LVL it also melts down a donor part.
 export function reforge(id) {
   const it = ownedPart(id), cap = reforgeCap(state);
-  if (!it || it.lvl >= cap) return false;
-  const c = reforgeCost(it, cap, state.outpost.workshop);
-  if (state.scrap < c) return false;
+  if (reforgeBlock(it, cap)) return false;
+  const c = reforgeCost(it, cap, state.outpost.workshop), donor = forgeDonor(it, cap);
   state.scrap -= c;
+  if (donor) { state.inv = state.inv.filter(d => d !== donor); state.workshop.donors = (state.workshop.donors || 0) + 1; }
   const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap);
   for (const k in it.stats) if (from[k]) it.stats[k] *= to[k] / from[k];
   const old = it.lvl;
   it.lvl = cap;
   state.workshop.reforges++;
-  log(`🛠️ Re-forged ${it.name}: L${old} → <b>L${cap}</b>`);
+  log(`🛠️ Re-forged ${it.name}: L${old} → <b>L${cap}</b>${donor ? ` <span class="muted">(melted down ${donor.name})</span>` : ''}`);
   emit('reforge', it);
   return true;
 }
@@ -708,7 +748,7 @@ export function fuseProtected() {
 // Can these cargo ids fuse? FUSE_COUNT distinct fusable parts of one slot and rarity.
 export function fuseCheck(ids) {
   const items = [...new Set(ids)].map(id => state.inv.find(it => it.id === id)).filter(Boolean);
-  if (items.length !== FUSE_COUNT || !items.every(fusable)) return null;
+  if (items.length !== FUSE_COUNT || !items.every(it => fusable(it, state.outpost.recycler))) return null;
   if (items.some(it => it.slot !== items[0].slot || it.r !== items[0].r)) return null;
   if (state.retune && items.some(it => it.id === state.retune.id)) return null;
   return items;
@@ -776,11 +816,21 @@ export function buildTick(dt) {
 //  Hydroponics (plan 5)
 // ============================================================
 // Troughs hold { sp, age } (seconds grown). Growth counts in tick() and in offlineProgress, uncapped, like
-// construction. A ripe plant left until SEED_GO × its grow time goes to seed: +1 seed, back to a sprout.
+// construction. A ripe plant waits until it's harvested (plan 6.6): nothing is lost while you're away.
 export function addSeed(sp, n = 1) {
   const h = state.hydro;
   h.seeds[sp] = (h.seeds[sp] || 0) + n;
   if (!h.found.includes(sp)) h.found.push(sp);
+}
+// The greenhouse just opened: zones whose elite is already beaten give their seed now (the Rust Moss),
+// as their first elite kill would have with the greenhouse open.
+function eliteSeedsAtOpen() {
+  const h = state.hydro;
+  for (let z = 0; z < ZONES.length; z++) {
+    if (!(state.elites[z] > 0) || h.eliteSeeds.includes(z)) continue;
+    h.eliteSeeds.push(z);
+    if (seedOfZone(z) !== FIRST_SEED) dropSeed(seedOfZone(z));
+  }
 }
 // A seed dropped in battle. A species never seen before gets a big line.
 export function dropSeed(sp) {
@@ -802,24 +852,19 @@ export function graft(id, sp) {
   emit('graft', it, sp);
   return true;
 }
-// Returns how many plants went to seed (each cycle counts).
-// `age` counts grown seconds: the Hydroponics grow-lights make it run faster than the clock.
-export function hydroTick(dt, quiet = false) {
-  let seeded = 0;
+// Returns how many plants became ripe.
+// `age` counts grown seconds: the Hydroponics grow-lights make it run faster than the clock. It stops at ripe.
+export function hydroTick(dt) {
+  let ripened = 0;
   const speed = growSpeed(state.outpost.hydro);
   for (const t of state.hydro.troughs) {
     if (!t) continue;
-    t.age += dt * speed;
-    const cycle = SEEDS[t.sp].grow * SEED_GO;
-    if (t.age < cycle) continue;
-    const n = Math.floor(t.age / cycle);
-    t.age -= n * cycle;
-    delete t.fed; delete t.pollen;   // a new planting: the packs are used up
-    addSeed(t.sp, n);
-    seeded += n;
-    if (!quiet) log(`🌾 Your ${SEEDS[t.sp].icon} <b>${SEEDS[t.sp].name}</b> went to seed: +${n} seed${n > 1 ? 's' : ''}, and it starts again.`);
+    const grow = SEEDS[t.sp].grow;
+    if (t.age >= grow) continue;
+    t.age = Math.min(grow, t.age + dt * speed);
+    if (t.age >= grow) ripened++;
   }
-  return seeded;
+  return ripened;
 }
 export function plantSeed(i, sp) {
   const h = state.hydro;
@@ -902,7 +947,7 @@ export function autoFuse() {
   if (!state.autoFuse.length) return 0;
   let n = 0;
   for (;;) {
-    const g = fuseGroups(state.inv, fuseProtected()).find(g => state.autoFuse.includes(g.r));
+    const g = fuseGroups(state.inv, fuseProtected(), state.outpost.recycler).find(g => state.autoFuse.includes(g.r));
     if (!g) return n;
     const ids = g.items.sort((a, b) => itemScore(a) - itemScore(b)).slice(0, FUSE_COUNT).map(it => it.id);
     if (!fuse(ids, true)) return n;
@@ -913,7 +958,7 @@ export function autoFuse() {
 // weakest others. Parts outside loadouts first.
 export function fuseSuggest(slot, r) {
   const prot = fuseProtected();
-  const pool = state.inv.filter(it => it.slot === slot && it.r === r && fusable(it) && !(state.retune && state.retune.id === it.id))
+  const pool = state.inv.filter(it => it.slot === slot && it.r === r && fusable(it, state.outpost.recycler) && !(state.retune && state.retune.id === it.id))
     .sort((a, b) => prot.has(a.id) - prot.has(b.id) || itemScore(a) - itemScore(b));
   if (pool.length < FUSE_COUNT) return [];
   const top = pool.reduce((m, it) => (it.lvl > m.lvl ? it : m), pool[0]);
@@ -993,9 +1038,9 @@ export function offlineProgress(now = Date.now()) {
   // Construction runs on real time, uncapped (the 8 h cap is for loot).
   const done = buildTick(Math.max(0, (now - state.lastSave) / 1000));
   const built = done.length ? done : null;
-  // Plants grow on real time too.
-  const seeded = hydroTick(Math.max(0, (now - state.lastSave) / 1000), true);
-  const hydro = seeded || ripePlants() ? { ripe: ripePlants(), seeded } : null;
+  // Plants grow on real time too, and wait once ripe.
+  hydroTick(Math.max(0, (now - state.lastSave) / 1000));
+  const hydro = ripePlants() ? { ripe: ripePlants() } : null;
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
   if (elapsed < 60) return null;
   const s = calcStats();
@@ -1005,9 +1050,9 @@ export function offlineProgress(now = Date.now()) {
   if (f && stageOf(f) === 10 && isCleared(f) && fightEstimate(f, s).ok) { lvl = f; boss = true; }
   const est = fightEstimate(lvl, s);
   if (!est.ok) return null;
-  const kills = Math.floor(elapsed / (est.ttk + (boss ? BOSS_RESPAWN : TRAVEL_TIME)) * OFFLINE_RATE);
+  const kills = Math.floor(elapsed / (est.ttk + (boss ? BOSS_RESPAWN : TRAVEL_TIME) * BAL.pace) * OFFLINE_RATE);
   if (!kills) return null;
-  const scrap = kills * killScrap(lvl, boss) * (1 + s.scrap / 100);
+  const scrap = kills * killScrap(lvl, boss) * BAL.scrapGain * (1 + s.scrap / 100);
   let seeds = null;
   if (hydroOpen(state)) {
     const exp = kills * (boss ? SEED_DROP.boss : SEED_DROP.normal), n = Math.floor(exp) + (rng() < exp % 1 ? 1 : 0);

@@ -4,7 +4,7 @@
 // Scene viewBox 1000×560. Prototype: prototypes/greenhouse.html. Animation classes are prefixed `gh-`.
 
 import { droneSVG } from './art.js';
-import { SEEDS, BASE_SEEDS, plantStage, plantProgress, SEED_GO, troughNB, crossOdds, gridOfCount, canCross, hybridOf, isHybrid, isVault, HYBRID_COLOR } from './data.js';
+import { SEEDS, BASE_SEEDS, plantStage, plantProgress, troughNB, crossOdds, gridOfCount, canCross, hybridOf, isHybrid, isVault, HYBRID_COLOR } from './data.js';
 
 const OL = '#14181d';
 const f = n => +(+n).toFixed(1);
@@ -319,7 +319,6 @@ function trough(i, t, sel, grew, P) {
     : [-100, -60, -14, 30, 84, 112].map((x, k) => `<ellipse cx="${x}" cy="${-64 + (k % 2) * 3}" rx="5" ry="2" fill="#1e0f19" opacity=".5"/>`).join('');
   if (t) s += `<g transform="translate(0 -62) scale(1.35)"${P.r ? ' pointer-events="none"' : ''}><g class="${grew ? 'gh-grow' : ''}">${plantSVG(t.sp, st, i)}</g></g>`;
   else s += `<g transform="translate(0 -64)">${frame('M-6 0 V-34', 3, '#90592e')}<rect x="-22" y="-52" width="44" height="20" rx="3" fill="#e0a868" stroke="${OL}" stroke-width="2.5"/><text x="0" y="-38" text-anchor="middle" font-family="Russo One, sans-serif" font-size="12" fill="#4a2a12">+ SEED</text></g>`;
-  if (t && plantProgress(t) >= (1 + SEED_GO) / 2) s += [[-40, -140], [34, -120], [2, -176]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="7" fill="#8a5a2a" stroke="${OL}" stroke-width="2"/>`).join('');
   s += `<rect x="-142" y="-60" width="284" height="60" rx="5" fill="url(#${rust ? 'ghRustF' : 'ghSteelF'})" stroke="${OL}" stroke-width="4"/>`;
   for (let x = -126; x < 140; x += 16) s += `<line x1="${x}" y1="-52" x2="${x}" y2="-6" stroke="${OL}" stroke-opacity=".18" stroke-width="2"/>`;
   s += `<rect x="-146" y="-66" width="292" height="10" rx="3" fill="url(#ghSteelT)" stroke="${OL}" stroke-width="3"/>`;

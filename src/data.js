@@ -107,7 +107,7 @@ export const ZONES = [
       { name: 'Mall-Cop Bot', icon: '👮', weak: 'signal', resist: 'electric' },
     ],
     elite: { name: 'Mall-Cop Sergeant', art: 'Mall-Cop Bot' },
-    boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal' },
+    boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal', armor: true },
     loot: { slots: { utility: 25, sensor: 25, arm: 20, chassis: 15, core: 15 }, arms: { thermal: 35, kinetic: 35, signal: 30 } },
     bossLoot: { slots: { arm: 40, utility: 20, sensor: 20, chassis: 10, core: 10 }, arms: { signal: 60, thermal: 25, kinetic: 15 } },
     roller: { kind: 'cart', name: 'Runaway Cart' },
@@ -119,7 +119,7 @@ export const ZONES = [
       { name: 'Fan Swarm', icon: '🌀', weak: 'corrosive' },
     ],
     elite: { name: 'Fork Bomb', art: 'Daemon' },
-    boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric' },
+    boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric', armor: true, repair: true },
     loot: { slots: { sensor: 25, core: 25, arm: 20, utility: 15, chassis: 15 }, arms: { signal: 40, electric: 40, thermal: 20 } },
     bossLoot: { slots: { arm: 40, sensor: 20, core: 20, chassis: 10, utility: 10 }, arms: { signal: 50, corrosive: 25, electric: 25 } },
     roller: { kind: 'reel', name: 'Data Tape Reel' },
@@ -131,7 +131,7 @@ export const ZONES = [
       { name: 'Geiger Hound', icon: '🐕', weak: 'kinetic' },
     ],
     elite: { name: 'Geiger Alpha', art: 'Geiger Hound' },
-    boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal' },
+    boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal', armor: true },
     loot: { slots: { chassis: 30, core: 25, arm: 20, sensor: 15, utility: 10 }, arms: { corrosive: 40, thermal: 30, kinetic: 30 } },
     bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
     roller: { kind: 'drum', name: 'Waste Drum' },
@@ -161,17 +161,44 @@ export function eliteOf(z) {
 }
 
 // ---- Balance formulas ----
+// Tuning knobs (plan 6.6). The balance sim's --bal '{"xpGrowth":1.25}' overrides them for a sweep.
+//   xpGrowth       XP needed per drone level (×)        enemyHpGrowth  enemy HP per stage (×)
+//   upgradeGrowth  upgrade cost per +1 (×)               sigChance      signature drop chance (× SIG_CHANCE)
+//   masteryIlvl    boss drop item levels per mastery tier  masteryKills  boss kills per tier (× MASTERY, tier 1 stays 1)
+//   bossHp         boss HP (× BOSS_HP in sim.js; not the first boss)
+//   pace           pause between fights (× TRAVEL_TIME, BOSS_RESPAWN)
+//   forgeBase, forgeExp  re-forge cost: base × (levels gained) ^ exp
+//   upStep         stats per upgrade level (+)          graft          graft perk strength (×)
+//   retuneBase     retune base cost                     sigMult        signature part stats (× SIG_STAT_MULT)
+//   scrapGain      scrap per kill (×; income only, prices stay)
+//   masteryRar     boss rarity boost per mastery tier
+//   bossIlvl       boss drops above their stage
+//   buildKills     building cost in kills of the n-th boss   fuseIlvl  Recycler item levels per level   bossAlign  boss arm bias (1 as listed, 0 even)
+// Gates (plan 6.6: you only get through by using every system):
+//   dropLag   drops trail their stage, so re-forge is the way past it   forgeLag  re-forge reach below the furthest stage (Workshop levels make it up)
+//   dropTopR, highDrop  drops above rarity dropTopR are this much rarer (×); fusing is the way up
+//   fuseTop   highest rarity fusing makes with no Recycler (+1 per Recycler level)   affix  × RARITY_SPD (Military+ Atk Speed line)
+//   rarity    how fast drop rarity improves through the zones and on bosses
+//   weakDrops arms of the type the boss ahead is weak to drop × this often   retuneWeak  1: retune always offers the frontier boss's weakness
+//   weakMult  weakness damage (×)   armor  armoured bosses take × this from any type but their weakness
+//   repair    Root Process repairs this share of its max HP per second; each rust stack cuts it by 1/RUST_STACKS
+export const BAL = { xpGrowth: 1.2, enemyHpGrowth: 1.19, upgradeGrowth: 1.45, sigChance: 1, masteryIlvl: 0, masteryKills: 10, bossHp: 1.5, pace: 1, forgeBase: 12, forgeExp: 0.5, upStep: 0.1, graft: 2, retuneBase: 10, sigMult: 1, scrapGain: 1, masteryRar: 0.35, dropLag: 10, bossIlvl: 2, buildKills: 10, fuseIlvl: 1, bossAlign: 0.4, fuseBase: 0, weakDrops: 0.05, rarity: 0.5, weakMult: 1.5, retuneWeak: 1, dropTopR: 2, highDrop: 0.01, fuseTop: 2, affix: 1, armor: 0.05, repair: 2, forgeLag: 0 };
+// Boss gates (plan 6.6): how to get past an armoured or self-repairing boss, shown at the wall and in the wiki.
+export const BOSS_GATE = {
+  armor: 'retune an arm to its weakness at the 🛠️ Workshop',
+  repair: 'graft 🌿 Rust Moss onto a part: rust stops the repairs',
+};
 // Drone base stats per level. Kept well below enemy growth so gates need better parts, not levels.
 export const droneHp = L => 50 * Math.pow(1.05, L - 1);
 export const droneAtk = L => 6 * Math.pow(1.05, L - 1);
-export const enemyHp = l => 18 * Math.pow(1.19, l - 1);
+export const enemyHp = l => 18 * Math.pow(BAL.enemyHpGrowth, l - 1);
 export const enemyAtk = l => 3.5 * Math.pow(1.16, l - 1);
 const rewardMult = (lvl, boss, bossMult) => boss ? bossMult : isElite(lvl) ? ELITE_REWARD : 1;
 export const killXp = (lvl, boss) => 3 * Math.pow(1.14, lvl - 1) * rewardMult(lvl, boss, 5);
 export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * rewardMult(lvl, boss, 8);
-export const xpNeeded = level => 15 * Math.pow(1.2, level - 1);
+export const xpNeeded = level => 15 * Math.pow(BAL.xpGrowth, level - 1);
 export const salvageValue = it => 3 * Math.pow(1.13, it.lvl - 1) * Math.pow(it.r + 1, 1.5) * (1 + it.up * 0.5);
-export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(1.45, it.up);
+export const upgradeCost = it => 8 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(BAL.upgradeGrowth, it.up);
 
 // ---- Outpost: Workshop (plan 4.1) ----
 // Scrap buys better choices about parts, never raw stats. Opens with the first boss kill.
@@ -180,15 +207,20 @@ export const outpostOpen = s => (s.mastery[0] || 0) > 0;
 // types (never the current one); the player picks one or keeps the current type. Each retune of the
 // same part costs more. `wl` (Workshop level, plan 4.3) discounts both Workshop tools.
 export const RETUNE_GROWTH = 1.5;
-export const retuneCost = (it, wl = 0) => 25 * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(RETUNE_GROWTH, it.rt || 0) * toolDiscount(wl);
-// Re-forge: raise a part's item level to the best one the player can already get: the furthest stage
-// reached, or a beaten boss's drop level (BOSS_ILVL above its stage). Never past it, so no gate skips.
-export function reforgeCap(s) {
-  let cap = s.maxLvl;
-  for (let z = 0; z < ZONES.length; z++) if ((s.mastery[z] || 0) > 0) cap = Math.max(cap, partLevel(z * 10 + 10));
-  return cap;
-}
-export const reforgeCost = (it, cap, wl = 0) => 12 * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.sqrt(Math.max(0, cap - it.lvl)) * toolDiscount(wl);
+export const retuneCost = (it, wl = 0) => BAL.retuneBase * Math.pow(1.13, it.lvl - 1) * (it.r + 1) * Math.pow(RETUNE_GROWTH, it.rt || 0) * toolDiscount(wl);
+// Re-forge (plan 6.6): raise a part's item level up to the furthest stage reached plus the Workshop's
+// level (FORGE_PER_WL per level). It lags a boss's drop level (BAL.bossIlvl above its stage) until the Workshop
+// is built up, so farming boss drops still pays and the Workshop is a building you need.
+export const FORGE_PER_WL = 2;
+export const reforgeCap = s => Math.max(1, s.maxLvl - BAL.forgeLag + FORGE_PER_WL * ((s.outpost && s.outpost.workshop) || 0));
+// Above FORGE_DONOR_LVL a re-forge also melts down a donor: a cargo part of the same slot, Military or
+// better (or at least the re-forged part's own rarity, if that's lower). Duplicate signature parts and
+// fused parts are the natural donors, so farming and the Recycler feed the Workshop.
+export const FORGE_DONOR_LVL = 20;
+export const FORGE_DONOR_R = 3;
+export const needsDonor = cap => cap > FORGE_DONOR_LVL;
+export const donorOk = (it, d) => d !== it && d.id !== it.id && d.slot === it.slot && d.r >= Math.min(it.r, FORGE_DONOR_R);
+export const reforgeCost = (it, cap, wl = 0) => BAL.forgeBase * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.pow(Math.max(0, cap - it.lvl), BAL.forgeExp) * toolDiscount(wl);
 
 // ---- Outpost buildings (plan 4.3): the scrap sink ----
 // Levels make the tools better, never the drone. Any number can be under construction at once; each takes real time and
@@ -196,19 +228,23 @@ export const reforgeCost = (it, cap, wl = 0) => 12 * Math.pow(1.13, cap - 1) * (
 // ahead of progress. BUILD_TIME[n] is the time to reach level n; buildCost(n) its scrap.
 export const BUILD_MAX = 5;
 export const BUILD_TIME = [0, 10 * 60, 30 * 60, 60 * 60, 2 * 3600, 4 * 3600];
-export const buildCost = n => 30 * killScrap(n * 10, true);   // ~30 kills of the n-th boss
+export const buildCost = n => BAL.buildKills * killScrap(n * 10, true);   // ~BAL.buildKills kills of the n-th boss
 export const buildCap = s => Math.min(BUILD_MAX, ZONES.filter((_, z) => (s.mastery[z] || 0) > 0).length);
 export const toolDiscount = wl => 1 - 0.1 * wl;                 // Workshop: −10% retune / re-forge cost per level
 export const RETUNE_3_LEVEL = 4;                                // Workshop: from this level, retune offers 3 types
 export const retuneOffers = wl => (wl >= RETUNE_3_LEVEL ? 3 : 2);
-export const fuseIlvlBonus = rl => rl;                          // Recycler: fused parts +1 item level per level (≤ reforgeCap)
+// Recycler (plan 6.6): the highest rarity a fusion can make: BAL.fuseTop, +1 per Recycler level.
+export const fuseTop = rl => Math.min(FUSE_MAX_R + 1, BAL.fuseTop + rl);
+export const fuseIlvlBonus = rl => BAL.fuseBase + BAL.fuseIlvl * rl;   // fused parts +item levels: a base, +BAL.fuseIlvl per Recycler level (≤ reforgeCap)
 export const fuseKeepChance = rl => 0.04 * rl;                  // Recycler: chance one input survives a fusion
 export const BUILDINGS = {
   workshop: { name: 'Workshop', icon: '🛠️', perks: l => [
+    `Re-forge reaches <b>+${FORGE_PER_WL * l}</b> item level${FORGE_PER_WL * l === 1 ? '' : 's'} past your furthest stage`,
     `Retune & re-forge cost <b>−${Math.round((1 - toolDiscount(l)) * 100)}%</b>`,
     l >= RETUNE_3_LEVEL ? 'Retune offers <b>3</b> types' : `Retune offers 2 types <span class="muted">(3 at level ${RETUNE_3_LEVEL})</span>`,
   ] },
   recycler: { name: 'Recycler', icon: '♻️', perks: l => [
+    `Fuses up to <b style="color:${RARITIES[fuseTop(l)].color}">${RARITIES[fuseTop(l)].name}</b>${fuseTop(l + 1) > fuseTop(l) ? ` <span class="muted">(${RARITIES[fuseTop(l + 1)].name} at level ${l + 1})</span>` : ''}`,
     `Fused parts <b>+${fuseIlvlBonus(l)}</b> item level <span class="muted">(never past your best)</span>`,
     `<b>${Math.round(fuseKeepChance(l) * 100)}%</b> chance to keep one input`,
   ] },
@@ -228,8 +264,8 @@ export const BUILDINGS = {
 // ---- Hydroponics (plan 5): keep the last plants alive ----
 // Opens with the Tunnel Leviathan's first kill, which always drops a Sewer Lotus seed. Seeds grow in
 // real time (offline too, uncapped) in a 2×2 greenhouse; a harvest gives the species' sap (grafted onto
-// parts in 5.2) and the seed back, maybe a spare. Nothing dies: a ripe plant left for SEED_GO × its
-// grow time goes to seed — a spare seed, and it starts again. `grow` is seconds; `perk` names its graft.
+// parts in 5.2) and the seed back, maybe a spare. Nothing dies: a ripe plant waits until it's harvested
+// (plan 6.6). `grow` is seconds; `perk` names its graft.
 export const HYDRO_ZONE = 1;
 export const hydroOpen = s => (s.mastery[HYDRO_ZONE] || 0) > 0;
 export const TROUGHS = 4;
@@ -261,15 +297,14 @@ export function troughNB(n) {
   }
   return nb;
 }
-export const SEED_GO = 2;
 export const SEED_SPARE = 0.25;
 export const SAP_MIN = 3, SAP_MAX = 5;
 export const SEEDS = {
-  moss:  { name: 'Rust Moss',   icon: '🌿', zone: 0, grow: 20 * 60, color: '#e0904a', perk: 'Rust: every hit softens the target' },
-  lotus: { name: 'Sewer Lotus', icon: '🪷', zone: 1, grow: 40 * 60, color: '#ff9cc8', perk: 'Heal on every kill' },
-  fern:  { name: 'Mall Fern',   icon: '🌱', zone: 2, grow: 45 * 60, color: '#5fe07a', perk: 'More loot find' },
-  ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 50 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
-  bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 60 * 60, color: '#d8ff5e', perk: 'Stronger crits' },
+  moss:  { name: 'Rust Moss',   icon: '🌿', zone: 0, grow: 10 * 60, color: '#e0904a', perk: 'Rust: every hit softens the target' },
+  lotus: { name: 'Sewer Lotus', icon: '🪷', zone: 1, grow: 12 * 60, color: '#ff9cc8', perk: 'Heal on every kill' },
+  fern:  { name: 'Mall Fern',   icon: '🌱', zone: 2, grow: 13 * 60, color: '#5fe07a', perk: 'More loot find' },
+  ivy:   { name: 'Server Ivy',  icon: '🍃', zone: 3, grow: 14 * 60, color: '#5ee7ff', perk: 'Attack-speed burst after a crit' },
+  bloom: { name: 'Glow Bloom',  icon: '🌸', zone: 4, grow: 15 * 60, color: '#d8ff5e', perk: 'Stronger crits' },
 };
 // Vault G (plan 5.4): beating The Meltdown opens the seed vault under the reactor — one seed of each
 // Precursor plant. They're the late payoff: stronger perks, slower growth, and they only cross with each
@@ -324,7 +359,8 @@ for (const [a, b, name, hint] of [
 export const BOOK_SCRAP = 0.3;
 export const bookScrap = s => (s.hydro ? s.hydro.found.length : 0) * BOOK_SCRAP;
 // Seeds drop from their own zone's foes once the greenhouse is open (plan 5.2): rarely from ordinary
-// enemies, more often from the elite and the boss. Offline farming finds them at the same odds.
+// enemies, more often from the elite and the boss. Offline farming finds them at the same odds. The
+// first elite kill of each zone with the greenhouse open always drops that zone's seed (plan 6.6).
 export const SEED_DROP = { normal: 0.0005, elite: 0.02, boss: 0.01 };   // ~2 an hour of active play, ~6 an hour farming a boss
 export const seedChance = e => (e.boss ? SEED_DROP.boss : e.elite ? SEED_DROP.elite : SEED_DROP.normal);
 // Nutrient packs (plan 5.4): a scrap sink that buys time and odds, never power. One of each per planting.
@@ -343,7 +379,7 @@ export const crossOdds = (t, l) => mutChance(l) + (t && t.pollen ? POLLEN_PACK :
 // A choice about parts, not raw power: one socket per part, a new graft replaces the old one, and the
 // same perk from two grafts doesn't stack (the stronger counts). Strength follows the part's item level
 // against the best you can reach (reforgeCap), from GRAFT_MIN at level 1 to full at the cap, so an old
-// part's graft is weak and re-forging it brings the graft back up. Signature parts have no socket.
+// part's graft is weak and re-forging it brings the graft back up. Signature parts have a socket too (6.6).
 export const GRAFT_SAP = 5;
 export const GRAFT_MIN = 0.5;
 export const RUST_STACKS = 10;   // Rust Moss: stacks per target
@@ -359,7 +395,7 @@ export const GRAFT = {
   sunvine:  { perk: 'bossDmg',  base: 30, text: v => `+${v}% damage to bosses` },
   rose:     { perk: 'hpPct',    base: 25, text: v => `+${v}% Max HP` },
 };
-export const graftable = it => !!it && !it.sig;
+export const graftable = it => !!it;
 export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, it.lvl / reforgeCap(s));
 // The perk value this part's graft gives (or would give with species `sp`), rounded for display.
 // The perks this part's graft gives (or would give with species `sp`): one for a plant, two at
@@ -367,7 +403,7 @@ export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, i
 export function graftPerks(it, s, sp = it.graft) {
   const pw = graftPower(it, s), S = SEEDS[sp];
   return (S.parents ? S.parents.map(p => [p, HYBRID_GRAFT]) : [[sp, 1]]).map(([p, k]) => {
-    const g = GRAFT[p], v = Math.round(g.base * pw * k * 10) / 10;
+    const g = GRAFT[p], v = Math.round(g.base * BAL.graft * pw * k * 10) / 10;
     return { perk: g.perk, v, text: g.text(v) };
   });
 }
@@ -387,13 +423,14 @@ export function plantStage(t) {
 // Signature and Precursor parts can't be fused. No scrap cost: the inputs' salvage value is the price.
 export const FUSE_COUNT = 3;
 export const FUSE_MAX_R = 4;   // Prototype → Precursor is the last step
-export const fusable = it => !it.sig && !it.graft && it.r <= FUSE_MAX_R;
+// `rl` (Recycler level) caps the result's rarity (fuseTop); leave it out to ignore the cap.
+export const fusable = (it, rl = Infinity) => !it.sig && !it.graft && it.r <= FUSE_MAX_R && it.r < fuseTop(rl);
 // Cargo parts that could fuse, grouped by slot + rarity, groups of at least FUSE_COUNT only.
 // `skip` holds ids to leave out (loadout parts, a part with an open retune offer).
-export function fuseGroups(inv, skip = new Set()) {
+export function fuseGroups(inv, skip = new Set(), rl = Infinity) {
   const by = new Map();
   for (const it of inv) {
-    if (!fusable(it) || skip.has(it.id)) continue;
+    if (!fusable(it, rl) || skip.has(it.id)) continue;
     const key = `${it.slot}:${it.r}`;
     if (!by.has(key)) by.set(key, { key, slot: it.slot, r: it.r, items: [] });
     by.get(key).items.push(it);
@@ -425,39 +462,51 @@ export const PERKS = {
   bossTime: { icon: '⏱️', text: v => `Bosses take ${v}s longer to escape` },
   dmgTaken: { icon: '🛡️', text: v => `Take ${v}% less damage` },
 };
-// Two named parts per zone boss. A boss's signature arm has the damage type the *next* boss is weak to.
+// Two named parts per zone boss. Signature arms keep a fixed damage type of their own; from the Dead
+// Mall on it isn't the next boss's weakness (plan 6.6), so a signature player retunes it at the Workshop.
 export const SIGNATURES = {
   warlordBlade:  { zone: 0, name: "Warlord's Blade",  slot: 'arm',     dmg: 'electric', perk: 'bossDmg',  value: 25 },
   mowerDeck:     { zone: 0, name: 'Mower Deck',       slot: 'chassis',                  perk: 'hpPct',    value: 20 },
   leviathanCoil: { zone: 1, name: 'Leviathan Coil',   slot: 'core',                     perk: 'chain',    value: 20 },
   abyssalLens:   { zone: 1, name: 'Abyssal Lens',     slot: 'sensor',                   perk: 'critDmg',  value: 60 },
-  sleighCannon:  { zone: 2, name: 'Sleigh Cannon',    slot: 'arm',     dmg: 'signal',   perk: 'weakDmg',  value: 25 },
+  sleighCannon:  { zone: 2, name: 'Sleigh Cannon',    slot: 'arm',     dmg: 'electric', perk: 'weakDmg',  value: 25 },
   naughtyList:   { zone: 2, name: 'Naughty List',     slot: 'utility',                  perk: 'bossTime', value: 8 },
-  kernelSpike:   { zone: 3, name: 'Kernel Spike',     slot: 'arm',     dmg: 'signal',   perk: 'atkPct',   value: 20 },
+  kernelSpike:   { zone: 3, name: 'Kernel Spike',     slot: 'arm',     dmg: 'thermal',  perk: 'atkPct',   value: 20 },
   rootShell:     { zone: 3, name: 'Root Shell',       slot: 'chassis',                  perk: 'dmgTaken', value: 20 },
   meltdownCore:  { zone: 4, name: 'Meltdown Core',    slot: 'core',                     perk: 'atkPct',   value: 25 },
   halfLifeLens:  { zone: 4, name: 'Half-Life Lens',   slot: 'sensor',                   perk: 'critDmg',  value: 80 },
 };
 export const sigsOfZone = z => Object.keys(SIGNATURES).filter(k => SIGNATURES[k].zone === z);
-export const SIG_MIN_RARITY = 3;        // signature parts are at least Military
+export const SIG_MIN_RARITY = 2;        // signature parts are at least Refurbished (plan 6.6: Military+ is the Recycler's job)
 export const SIG_STAT_MULT = 1.1;       // and roll a bit above a normal part of their rarity
+// Extra stat line (plan 6.6): Military and better parts (fused or signature) roll bonus Atk Speed (%),
+// a stat axis drops can't give once their rarity is capped (BAL.dropTopR). Scaled by BAL.affix.
+export const RARITY_SPD = [0, 0, 0, 20, 40, 70];
+export const affixSpd = r => Math.round(RARITY_SPD[r] * BAL.affix);
 
 // Mastery: boss kills per boss. Each tier raises boss rarity odds and the signature drop chance.
-export const MASTERY = [1, 5, 10, 25];                         // kills needed for tier 1..4
+const MASTERY_BASE = [1, 5, 10, 25];
+export const MASTERY = MASTERY_BASE.slice();                    // kills needed for tier 1..4 (× BAL.masteryKills)
+export const setMastery = () => MASTERY_BASE.forEach((k, i) => { MASTERY[i] = i ? Math.round(k * BAL.masteryKills) : k; });
+setMastery();
 export const MASTERY_NAMES = ['—', 'I', 'II', 'III', 'IV'];
 export const SIG_CHANCE = [0.10, 0.12, 0.17, 0.24, 0.33];      // by tier at the time of the kill
 export const masteryTier = kills => MASTERY.filter(k => kills >= k).length;
 
 // ---- Loot tables ----
 export const DROP_CHANCE = 0.22;         // chance a normal enemy drops a part (bosses always drop)
-export const BOSS_ILVL = 5;              // boss drops are this many item levels above the boss's stage
-export const partLevel = lvl => lvl + (stageOf(lvl) === 10 ? BOSS_ILVL : 0);
+// Boss mastery (plan 6.6) adds item levels to the boss's drops too, so farming a boss longer gives parts
+// close to the next gate: the drops-only route through, for a player who skips the Outpost.
+export const bossIlvl = (tier = 0) => BAL.bossIlvl + Math.round(BAL.masteryIlvl * tier);
+// Drops trail the frontier by BAL.dropLag item levels (plan 6.6): pushing on fresh drops alone falls behind,
+// and the systems (re-forge, upgrades, fusing, grafts) close the gap.
+export const partLevel = (lvl, tier = 0) => Math.max(1, lvl - BAL.dropLag + (stageOf(lvl) === 10 ? bossIlvl(tier) : 0));
 
 // Rarity weights for a drop at this stage. Better tiers get likelier through the zone and from bosses
 // (more so with boss mastery); bosses never drop Junk.
 export function rarityWeights(lvl, boss, tier = 0) {
   const z = zoneOf(lvl) + (stageOf(lvl) - 1) / 10;   // zones count whole, stages a tenth each
-  const w = RARITIES.map((r, i) => r.weight * (i >= 2 ? Math.pow(1 + z * 0.35 + (boss ? 1.5 + tier * 0.35 : 0), i - 1) : 1));
+  const w = RARITIES.map((r, i) => (i > BAL.dropTopR ? BAL.highDrop : 1) * r.weight * (i >= 2 ? Math.pow(1 + BAL.rarity * (z * 0.35 + (boss ? 1.5 + tier * BAL.masteryRar : 0)), i - 1) : 1));
   if (boss) w[0] = 0;
   return w;
 }
@@ -475,7 +524,13 @@ export function lootTable(lvl, tier = 0) {
   const zone = ZONES[zoneOf(lvl)];
   const boss = stageOf(lvl) === 10;
   const src = boss ? zone.bossLoot : zone.loot;
-  const slots = norm(src.slots), arms = norm(src.arms);
+  // Boss arm weights are softened by BAL.bossAlign (1 = as listed, 0 = every type alike), so the arm the next
+  // boss is weak to isn't always at hand: retune has a job.
+  // BAL.weakDrops scales arms of the type the boss ahead is weak to (this zone's boss; the next one's for boss loot).
+  const ahead = ZONES[Math.min(ZONES.length - 1, zoneOf(lvl) + (boss ? 1 : 0))].boss.weak;
+  const armW = boss ? Object.fromEntries(Object.entries(src.arms).map(([k, w]) => [k, Math.pow(w, BAL.bossAlign)])) : { ...src.arms };
+  if (armW[ahead]) armW[ahead] *= BAL.weakDrops;
+  const slots = norm(src.slots), arms = norm(armW);
   const parts = [];
   for (const slot in slots) {
     if (slot === 'arm') for (const dmg in arms) parts.push({ slot, dmg, chance: slots.arm * arms[dmg] });
@@ -485,14 +540,14 @@ export function lootTable(lvl, tier = 0) {
   const w = rarityWeights(lvl, boss, boss ? tier : 0), wt = w.reduce((a, b) => a + b, 0);
   return {
     lvl, boss, tier, dropChance: boss ? 1 : DROP_CHANCE, parts, rarities: w.map(x => x / wt),
-    sigChance: boss ? SIG_CHANCE[tier] : 0, sigs: boss ? sigsOfZone(zoneOf(lvl)) : [],
+    sigChance: boss ? SIG_CHANCE[tier] * BAL.sigChance : 0, sigs: boss ? sigsOfZone(zoneOf(lvl)) : [],
   };
 }
 // Chance a kill drops a part, with Loot Find (%) applied.
 export const dropChanceWith = (table, find) => Math.min(1, table.dropChance * (1 + find / 100));
 
 export const itemStats = it => {
-  const m = 1 + it.up * 0.1;
+  const m = 1 + it.up * BAL.upStep;
   const out = {};
   for (const k in it.stats) out[k] = it.stats[k] * m;
   return out;
@@ -603,16 +658,16 @@ export const TIPS = [
   // The first scrap roller (plan 3.5): it holds still on screen while this is open (rollers.js).
   { id: 'rollers', target: 'roller', ready: (s, r) => !!(r && r.roller) && !s.rollers, ack: true, dim: true, icon: '🔩',
     text: 'Junk is <b>rolling toward Scrappy</b>! <b>Tap it</b> before it reaches the drone to smash it for bonus scrap — a <b>golden</b> one also drops a part. Miss it and it just bounces off.' },
-  { id: 'recycler', target: 'outpost', ready: s => outpostOpen(s) && s.tut.tips.includes('outpost') && fuseGroups(s.inv).length > 0,
+  { id: 'recycler', target: 'outpost', ready: s => outpostOpen(s) && s.tut.tips.includes('outpost') && fuseGroups(s.inv, undefined, s.outpost.recycler).length > 0,
     ack: true, dim: true, icon: '♻️',
     text: 'You have <b>3 matching parts</b> in cargo. The Outpost\'s <b>Recycler</b> fuses 3 parts of one slot and rarity into <b>1 of the next rarity</b>, at the best item level of the three — or turn on auto-fuse there.' },
   { id: 'outpost', target: 'outpost', ready: s => outpostOpen(s), ack: true, dim: true, icon: '🏚️',
     text: 'The <b>Outpost</b> is open! Its Workshop spends scrap on your parts: <b>retune</b> an arm to a new damage type (pick one of 2 random offers), or <b>re-forge</b> an old part up to your best item level.' },
   { id: 'hydro', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('outpost'), ack: true, dim: true, icon: '🌱',
     text: 'The Leviathan was guarding a <b>Sewer Lotus seed</b> — and the Outpost\'s <b>Hydroponics</b> greenhouse is open! Plant it in a trough: it grows in real time, even while you\'re away. Harvest it for <b>sap</b> and the seed back.' },
-  { id: 'graft', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('hydro') && Object.values(s.hydro.sap).some(n => n >= GRAFT_SAP),
+  { id: 'graft', target: 'outpost', ready: s => hydroOpen(s) && s.tut.tips.includes('hydro') && s.hydro.harvests > 0,
     ack: true, dim: true, icon: '🌿',
-    text: 'You have enough <b>sap to graft</b>! At the Outpost\'s <b>Workshop</b>, pick a part and use <b>🌿 Graft</b>: the plant\'s perk grows into that part. One graft per part, and it\'s strongest on parts at your best item level.' },
+    text: `Your first <b>sap</b>! At the Outpost's <b>Workshop</b>, pick a part and use <b>🌿 Graft</b> (${GRAFT_SAP} sap of one plant): its perk grows into that part — signature parts too. One graft per part, and it's strongest on parts at your best item level.` },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
 ];

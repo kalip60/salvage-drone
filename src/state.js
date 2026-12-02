@@ -1,13 +1,13 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
+import { LOADOUT_COUNT, RARITIES, RARITY_SPD, ZONES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 16;
+export const CURRENT_V = 17;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -15,7 +15,7 @@ const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
 
-export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false });
+export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false, eliteSeeds: [] });
 
 export function newState() {
   return {
@@ -42,7 +42,7 @@ export function newState() {
     tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
-    workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0 },   // Outpost uses (stats, and the objective)
+    workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0, donors: 0 },   // Outpost uses (stats, and the objective)
     autoFuse: [],                 // rarity indexes the Recycler fuses on its own
     outpost: { workshop: 0, recycler: 0, depot: 0, hydro: 0 },   // Outpost building levels
     builds: {},                   // constructions in progress: building key → seconds left
@@ -154,6 +154,11 @@ const MIGRATIONS = {
     s.hydro = newHydro();
     if (s.mastery && s.mastery[HYDRO_ZONE] > 0) { s.hydro.seeds[FIRST_SEED] = 1; s.hydro.found = [FIRST_SEED]; }
   },
+  // v17 (plan 6.6): Military and better parts carry an extra Atk Speed line. Old ones get it now.
+  16: s => {
+    const parts = [...(s.inv || []), ...Object.values(s.equipped || {})];
+    for (const it of parts) if (it && it.stats && RARITY_SPD[it.r]) it.stats.spd = (it.stats.spd || 0) + RARITY_SPD[it.r];
+  },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -202,6 +207,8 @@ export function migrate(data) {
       ? { sp: t.sp, age: Math.max(0, +t.age), ...(t.fed ? { fed: true } : {}), ...(t.pollen ? { pollen: true } : {}) } : null), troughCount(s.outpost.hydro)),
     seeds: counts(hd.seeds), sap: counts(hd.sap), harvests: Math.max(0, Math.floor(+hd.harvests || 0)),
     hybrids: Math.max(0, Math.floor(+hd.hybrids || 0)), packs: Math.max(0, Math.floor(+hd.packs || 0)), vault: !!hd.vault,
+    // Zones whose elite has dropped its guaranteed seed (plan 6.6); older saves start with none.
+    eliteSeeds: Array.isArray(hd.eliteSeeds) ? [...new Set(hd.eliteSeeds.filter(z => Number.isInteger(z) && z >= 0 && z < ZONES.length))] : [],
   };
   // Species ever found (first-find log lines); saves from before 5.2 count what they hold.
   const h = s.hydro, held = [...Object.keys(h.seeds), ...Object.keys(h.sap), ...h.troughs.filter(Boolean).map(t => t.sp)];
@@ -211,8 +218,8 @@ export function migrate(data) {
     h.vault = true;
     for (const k of VAULT_SEEDS) { h.seeds[k] = (h.seeds[k] || 0) + 1; if (!h.found.includes(k)) h.found.push(k); }
   }
-  // A graft must name a species, and signature parts have no socket.
-  for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && (!SEEDS[it.graft] || it.sig)) delete it.graft;
+  // A graft must name a species (signature parts have a socket too since plan 6.6).
+  for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && it.graft && !SEEDS[it.graft]) delete it.graft;
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;

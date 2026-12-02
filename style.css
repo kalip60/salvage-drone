@@ -218,7 +218,11 @@ select option { background: #151b20; color: var(--text); }
   filter: drop-shadow(0 2px 0 #3a1505) drop-shadow(0 0 1px #000);
 }
 .logo-text span { display: block; font-size: 26px; }
-.version { text-align: center; color: var(--muted); font-size: 11px; margin-top: -6px; }
+.version { text-align: center; color: var(--muted); font-size: 11px; margin-top: -6px; cursor: pointer; }
+.version:hover { color: var(--text); text-decoration: underline; }
+.cl-entry ul { margin: 4px 0 12px; padding-left: 20px; }
+.cl-entry li { margin: 2px 0; }
+.cl-date { font-size: 12px; font-weight: 400; }
 .side-nav { display: flex; flex-direction: column; gap: 4px; }
 .side-item {
   display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px;

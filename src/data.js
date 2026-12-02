@@ -1,5 +1,13 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
+// Game version shown in the sidebar and the changelog. Bump it when a release ships.
+export const VERSION = '0.5';
+export const VERSION_TAG = 'Phase 2';
+
+// Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Optional headline',
+//   changes: ['One line per change', ...] }. The changelog modal (render.js changelogModal) reads this.
+export const CHANGELOG = [];
+
 export const TICK = 0.1;                 // seconds per simulation step
 export const KILLS_PER_STAGE = 1;          // one enemy per stage
 export const INV_MAX = 30;               // base cargo slots; the Outpost's Cargo Depot adds more

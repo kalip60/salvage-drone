@@ -9,7 +9,7 @@ import {
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
-  growSpeed, PACKS, packCost, isVault, vaultOpen,
+  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, VERSION_TAG, CHANGELOG,
 } from './data.js';
 import { state } from './state.js';
 import {
@@ -1393,5 +1393,23 @@ export function settingsModal() {
       <button data-action="importSave">📥 Import</button>
     </div>
     <p class="muted" id="saveMsg" style="font-size:12px;min-height:1em"></p>
-    <button class="danger wide" data-action="resetSave">🗑 Wipe save and restart</button>`);
+    <button class="danger wide" data-action="resetSave">🗑 Wipe save and restart</button>
+    <h3>About</h3>
+    <button class="wide" data-action="openChangelog">📋 Changelog · v${VERSION}</button>`);
+}
+
+// Sidebar label; the version itself lives in data.js so the label and the changelog never disagree.
+export function renderVersion() {
+  const el = document.getElementById('version');
+  if (el) el.textContent = `v${VERSION} · ${VERSION_TAG}`;
+}
+
+export function changelogModal() {
+  const body = CHANGELOG.length
+    ? CHANGELOG.map(e => `<section class="cl-entry">
+        <h3>v${e.version}${e.title ? ` · ${e.title}` : ''}${e.date ? ` <span class="muted cl-date">${e.date}</span>` : ''}</h3>
+        <ul>${(e.changes || []).map(c => `<li>${c}</li>`).join('')}</ul>
+      </section>`).join('')
+    : '<p class="muted">No changes logged yet.</p>';
+  showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`);
 }

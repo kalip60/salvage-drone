@@ -17,7 +17,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -131,6 +131,7 @@ document.addEventListener('click', ev => {
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;
     case 'openWiki': wikiModal(); return;
+    case 'openChangelog': changelogModal(); return;
     case 'openOutpost': closeMenu(); hideTip(); $('modal').hidden = true; showOutpost(el.dataset.id, el.dataset.id ? 'workshop' : 'map'); return;
     case 'openExplore': showExplore(); return;
     case 'opOpen': showOutpost(null, el.dataset.b); return;
@@ -336,6 +337,7 @@ function start() {
   }
   resetRuntime();
   syncMuteButton();
+  renderVersion();
   renderPanels();
   spawn();
   renderHUD();

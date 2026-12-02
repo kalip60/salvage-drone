@@ -2,7 +2,7 @@
 //
 //   npm run itch                 build itch/salvage-drone/ and itch/salvage-drone-web.zip
 //   npm run itch -- --serve      …then serve the built folder at http://localhost:8080 to try it
-//   npm run itch:cover           also re-render itch/cover.png (+ @2x) from tools/itch/cover.html (needs Chrome/Edge)
+//   npm run itch:cover           also re-render itch/cover.png and itch/banner.png (+ @2x) from tools/itch/*.html (needs Chrome/Edge)
 //
 // Upload the zip on itch.io as an HTML game ("This file will be played in the browser"); index.html
 // sits at the zip root, as itch requires. Recommended embed size: 1280×720, with fullscreen enabled.
@@ -35,22 +35,26 @@ const files = (function walk(d) {
 writeFileSync(zipPath, zip(files.map(f => ({ name: relative(game, f).split(sep).join('/'), data: readFileSync(f) }))));
 console.log(`zip    → ${relative(root, zipPath)} (${files.length} files, ${(statSync(zipPath).size / 1024).toFixed(0)} KB)`);
 
-// 3. Cover image (opt-in: renders differ by a few bytes each run, and the covers are committed).
+// 3. Cover and page banner (opt-in: renders differ by a few bytes each run, and the images are committed).
+const ART = [
+  { page: 'cover.html', name: 'cover', w: 630, h: 500 },    // itch cover: 630×500 recommended
+  { page: 'banner.html', name: 'banner', w: 960, h: 260 },  // page header: itch's default column is 960 wide
+];
 if (flag('cover')) {
   const { serve, launchChrome, openPage } = await import('../trailer/cdp.mjs');
   const { srv, port } = await serve(root, out);
-  const { proc, browser } = await launchChrome({ width: 630, height: 500 });
+  const { proc, browser } = await launchChrome({ width: 960, height: 500 });
   try {
     const page = await openPage(browser);
-    for (const [scale, name] of [[1, 'cover.png'], [2, 'cover@2x.png']]) {
-      await page.send('Emulation.setDeviceMetricsOverride', { width: 630, height: 500, deviceScaleFactor: scale, mobile: false });
-      await page.goto(`http://127.0.0.1:${port}/tools/itch/cover.html`);
+    for (const { page: html, name: base, w, h } of ART) for (const [scale, name] of [[1, `${base}.png`], [2, `${base}@2x.png`]]) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile: false });
+      await page.goto(`http://127.0.0.1:${port}/tools/itch/${html}`);
       for (let i = 0; i < 100 && !(await page.evaluate('document.body?.dataset.ready === "1"').catch(() => false)); i++)
         await new Promise(r => setTimeout(r, 100));
       await new Promise(r => setTimeout(r, 300));
-      const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 630, height: 500, scale: 1 } });
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
       writeFileSync(join(out, name), Buffer.from(data, 'base64'));
-      console.log(`cover  → ${relative(root, join(out, name))} (${630 * scale}×${500 * scale})`);
+      console.log(`art    → ${relative(root, join(out, name))} (${w * scale}×${h * scale})`);
     }
   } finally { try { proc.kill(); } catch {} srv.close(); }
 }

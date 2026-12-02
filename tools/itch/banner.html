@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Salvage Drone banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Russo+One&display=swap" rel="stylesheet">
+<!-- The itch.io page header (960×260): the cover's scene as a panorama, edges fading into the page
+     background (#0d1013). tools/itch/build.mjs --cover screenshots it to itch/banner.png. -->
+<style>
+  html, body { margin: 0; background: #0d1013; }
+  .banner { position: relative; width: 960px; height: 260px; overflow: hidden; font-family: 'Chakra Petch', sans-serif; isolation: isolate; }
+  .abs { position: absolute; }
+  .layer { position: absolute; inset: 0; background-repeat: repeat-x; }
+
+  #sky { filter: saturate(1.25) brightness(1.05); }
+  .sunball { left: 610px; top: 40px; width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(#fffbe8 0, #ffe7a6 28%, #ffc15e 52%, #ff9a3d00 72%); }
+  .rays { background: repeating-conic-gradient(from 3deg at 71% 44%, #ffe2a030 0 5deg, transparent 5deg 13deg);
+    -webkit-mask: radial-gradient(circle at 71% 44%, #000 0, #0008 30%, transparent 60%); mask: radial-gradient(circle at 71% 44%, #000 0, #0008 30%, transparent 60%); }
+  .far    { background-size: auto 230px; background-position: -40px 70px; filter: brightness(.9); }
+  .mid    { background-size: auto 270px; background-position: -200px 60px; filter: brightness(.72); }
+  .haze   { background: linear-gradient(transparent 40%, #ff9a5a38 64%, transparent 82%); }
+  .ground { background-size: auto 220px; background-position: 0 120px; filter: brightness(.7); }
+
+  .boss { right: 30px; bottom: 4px; width: 236px; height: 207px;
+    filter: drop-shadow(-3px -3px 0 #ffd98a) drop-shadow(0 8px 0 #00000066) drop-shadow(0 0 18px #ff7a3d55); }
+  .drone { left: 44px; bottom: 10px; width: 200px; height: 186px; transform: rotate(-7deg);
+    filter: drop-shadow(3px -2px 0 #ffd98acc) drop-shadow(0 8px 0 #00000066); }
+  .drone .d-trail, .drone .d-sparks, .drone .d-alarm, .drone .d-lid { display: none; }
+  .drone .d-flame { transform-origin: 62px 90px; transform: scaleY(1.6); }
+  .bg-mob { filter: brightness(.55) saturate(.7) blur(.4px) drop-shadow(0 0 6px #ffb06a66); }
+  .shadow { height: 16px; border-radius: 50%; background: #000; opacity: .5; filter: blur(4px); }
+
+  .beam { left: 214px; top: 140px; width: 520px; height: 11px; border-radius: 6px; transform-origin: 0 50%; transform: rotate(-1.2deg);
+    background: linear-gradient(90deg, #ff7a3d00, #ff7a3d 15%, #ffd27a 75%, #fffbe8);
+    box-shadow: 0 0 16px 3px #ff7a3d99, 0 0 3px #fff; }
+  .beam::after { content: ''; position: absolute; inset: 3px 14px; border-radius: 3px; background: #fffbe8; opacity: .8; }
+  .impact { left: 684px; top: 88px; width: 104px; height: 104px; border-radius: 50%;
+    background: radial-gradient(#fff 0, #fff6c8 12%, #ffd23a 26%, #ff7a3d 44%, #ff7a3d00 70%); mix-blend-mode: screen; }
+
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  /* Fade every edge into the itch page background so the banner sits on the page, not in a box. */
+  .fade { background:
+      linear-gradient(90deg, #0d1013 0, #0d101300 9%, #0d101300 91%, #0d1013 100%),
+      linear-gradient(#0d1013d0 0, #0d101300 30%, #0d101300 78%, #0d1013 100%); }
+  .scan { background: repeating-linear-gradient(0deg, #ffffff07 0 1px, transparent 1px 4px); }
+
+  .title { left: 0; right: 0; top: 24px; text-align: center; font-family: 'Russo One', sans-serif; line-height: 1; white-space: nowrap; }
+  .title span { display: inline-block; }
+  .t1 { font-size: 60px; letter-spacing: 3px; margin-right: 16px;
+    background: linear-gradient(#ffffff 0, #e4e9ef 45%, #9aa7b4 52%, #cfd7df 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 0 #14181d) drop-shadow(0 -1px 0 #14181d) drop-shadow(2px 0 0 #14181d) drop-shadow(-2px 0 0 #14181d) drop-shadow(0 6px 0 #000a); }
+  .t2 { font-size: 60px; letter-spacing: 4px;
+    background: linear-gradient(#fff1b8 0, #ffc23d 38%, #ff9a1a 55%, #e0620e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 0 #6e2510) drop-shadow(0 -2px 0 #3a1408) drop-shadow(2px 0 0 #3a1408) drop-shadow(-2px 0 0 #3a1408) drop-shadow(0 6px 0 #000b) drop-shadow(0 0 22px #ff8c2a88); }
+  .strip { left: 50%; top: 198px; transform: translateX(-50%) skewX(-12deg); padding: 5px 22px 6px;
+    background: linear-gradient(#1e252c, #0d1013); border: 2px solid #ffb020; border-radius: 4px; box-shadow: 0 4px 0 #000a, 0 0 18px #ffb02055; white-space: nowrap; }
+  .strip span { display: block; transform: skewX(12deg); font-weight: 700; font-size: 14px; letter-spacing: 5px; color: #e8ebef; text-transform: uppercase; }
+  .strip b { color: #ffb020; }
+</style>
+</head>
+<body>
+<div class="banner">
+  <div class="layer" id="sky"></div>
+  <div class="abs sunball"></div>
+  <div class="layer rays"></div>
+  <div class="layer far" id="far"></div>
+  <div class="abs bg-mob" id="lawn" style="left:560px; top:104px; width:56px; height:51px; transform:rotate(8deg)"></div>
+  <div class="layer mid" id="mid"></div>
+  <div class="layer haze"></div>
+  <div class="abs bg-mob" id="roomba" style="left:330px; bottom:40px; width:56px; height:51px"></div>
+  <div class="abs bg-mob" id="rat" style="left:540px; bottom:34px; width:64px; height:59px"></div>
+  <div class="layer ground" id="ground"></div>
+
+  <div class="abs shadow" style="right:60px; bottom:2px; width:200px"></div>
+  <div class="abs boss" id="boss"></div>
+  <div class="abs shadow" style="left:110px; bottom:4px; width:120px"></div>
+  <div class="abs drone" id="drone"></div>
+
+  <div class="abs beam"></div>
+  <div class="abs impact"></div>
+  <svg class="fx" id="particles" viewBox="0 0 960 260"></svg>
+
+  <div class="layer fade"></div>
+  <div class="layer scan"></div>
+
+  <div class="abs title"><span class="t1">SALVAGE</span><span class="t2">DRONE</span></div>
+  <div class="abs strip"><span>Fight <b>·</b> Salvage <b>·</b> Rebuild</span></div>
+</div>
+<script type="module">
+  import { droneSVG, zoneArt } from '../../src/art.js';
+  import { mobArt } from '../../src/mobs.js';
+  import { mulberry32 } from '../../src/util.js';
+
+  const $ = id => document.getElementById(id);
+  const z = zoneArt(0);
+  for (const k of ['sky', 'far', 'mid', 'ground']) $(k).style.backgroundImage = z[k];
+
+  $('drone').innerHTML = droneSVG({
+    accent: '#ff8c2a', eye: '#5ee7ff', arm: '#ff7a3d', flame: '#ffb347',
+    chassis: 'Plating', chassisR: 4, sensor: 'Lens', sensorC: '#4ea8ff',
+    armKind: 'thermal', utility: 'Magnet', utilC: '#5fd068', core: 'Dynamo',
+    grafts: { chassis: 'bloom', sensor: 'fern', utility: 'ivy' },
+  }, 'ban');
+  $('boss').innerHTML = mobArt({ name: 'Lawnmower Warlord' }).svg;
+  $('lawn').innerHTML = mobArt({ name: 'Lawn Drone' }).svg;
+  $('roomba').innerHTML = mobArt({ name: 'Feral Roomba' }).svg;
+  $('rat').innerHTML = mobArt({ name: 'Rust Rat' }).svg;
+
+  // Sparks off the impact and embers in the air.
+  const rnd = mulberry32(11), hx = 736, hy = 140;
+  let s = '<defs><filter id="gl"><feGaussianBlur stdDeviation="1.5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gl)">';
+  for (let i = 0; i < 22; i++) {
+    const a = -Math.PI * (0.1 + rnd() * 1.2), d = 26 + rnd() * 70, l = 7 + rnd() * 13;
+    const x = hx + Math.cos(a) * d, y = hy + Math.sin(a) * d * .7;
+    s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(a) * l}" y2="${y + Math.sin(a) * l * .7}" stroke="${rnd() < .5 ? '#ffe14d' : '#fff3c4'}" stroke-width="${1.4 + rnd() * 1.4}" stroke-linecap="round"/>`;
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = 60 + rnd() * 840, y = 60 + rnd() * 190, r = .8 + rnd() * 1.6;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${rnd() < .6 ? '#ffb347' : '#ffe2a0'}" opacity="${.35 + rnd() * .6}"/>`;
+  }
+  $('particles').innerHTML = s + '</g>';
+
+  await document.fonts.ready;
+  document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

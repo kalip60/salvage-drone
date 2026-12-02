@@ -1777,3 +1777,20 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
   .bmc-cup { display: none; }
 }
 @media (max-width: 480px) { .bmc img { height: 28px; } }
+/* Very small phones: the full image would widen the page, so fall back to the cup. */
+@media (max-width: 400px) {
+  .bmc img { display: none; }
+  .bmc-cup { display: grid; width: 32px; height: 32px; font-size: 17px; }
+}
+
+/* Bottom tab bar: long labels swap to a short form so all tabs (7 with Outpost) fit on a phone. */
+@media (max-width: 860px) {
+  .si-label[data-short] { font-size: 0; }
+  .si-label[data-short]::after { content: attr(data-short); font-size: 10.5px; }
+}
+@media (max-width: 480px) { .si-label[data-short]::after { font-size: 10px; } }
+@media (max-width: 380px) {
+  .side-item { padding-left: 0; padding-right: 0; }
+  .si-label, .si-label[data-short]::after { font-size: 9.5px; letter-spacing: 0; }
+  .si-label[data-short] { font-size: 0; }
+}

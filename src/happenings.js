@@ -72,7 +72,7 @@ function rushRoller(h, lane, time, big = false) {
   h.live++;
   const golden = !big && Math.random() < ROLLER_GOLD;
   spawnRoller(golden, {
-    lane, time, quiet: true, pay: RUSH.pay,
+    lane, time, quiet: true, rush: true, pay: RUSH.pay,
     ...(big ? { scale: 2, taps: RUSH.bigTaps, payGolden: true } : {}),
     // Golden ones and the Big One pay like a golden roller; the rest 2 kills' worth plus the combo.
     // All of it × RUSH.pay.

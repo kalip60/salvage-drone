@@ -10,6 +10,7 @@ import {
   plantSeed, harvest, digUp, feed, graft, ownedPart,
 } from './sim.js';
 import { emit } from './events.js';
+import { startSession } from './track.js';
 import './fx.js';
 import { calm } from './feelings.js';
 import './rollers.js';
@@ -328,7 +329,7 @@ function showOfflineSummary(r) {
 }
 
 function start() {
-  let firstBoot = false;
+  let firstBoot = false, away = 0;
   if (!load()) {
     giveStarterKit();
     emit('log', '🛸 SD-7 online. Power at 12%. Scavenging protocol engaged.', 'big');
@@ -337,8 +338,11 @@ function start() {
   } else {
     emit('log', '🛸 SD-7 rebooted from saved state.');
     const r = offlineProgress();
-    if (r) showOfflineSummary(r);
+    if (r) { showOfflineSummary(r); away = r.elapsed; }
   }
+  // Balance tracking: one session per page load, and the build it started on.
+  if (!state.track.since.build) state.track.since.build = document.querySelector('meta[name="build"]')?.content || '';
+  startSession(away);
   applyMotion();
   if (state.motion === 'system' && !state.motionNoted && systemReducesMotion()) {
     emit('log', '🎞️ Animations are reduced to match your system setting — change it in ⚙️ Settings.');

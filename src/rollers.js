@@ -105,7 +105,7 @@ function tap(c) {
   }
   c.done = true;
   const { x, y } = center(c.el), o = c.opt;
-  const scrap = catchRoller(o.payGolden ?? c.golden, { kills: typeof o.kills === 'function' ? o.kills() : o.kills, pay: o.pay, quiet: o.quiet });
+  const scrap = catchRoller(o.payGolden ?? c.golden, { kills: typeof o.kills === 'function' ? o.kills() : o.kills, pay: o.pay, quiet: o.quiet, rush: o.rush });
   const extra = o.onSmash ? o.onSmash(scrap) : null;
   emit('rollerSmash', { el: c.el, x, y, scrap, golden: c.golden, ...extra });
   clear(c);

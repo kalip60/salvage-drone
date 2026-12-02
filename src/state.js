@@ -3,6 +3,7 @@
 
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
+import { newTrack, cleanTrack } from './track.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
@@ -56,6 +57,7 @@ export function newState() {
     rollers: 0,      // scrap rollers smashed — a plain counter, defaults fill it in for older saves
     happenings: { seen: {}, best: {} },   // random events (happenings.js): times seen and best score, by EVENTS id
     playTime: 0,
+    track: newTrack(),            // balance tracking (track.js); saves from before it start one at load, no version bump
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
@@ -241,6 +243,7 @@ export function migrate(data) {
     sig: ['keep', 'extra', 'all'].includes(sf.sig) ? sf.sig : 'keep',
   };
   delete s.salvageUpTo;
+  s.track = cleanTrack(data.track, +s.playTime || 0);
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   return s;

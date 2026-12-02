@@ -208,6 +208,12 @@ inside the timer — incl. signature parts and mastery), otherwise the current s
 scrap, XP and parts (best ones kept, the rest salvaged). No stage progress offline.
 Saves are versioned (`v`) with migrations, and can be exported/imported as an `SD1:…` string.
 
+Every save also carries balance tracking (`track`, src/track.js): first-clear time, drone level and
+failures per stage, the kit at each first boss kill, scrap earned by source and spent by sink, play
+sessions with offline time, and a progression curve. A player's exported string is a play report:
+`npm run track -- save.txt` (a file holding the string, or pipe it in) prints it in the shape of `npm run sim` (add `--stages`, `--csv curve.csv`).
+Saves from before tracking start it at load, flagged as started mid-run.
+
 | # | Zone | Enemies | Boss |
 |---|---|---|---|
 | 1 | Suburb Ruins | Rust Rat, Feral Roomba, Lawn Drone | Lawnmower Warlord |

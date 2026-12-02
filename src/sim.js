@@ -16,6 +16,7 @@ import {
 } from './data.js';
 import { state } from './state.js';
 import { emit } from './events.js';
+import { earn, spend, failed, cleared, bossFirstKill, tickTrack } from './track.js';
 import { fmt } from './util.js';
 
 // ---- RNG (seedable so the balance simulator is reproducible) ----
@@ -226,6 +227,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 
 export function tick(dt) {
   state.playTime += dt;
+  tickTrack(dt);
   buildTick(dt);
   hydroTick(dt);
   tutorialStep();
@@ -300,7 +302,7 @@ function playerAttack(s, e) {
 function onKill(s, e) {
   const xp = killXp(e.lvl, e.boss) * (1 + s.xp / 100);
   const scrap = killScrap(e.lvl, e.boss) * BAL.scrapGain * (1 + s.scrap / 100);
-  state.scrap += scrap;
+  earn('kills', scrap);
   state.totalKills++;
   let tier = 0;
   if (e.boss) {
@@ -312,7 +314,7 @@ function onKill(s, e) {
     log(`${e.icon} <b>${e.name}</b> destroyed! +${fmt(scrap)} 🔩`, 'big');
     const nt = masteryTier(state.mastery[z]);
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
-    if (first) unlockStory('boss' + z);
+    if (first) { bossFirstKill(z, e.lvl); unlockStory('boss' + z); }
     if (first && z === 0) log('🏚️ <b>Outpost</b> unlocked — its Workshop retunes and re-forges parts.', 'big');
     if (first && z === HYDRO_ZONE) {
       // The Leviathan was guarding a seed: the first one, and the Outpost's greenhouse opens with it.
@@ -354,6 +356,7 @@ function onKill(s, e) {
 
 function stageCleared(e) {
   state.kills = 0;
+  if (state.lvl === state.maxLvl) cleared(state.lvl);
   if (state.wall.lvl === state.lvl) state.wall = { lvl: 0, fails: 0 };
   if (state.lvl === state.maxLvl) {
     if (state.maxLvl < MAX_LVL) {
@@ -390,6 +393,7 @@ function onDeath() {
   log(`💀 Destroyed by ${rt.enemy.name}. Rebooting…`, 'bad');
   if (state.farm) { state.farm = 0; log('🔁 Farming stopped — this stage is too tough right now.', 'bad'); }
   state.deaths++;
+  failed(rt.enemy.lvl, false);
   recordFailure(rt.enemy.lvl);
   emit('death');
   rt.enemy = null;
@@ -410,6 +414,7 @@ function bossEscaped(e) {
   }
   log(`⏱️ <b>${e.name}</b> got away! Falling back to regroup.`, 'bad');
   state.bossEscapes++;
+  failed(e.lvl, true);
   recordFailure(e.lvl);
   emit('escape', e);
   rt.enemy = null;
@@ -435,10 +440,10 @@ function gainXp(x) {
 // The player tapped a roller: pay out at the current stage. A golden one also drops a part.
 // `kills` overrides the payout and `pay` scales it; `quiet` skips the log line (a Roll Rush logs one
 // summary instead).
-export function catchRoller(golden, { kills, pay = 1, quiet = false } = {}) {
+export function catchRoller(golden, { kills, pay = 1, quiet = false, rush = false } = {}) {
   const r = ZONES[zoneOf(state.lvl)].roller;
   const scrap = rollerScrap(state.lvl, golden, kills) * pay * (1 + calcStats().scrap / 100);
-  state.scrap += scrap;
+  earn(rush ? 'rush' : 'rollers', scrap);
   state.rollers++;
   if (!quiet) log(`${golden ? '✨ Golden' : '🔩'} <b>${r.name}</b> smashed! +${fmt(scrap)} 🔩`, golden ? 'big' : '');
   if (golden) addLoot(makeItem(state.lvl, undefined, 0, { minR: ELITE_MIN_RARITY }), true);
@@ -503,7 +508,7 @@ export function objective() {
     if (goal.unlocks && !o.unlocks.includes(goal.unlocks)) o.unlocks.push(goal.unlocks);
     if (!goal.done(state)) return goal;
     const r = objReward(goal);
-    state.scrap += r;
+    earn('objectives', r);
     o.i++;
     log(`🎯 Objective complete: <b>${goal.text}</b> +${fmt(r)} 🔩`, 'big');
     emit('objective', goal, r);
@@ -569,7 +574,7 @@ export function farmTarget(lvl) {
 function addLoot(it, keep = false) {
   const rar = RARITIES[it.r];
   if (it.r < state.autoSalvage && !it.sig && !keep) {
-    state.scrap += salvageValue(it); state.salvaged++;
+    earn('salvage', salvageValue(it)); state.salvaged++;
     return;
   }
   if (state.inv.length >= cargoMax(state)) autoFuse();   // fusing frees two slots
@@ -580,7 +585,7 @@ function addLoot(it, keep = false) {
     if (victim) { log(`Cargo full — salvaged ${victim.name} to make room`, 'bad'); salvage(victim.id); }
   }
   if (state.inv.length >= cargoMax(state)) {
-    const v = salvageValue(it); state.scrap += v; state.salvaged++;
+    const v = salvageValue(it); earn('salvage', v); state.salvaged++;
     log(`Cargo full — auto-salvaged ${it.name} (+${fmt(v)} 🔩)`, 'bad');
     return;
   }
@@ -616,7 +621,7 @@ export function unequip(slot) {
 export function salvage(id) {
   const idx = state.inv.findIndex(i => i.id === id);
   if (idx < 0) return;
-  state.scrap += salvageValue(state.inv[idx]);
+  earn('salvage', salvageValue(state.inv[idx]));
   state.salvaged++;
   state.inv.splice(idx, 1);
   emit('salvage', 2);
@@ -644,7 +649,7 @@ export function salvageFiltered(f = state.salvageFilter) {
   let total = 0;
   for (const it of gone) total += salvageValue(it);
   state.inv = state.inv.filter(it => !gone.has(it));
-  state.scrap += total;
+  earn('salvage', total);
   state.salvaged += gone.size;
   log(`♻️ Salvaged ${gone.size} parts for ${fmt(total)} 🔩`);
   emit('salvage', Math.min(6, gone.size));
@@ -656,7 +661,7 @@ export function upgrade(slot) {
   if (!it) return;
   const c = upgradeCost(it);
   if (state.scrap < c) return;
-  state.scrap -= c;
+  spend('upgrade', c);
   it.up++;
   log(`🔧 ${it.name} upgraded to <b>+${it.up}</b>`);
 }
@@ -675,7 +680,7 @@ export function retune(id) {
   if (!it || !it.dmg || state.retune) return false;
   const c = retuneCost(it, state.outpost.workshop);
   if (state.scrap < c) return false;
-  state.scrap -= c;
+  spend('retune', c);
   const pool = Object.keys(DMG).filter(t => t !== it.dmg), opts = [];
   // BAL.retuneWeak: the frontier boss's weakness is always offered (retune is the sure way to a weak arm).
   const want = ZONES[zoneOf(state.maxLvl)].boss.weak;
@@ -724,7 +729,7 @@ export function reforge(id) {
   const it = ownedPart(id), cap = reforgeCap(state);
   if (reforgeBlock(it, cap)) return false;
   const c = reforgeCost(it, cap, state.outpost.workshop), donor = forgeDonor(it, cap);
-  state.scrap -= c;
+  spend('reforge', c);
   if (donor) { state.inv = state.inv.filter(d => d !== donor); state.workshop.donors = (state.workshop.donors || 0) + 1; }
   it.stats = rescaleStats(it.stats, it.lvl, cap);
   const old = it.lvl;
@@ -790,7 +795,7 @@ export function canBuild(b) {
 export function startBuild(b) {
   if (!canBuild(b)) return false;
   const next = state.outpost[b] + 1;
-  state.scrap -= buildCost(next);
+  spend('build', buildCost(next));
   state.builds[b] = BUILD_TIME[next];
   log(`🏗️ Building ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name} level ${next}</b>`);
   return true;
@@ -921,7 +926,7 @@ export function canFeed(i, k) {
 export function feed(i, k) {
   if (!canFeed(i, k)) return false;
   const t = state.hydro.troughs[i], S = SEEDS[t.sp];
-  state.scrap -= packCost(k, state);
+  spend('packs', packCost(k, state));
   if (k === 'grow') { t.fed = true; t.age = Math.min(S.grow, t.age + S.grow * GROW_PACK); }
   else t.pollen = true;
   state.hydro.packs = (state.hydro.packs || 0) + 1;
@@ -1076,7 +1081,7 @@ export function offlineProgress(now = Date.now()) {
   }
   const xp = kills * killXp(lvl, boss) * (1 + s.xp / 100);
   const lvBefore = state.level;
-  state.scrap += scrap;
+  earn('offline', scrap);
   state.totalKills += kills;
   gainXp(xp);
 
@@ -1122,7 +1127,7 @@ export function offlineProgress(now = Date.now()) {
     if (state.inv.length < cargoMax(state)) { state.inv.push(it); kept.push(it); emit('newItem', it); autoFuse(); }
     else { salvagedScrap += salvageValue(it); salvagedN++; }
   }
-  state.scrap += salvagedScrap;
+  earn('offline', salvagedScrap);
   state.salvaged += salvagedN;
 
   return {

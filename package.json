@@ -5,6 +5,8 @@
     "sim": "node tools/sim.mjs",
     "track": "node tools/track.mjs",
     "stamp": "node tools/stamp.mjs",
-    "trailer": "node tools/trailer/record.mjs"
+    "trailer": "node tools/trailer/record.mjs",
+    "itch": "node tools/itch/build.mjs",
+    "itch:serve": "node tools/itch/build.mjs --serve"
   }
 }

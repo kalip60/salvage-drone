@@ -1,3 +1,6 @@
 .DS_Store
 .claude/
 /trailer/
+/itch/*
+!/itch/cover.png
+!/itch/cover@2x.png

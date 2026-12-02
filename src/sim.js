@@ -582,6 +582,7 @@ export function equip(id) {
   state.equipped[it.slot] = it;
   if (old) state.inv[idx] = old; else state.inv.splice(idx, 1);
   clampHp();
+  emit('equip', it, old);
 }
 export function unequip(slot) {
   const it = state.equipped[slot];

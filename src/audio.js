@@ -219,6 +219,20 @@ const sfxRollerMiss = () => sfx('rollerMiss', 0.5, t => {
   tone({ t, type: 'square', f0: 1230, dur: 0.12, peak: 0.03, filter: 3000 });
 });
 
+// Scrappy's voice (feelings.js): a few robot blips per line. Rising = happy, falling = sad.
+const VOICE = {
+  up: [0, 4, 9], down: [7, 3, -2], flat: [2, 2], wow: [0, 7, 12, 16], fanfare: [0, 4, 7, 12, 7, 12],
+  wobble: [5, 0, 5, 0], alarm: [7, 0, 7, 0], boot: [-5, 0, 7],
+};
+const sfxVoice = ({ voice }) => VOICE[voice] && sfx('voice', 0.3, t => {
+  const notes = VOICE[voice], gap = voice === 'fanfare' ? 0.09 : 0.075;
+  notes.forEach((n, i) => {
+    const f = jitter(mtof(76 + n), 25);
+    tone({ t: t + i * gap, type: 'square', f0: f, f1: f * (voice === 'down' ? 0.94 : 1.05), sweep: 0.05, dur: 0.055, peak: 0.05, filter: 2600, q: 3 });
+  });
+});
+
+on('feel', sfxVoice);
 on('hit', sfxHit);
 on('rollerSpawn', sfxRollerSpawn);
 on('rollerSmash', sfxRollerSmash);

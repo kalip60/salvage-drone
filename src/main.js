@@ -11,6 +11,7 @@ import {
 } from './sim.js';
 import { emit } from './events.js';
 import './fx.js';
+import { calm } from './feelings.js';
 import './rollers.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
@@ -245,7 +246,8 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
   if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
-  if (ev.target.id === 'fxToggle') state.fx = ev.target.checked;
+  if (ev.target.id === 'fxToggle') { state.fx = ev.target.checked; calm(); }
+  if (ev.target.id === 'feelSel') { state.feelings = ev.target.value; calm(); }
   if (ev.target.id === 'motionSel') {
     state.motion = ev.target.value;
     state.motionNoted = true;

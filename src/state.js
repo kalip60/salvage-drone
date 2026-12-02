@@ -58,6 +58,7 @@ export function newState() {
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
+    feelings: 'chat',   // Scrappy's feelings: 'chat' (emotes + bubbles) | 'emotes' | 'off'
     musicVol: 0.5,
     sfxVol: 0.7,
     muted: false,
@@ -227,6 +228,7 @@ export function migrate(data) {
   };
   delete s.salvageUpTo;
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
+  if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   return s;
 }
 

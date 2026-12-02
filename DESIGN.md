@@ -128,6 +128,18 @@ spinning or hopping. The first roller a player meets stops once it's fully on sc
 ("rollers" in TIPS) explains it, then rolls on after "Got it".
 Art is hand-drawn SVG (`rollerSVG` in art.js); `src/rollers.js` runs them; Statistics counts them.
 
+## Scrappy's feelings
+
+In the fight scene, Scrappy reacts with an emote (CSS classes on its eyelid, eye, alarm light, antenna
+and sparks) and a short speech bubble beside its head, plus a few robot beeps (rising = happy, falling
+= sad). Equipping a part: a nod for a small upgrade, a hop and spin for +50%, a bigger hop and a glow for
+a new rarity, a proud gold pose and its own line for each signature part, a droopy lid for a downgrade,
+a dizzy eye for swapping the same parts back and forth. Also: boss incoming ("Uh oh."), boss beaten,
+boss escaped, reboot, golden roller ("Jackpot!"), dozing after 2.5 min idle (tap Scrappy to wake), and a
+puzzled "…huh." at story logs about SD-7. One bubble per 8 s (big moments may interrupt), a loadout
+swap reacts once to its best part, lines don't repeat within 3. ⚙️ Settings: Off / Emotes only /
+Emotes + chat. Moods and lines live in `FEELINGS` (data.js); `src/feelings.js` runs them.
+
 ## Outpost: Workshop & Recycler
 
 Opens after the first boss (🏚️ in the sidebar, or 🛠️ Workshop… in a part's menu). Scrap buys choices

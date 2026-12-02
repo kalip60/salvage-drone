@@ -412,6 +412,74 @@ html.reduce-motion .emu-b.weak.hit { animation: none; }
 @keyframes scan { to { transform: translateX(15px); } }
 @keyframes fan { 50% { transform: translateX(2.5px); } }
 
+/* ===== Scrappy's feelings (feelings.js): emotes on the face parts + a speech bubble =====
+   Poses (eyelids, tilts, glows) are static styles, so they survive reduced motion; hops, spins
+   and wiggles are animations, which html.reduce-motion switches off. */
+/* Happy eye (^ ^): the lid rises from below instead of dropping from above. */
+.unit.player:is(.f-nod, .f-hop, .f-tier, .f-sig, .f-wiggle) .d-lid { animation: none; transform-origin: 64px 66px; transform: scaleY(.42); }
+.unit.player.f-nod #playerSprite > svg { animation: fNod .5s ease-in-out 2; }
+.unit.player:is(.f-hop, .f-tier) #playerSprite > svg { animation: fHop .75s cubic-bezier(.3,.6,.4,1); }
+.unit.player.f-tier #playerSprite > svg { animation-name: fHopBig; animation-duration: .9s; }
+.unit.player:is(.f-hop, .f-tier, .f-sig) .d-sparks { animation: sparkle .6s steps(1) 2; }
+.unit.player:is(.f-tier, .f-sig) .sprite.drone { filter: drop-shadow(0 0 10px var(--fc, #ffd24a)) drop-shadow(0 0 3px var(--fc, #ffd24a)); }
+.unit.player.f-tier .sprite.drone { animation: bob 2s ease-in-out infinite, fFlash .9s ease-out; }
+/* Signature part: a held, proud pose with a gold glow. */
+.unit.player.f-sig #playerSprite > svg { transform: translateY(-6px) rotate(-8deg) scale(1.08); }
+.unit.player.f-sig .d-ant { animation-duration: .4s; }
+.unit.player.f-meh .d-lid { animation: none; transform: scaleY(.3); }
+.unit.player.f-meh .d-look { animation: none; transform: translateX(-6px); }
+/* Downgrade: eyelid half down, a sigh (droop). */
+.unit.player.f-sad .d-lid { animation: none; transform: scaleY(.55); transition: transform .3s; }
+.unit.player.f-sad .d-look { animation: none; transform: translateY(4px); }
+.unit.player.f-sad #playerSprite > svg { transform: translateY(5px) rotate(5deg); }
+.unit.player.f-sad .d-ant { animation: none; transform: rotate(-14deg); }
+.unit.player.f-dizzy .d-look { animation: fSpiral .45s linear 4; }
+.unit.player.f-dizzy #playerSprite > svg { animation: fWobble .6s ease-in-out 3; }
+/* Boss incoming: alarm light pulsing, antenna on edge. */
+.unit.player.f-alarm .d-alarm { animation: alarm .5s 3; }
+.unit.player.f-alarm .d-ant { animation-duration: .25s; }
+.unit.player.f-alarm .d-look { animation: none; transform: translateX(6px); }
+.unit.player.f-wiggle #playerSprite > svg { animation: fWiggle .4s ease-in-out 3; }
+.unit.player.f-grumble .d-lid { animation: none; transform: scaleY(.38); }
+.unit.player.f-grumble #playerSprite > svg { animation: fGrumble .12s steps(2) 6; }
+.unit.player.f-reboot .d-look { animation: fFlicker .7s steps(1); }
+.unit.player.f-reboot .d-lid { animation: none; }
+/* Dozing: lid closed, head tipped, the flame turned down. */
+.unit.player.f-sleep .d-lid { animation: none; transform: scaleY(1); transition: transform .8s; }
+.unit.player.f-sleep #playerSprite > svg { transform: translateY(6px) rotate(9deg); }
+.unit.player.f-sleep .d-ant { animation-duration: 5s; }
+.unit.player.f-sleep .d-flame { opacity: .5; }
+.unit.player.f-puzzled #playerSprite > svg { transform: rotate(-11deg); }
+.unit.player.f-puzzled .d-look { animation: none; transform: translate(3px, -4px); }
+.unit.player.f-puzzled .d-ant { animation: none; transform: rotate(12deg); }
+.unit.player.down:is([class*="f-"]) #playerSprite > svg { animation: none; }
+@keyframes fNod { 50% { transform: translateY(4px) rotate(3deg); } }
+@keyframes fHop { 40% { transform: translateY(-22px) rotate(-180deg); } 70% { transform: translateY(-10px) rotate(-340deg); } 100% { transform: translateY(0) rotate(-360deg); } }
+@keyframes fHopBig { 35% { transform: translateY(-34px) rotate(-180deg) scale(1.1); } 70% { transform: translateY(-12px) rotate(-360deg) scale(1.05); } 85% { transform: translateY(3px) scale(1.05, .95); } }
+@keyframes fFlash { 0% { filter: brightness(2.2) drop-shadow(0 0 18px var(--fc, #fff)); } }
+@keyframes fSpiral { 0% { transform: translate(6px, 0); } 25% { transform: translate(0, 4px); } 50% { transform: translate(-6px, 0); } 75% { transform: translate(0, -4px); } 100% { transform: translate(6px, 0); } }
+@keyframes fWobble { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@keyframes fWiggle { 25% { transform: rotate(-9deg) translateY(-3px); } 75% { transform: rotate(9deg) translateY(-3px); } }
+@keyframes fGrumble { 50% { transform: translateX(2px); } }
+@keyframes fFlicker { 0% { opacity: 0; } 20% { opacity: .9; } 30% { opacity: 0; } 50% { opacity: 1; } 60% { opacity: .2; } 75% { opacity: 1; } }
+
+.feel-bubble {
+  position: absolute; z-index: 2; padding: 5px 10px; border-radius: 12px; white-space: nowrap; pointer-events: none;
+  font: 700 13px/1.2 var(--body); color: #14181d; background: #f4f7fa; border: 2px solid #14181d;
+  box-shadow: 0 3px 0 #0007; transform: translate(0, -100%); transform-origin: var(--tail, 14px) 100%;
+}
+.feel-bubble em { font-style: normal; color: #b0560c; }
+.feel-bubble::after {   /* the tail, pointing down at Scrappy */
+  content: ''; position: absolute; top: 100%; left: var(--tail, 14px); width: 10px; height: 10px; margin: -5px 0 0 -6px;
+  background: inherit; border: inherit; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.feel-bubble.fb-signature { background: #fff3c4; border-color: #7a4f0e; }
+.feel-bubble.fb-alarm { background: #ffe1dd; }
+.feel-bubble.fb-sleepy, .feel-bubble.fb-puzzled { background: #dfe6ee; color: #4a525c; font-weight: 600; }
+.feel-bubble.fb-sleepy { letter-spacing: 2px; animation: fDoze 2.4s ease-in-out infinite; }
+@keyframes fDoze { 50% { opacity: .55; } }
+@media (max-width: 700px) { .feel-bubble { font-size: 12px; padding: 4px 8px; } }
+
 /* Smoke wisps on a badly damaged unit (either side). */
 .unit.low::before, .unit.low::after, .unit.player.down::before, .unit.player.down::after {
   content: ''; position: absolute; left: 48%; bottom: 42%; width: 22px; height: 22px; border-radius: 50%; z-index: 4;

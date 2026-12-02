@@ -2,7 +2,8 @@
 //
 // Events: spawn(e) · hit({ type, dmg, tag }) · hurt(dmg) · kill(e) · escape(e) · death() · revive()
 //         levelUp() · loot(item) · newItem(item) · salvage(n) · travel() · loadout(i) · mastery(zone, tier)
-//         objective(goal, reward)
+//         objective(goal, reward) · equip(item, old) · story(id)
+//         feel({ mood, line, voice }) — feelings.js, after Scrappy reacts (audio.js plays the voice)
 //         log(html, cls)
 
 const handlers = {};

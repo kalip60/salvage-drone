@@ -895,16 +895,16 @@ the greenhouse are worth ~0. Fix the jobs first, then turn one global knob.
 - The sig bot needs `retune`, `build` and `fuse` turned on, or the system-dependence check can't see them.
 - Re-forge cap rule (item 1): exactly how far it lags, and how much each Workshop level adds.
 
-## Scrappy's feelings (emotes + chat bubbles)
+## Scrappy's feelings (emotes + chat bubbles) — ✅ E.1–E.3 shipped (2026-12-02)
 
 Give Scrappy a personality: a short speech bubble above it plus an emotion animation when something
 happens, starting with equipping a better part. The drone already has a face to animate: visor eye
 (`.d-look`), eyelid (`.d-lid`, used for blinks), alarm light (`.d-alarm`), antenna wobble (`.d-ant`) and
 spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those parts, not new art.
 
-### E.1 Equip reactions (first slice)
-- `equip()` compares old vs new part power and emits a `react` event; FX (like damage numbers) shows
-  it. The sim never touches the DOM.
+### E.1 Equip reactions (first slice) ✅
+- `equip()` emits `equip(item, old)`; `src/feelings.js` compares them (`itemScore`, the same weights
+  as the green ▲) and shows the reaction. The sim never touches the DOM.
 - Reaction scales with the upgrade:
 
   | Change | Emote | Example lines |
@@ -922,27 +922,38 @@ spark lines (`.d-sparks`) in `droneSVG()`. Emotions are CSS classes on those par
 - **Bubble:** small rounded bubble in `#fx`, placed over Scrappy like damage numbers; pops in, holds
   ~2 s, fades. A short beep "voice" via `audio.js` (rising = happy, falling = sad).
 
-### E.2 Anti-annoyance rules
+### E.2 Anti-annoyance rules ✅
 - Cooldown: at most one bubble per ~8 s; big moments (signature part, boss) may interrupt.
-- Bulk actions (auto-fuse, loadout swap, bulk salvage) react once, to the best result only.
+  The emote still plays during the cooldown, only the bubble waits.
+- Bulk actions (auto-fuse, loadout swap, bulk salvage) react once, to the best result only. Equips
+  within one action are batched; a loadout swap only reacts if a part got better (no sulking at a
+  boss set's swap). Auto-fuse and bulk salvage don't equip anything, so they stay quiet.
 - Line pools skip the last 3 lines used.
 - Lines stay 1–5 words, readable on a phone.
-- Setting: Off / Emotes only / Emotes + chat; respects `state.fx` and `reducedMotion()`.
+- Setting: Off / Emotes only / Emotes + chat (⚙️ Settings, `state.feelings`, no save bump —
+  defaults fill it in); combat effects off = no emotes; reduced motion keeps the face poses (lids,
+  tilts, glows) but drops hops, spins and wiggles.
 
-### E.3 More moments (later)
-- **Boss:** alarm light + "Uh oh."; win in time → happy wiggle; escaped → grumble.
+### E.3 More moments ✅
+- **Boss:** alarm light + "Uh oh."; win in time → happy wiggle; escaped → grumble. Not while farming
+  a beaten boss (it respawns every few seconds).
 - **Reboot:** eye flickers out, then "…I'm okay!"
 - **Golden roller smashed:** "Jackpot!"
-- **Idle a long time:** dozes, lid closed, "z z z" bubble; tap to wake.
-- **Story beats** (e.g. SD-7 "Scrappy was here before"): a quiet, puzzled "…huh."
+- **Idle a long time** (2.5 min without input): dozes, lid closed, "z z z" bubble; tap Scrappy to
+  wake ("Huh? I'm up!"); any other input wakes it quietly. The drone keeps fighting while it dozes.
+- **Story beats** (the Santa-Tron, Root Process and Meltdown logs, which are about SD-7): a quiet,
+  puzzled "…huh." a few seconds after the log is recovered.
 
 ### Open questions
-- Tone: sweet, sarcastic, or chaotic?
-- "Better" = raw stats, or also damage-type matchups vs the current zone?
+- Tone: sweet, sarcastic, or chaotic? (Shipped lines lean sweet with a little sass; easy to retune
+  in `FEELINGS` in data.js.)
 
-### Decisions *(2026-12-01)*
-- ✔️ **Fight scene only.** Scrappy reacts in the fight scene, not in the outpost (no reactions at the
-  Drone Dock or in the greenhouse).
+### Decisions
+- ✔️ **Fight scene only.** *(2026-12-01)* Scrappy reacts in the fight scene, not in the outpost (no
+  reactions at the Drone Dock or in the greenhouse).
+- ✔️ **"Better" = raw stats** *(2026-12-02)*: `itemScore`, same as the ▲ badge, so Scrappy never
+  disagrees with the cargo arrows. Matchups vs the zone can come later.
+- ✔️ **Bubble sits beside Scrappy's head**, not above it: the HP plate is above the drone.
 
 ## Phase 7 — Expeditions & crafting materials
 

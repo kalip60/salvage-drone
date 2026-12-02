@@ -22,6 +22,7 @@ import { outpostMapSVG, buildingSVG } from './outpost.js';
 import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
+import { FEELING_MODES } from './data.js';
 import { $, fmt, fmtTime } from './util.js';
 
 const fmtStat = (k, v) => fmt(v) + (STAT_INFO[k].suffix || '');
@@ -1352,6 +1353,7 @@ export function settingsModal() {
     <div class="kv"><span>Combat effects</span><label class="switch"><input type="checkbox" id="fxToggle" ${state.fx ? 'checked' : ''}><span class="knob"></span></label></div>
     <div class="kv"><span>🎞️ Motion</span><select id="motionSel">${MOTION_MODES.map(m => `<option value="${m.id}" ${state.motion === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
     <p class="muted" id="motionNote" style="font-size:12px;margin:2px 0 6px">${motionNote()}</p>
+    <div class="kv"><span>💬 Scrappy's feelings</span><select id="feelSel">${FEELING_MODES.map(m => `<option value="${m.id}" ${state.feelings === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
     <div class="kv"><span>🎵 Music volume</span><input type="range" class="vol" id="musicVol" min="0" max="1" step="0.05" value="${state.musicVol}"></div>
     <div class="kv"><span>🔊 Sound effects</span><input type="range" class="vol" id="sfxVol" min="0" max="1" step="0.05" value="${state.sfxVol}"></div>
     <div class="kv"><span>Mute all audio <span class="muted">(M)</span></span><label class="switch"><input type="checkbox" id="muteToggle" ${state.muted ? 'checked' : ''}><span class="knob"></span></label></div>

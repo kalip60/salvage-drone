@@ -664,3 +664,55 @@ export const STORY = [
   ]),
 ];
 export const storyOf = id => STORY.find(e => e.id === id);
+
+// ---- Scrappy's feelings (plan "Scrappy's feelings"; feelings.js shows them) ----
+// A mood is an emote (a CSS class on #playerUnit, `f-<emote>`), a pool of 1–5 word lines, and a
+// beep voice in audio.js. New moments are a mood here plus one event in feelings.js. `rank` picks the
+// best result of a bulk action; `big` moods may interrupt the bubble cooldown. `*word*` is emphasis.
+export const FEELING_MODES = [
+  { id: 'chat', name: 'Emotes + chat' },
+  { id: 'emotes', name: 'Emotes only' },
+  { id: 'off', name: 'Off' },
+];
+export const FEEL_SMALL = 0.05;   // a part at least 5% better (itemScore) is an upgrade, 5% worse a downgrade
+export const FEEL_BIG = 0.5;      // +50% or more: a big upgrade
+export const FEEL_COOLDOWN = 8;   // seconds between bubbles (big moods may interrupt)
+export const FEEL_IDLE = 150;     // seconds without input before Scrappy dozes off
+export const FEELINGS = {
+  // E.1 — equipping a part
+  happy:     { rank: 3, emote: 'nod', voice: 'up', ms: 1400, lines: ['Neat.', 'Ooh, shiny.', 'Nice.', 'I like it.', 'Upgrade!'] },
+  ecstatic:  { rank: 4, emote: 'hop', voice: 'wow', ms: 1800, lines: ['WHOA. I feel *powerful*.', 'Now we\'re talking!', 'Look at me go!', 'Big upgrade. BIG.'] },
+  tier:      { rank: 5, emote: 'tier', voice: 'wow', ms: 2000, lines: ['{rarity}?! For ME?', 'Fancy!', 'Ooh, {rarity}!', 'I feel *premium*.'] },
+  signature: { rank: 6, emote: 'sig', voice: 'fanfare', ms: 2600, big: true, hold: 3200, lines: ['Signature gear. Wow.'] },
+  meh:       { rank: 2, emote: 'meh', voice: 'flat', ms: 1300, lines: ['Same-ish.', 'Hm. Okay.', 'Sure, why not.'] },
+  sad:       { rank: 1, emote: 'sad', voice: 'down', ms: 2000, lines: ['…okay. If you say so.', 'Aw.', 'That\'s… worse.', 'I liked the old one.'] },
+  dizzy:     { rank: 0, emote: 'dizzy', voice: 'wobble', ms: 1800, big: true, lines: ['Make up your mind!', 'Whee… ugh.', 'Pick one!'] },
+  // E.3 — more moments
+  alarm:     { emote: 'alarm', voice: 'alarm', ms: 1500, big: true, lines: ['Uh oh.', 'That\'s a big one.', 'Oh no.'] },
+  proud:     { emote: 'wiggle', voice: 'up', ms: 1600, big: true, lines: ['We did it!', 'Ha! Gotcha!', 'Boss down!'] },
+  grumble:   { emote: 'grumble', voice: 'down', ms: 1600, lines: ['Grr. Next time.', 'Come back here!', 'Hmph.'] },
+  reboot:    { emote: 'reboot', voice: 'boot', ms: 1400, lines: ['…I\'m okay!', 'Ow. Rebooted.', 'Still here!'] },
+  jackpot:   { emote: 'hop', voice: 'wow', ms: 1600, big: true, lines: ['Jackpot!', 'Gold!', 'Ka-ching!'] },
+  sleepy:    { emote: 'sleep', voice: null, ms: 0, big: true, lines: ['z z z'] },
+  awake:     { emote: 'nod', voice: 'up', ms: 1000, big: true, lines: ['Huh? I\'m up!', 'Wasn\'t sleeping!', 'Hi!'] },
+  puzzled:   { emote: 'puzzled', voice: 'flat', ms: 2200, big: true, lines: ['…huh.'] },
+};
+// Signature parts each have their own line (used instead of the mood's pool).
+export const FEEL_SIG_LINES = {
+  warlordBlade: 'Mow THIS, lawn boss.',
+  mowerDeck: 'Grass-proof. Me.',
+  leviathanCoil: 'I hum like the deep.',
+  abyssalLens: 'I can see *everything*.',
+  sleighCannon: 'Ho ho… pew.',
+  naughtyList: 'Checking it twice.',
+  kernelSpike: 'sudo smash.',
+  rootShell: 'I have root access.',
+  meltdownCore: 'Warm. VERY warm.',
+  halfLifeLens: 'Glowing eyes. Cool.',
+};
+// Slot flavour lines, mixed into the happy and ecstatic pools when that slot gets the upgrade.
+export const FEEL_SLOT_LINES = {
+  arm: ['Pew pew!'], chassis: ['Feels roomy.'], core: ['I\'m VIBRATING.'], sensor: ['So crisp!'], utility: ['Handy!'],
+};
+// Story logs that are about Scrappy itself: a quiet "…huh." after reading-worthy news.
+export const FEEL_STORY = ['boss2', 'boss3', 'boss4'];

@@ -9,10 +9,21 @@ import { SEEDS, BASE_SEEDS, plantStage, plantProgress, troughNB, crossOdds, grid
 const OL = '#14181d';
 const f = n => +(+n).toFixed(1);
 const W = 1000, H = 560;
-// The camera shows a margin around the 1000×560 set, so Scrappy hovering over the troughs stays in
-// frame on wide screens (the scene is cropped with `slice`). background() paints out into the margin.
-const PX = 200, PY = 100, VB = `${-PX} ${-PY} ${W + 2 * PX} ${H + PY}`;
+// background() paints a wide bleed around the 1000×560 set; ghViewBox() picks the camera within it.
+const PX = 1000, PY = 220;
 const FULL = `x="${-PX}" y="${-PY}" width="${W + 2 * PX}" height="${H + PY}"`;
+// The camera for a w×h scene box: the set plus a margin (1400×660) cropped to the box's shape with the
+// floor kept at the bottom, pulled back only as far as needed to keep SAFE in frame — every trough, its
+// plant and Scrappy hovering over the back row (a short, wide box would otherwise crop them off the top),
+// with headroom above it so the HUD buttons along the top don't cover it.
+const CAM = { w: 1400, h: 660 }, SAFE = { w: W + 60, top: 30 };
+export function ghViewBox(w, h) {
+  const a = w > 0 && h > 0 ? w / h : CAM.w / CAM.h;
+  let vw = Math.min(CAM.w, CAM.h * a), vh = vw / a;
+  if (H - vh > SAFE.top) { vh = H - SAFE.top; vw = vh * a; }
+  if (vw < SAFE.w) { vw = SAFE.w; vh = vw / a; }
+  return [W / 2 - vw / 2, H - vh, vw, vh].map(f).join(' ');
+}
 
 // ---- Plant art: soil surface at y = 0, grows up ----
 const leaf = (x, y, len, w, ang, fill, sw = 2) =>
@@ -392,7 +403,7 @@ export function scrappyAt(i, n = 4) {
 }
 // The whole greenhouse for n troughs; render.js fills #ghShelf and #ghPlots and moves #ghScrappy.
 export function greenhouseSVG(look, sel, n = 4) {
-  return `<svg class="gh-svg" viewBox="${VB}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${GH_DEFS}
+  return `<svg class="gh-svg" viewBox="${ghViewBox()}" preserveAspectRatio="xMidYMax slice" aria-label="Greenhouse">${GH_DEFS}
     <g>${background()}</g><rect ${FULL} fill="#1e0f19" opacity=".3" pointer-events="none"/>
     <g id="ghShelf"></g><g>${ambience(n)}</g>
     <g id="ghPlots"></g>
@@ -400,7 +411,7 @@ export function greenhouseSVG(look, sel, n = 4) {
       <svg width="96" height="90" viewBox="0 0 142 132" overflow="visible">${droneSVG(look, 'ghd').replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg>
       <g class="gh-mist" id="ghMist">${[0, 1, 2, 3].map(k => `<circle cx="${24 + k * 14}" cy="94" r="2.4" fill="#8fe0ff" style="animation-delay:${k * .27}s"/>`).join('')}</g></g></g>
     <g id="ghFx" pointer-events="none"></g>
-    <rect ${FULL} fill="url(#ghHaze)" pointer-events="none"/></svg>`;
+    <rect id="ghVignette" ${FULL} fill="url(#ghHaze)" pointer-events="none"/></svg>`;
 }
 // Harvest: a ring bursts from the trough and `n` sap droplets arc up to the species' jar. The SMIL
 // animations start with begin="indefinite"; render.js calls beginElement() once they're in the page.

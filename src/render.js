@@ -19,7 +19,7 @@ import {
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG } from './art.js';
 import { outpostMapSVG, buildingSVG } from './outpost.js';
-import { greenhouseSVG, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
+import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
 import { FEELING_MODES } from './data.js';
@@ -952,6 +952,18 @@ export function selectTrough(i) { ui.ghSel = i; }
 on('harvest', (i, sp, n) => { ui.ghFx = { i, sp, n }; });
 // Real seconds until a plant has grown `to` × its grow time, with the grow-lights' speed.
 const growLeft = (t, to) => Math.ceil(Math.max(0, to * SEEDS[t.sp].grow - t.age) / growSpeed(state.outpost.hydro));
+// The camera follows the scene box's shape (the tray below can squeeze it short and wide), so the
+// troughs and Scrappy stay in frame; the vignette follows the camera.
+function fitGreenhouse() {
+  const box = $('ghScene'), svg = box && box.querySelector('.gh-svg');
+  if (!svg) return;
+  const vb = ghViewBox(box.clientWidth, box.clientHeight), [x, y, w, h] = vb.split(' ');
+  if (svg.getAttribute('viewBox') === vb) return;
+  svg.setAttribute('viewBox', vb);
+  const v = $('ghVignette');
+  if (v) { v.setAttribute('x', x); v.setAttribute('y', y); v.setAttribute('width', w); v.setAttribute('height', h); }
+}
+const ghResize = new ResizeObserver(fitGreenhouse);
 function refreshGreenhouse(view, enter) {
   const h = state.hydro, n = h.troughs.length, sel = ghSel(), calm = reducedMotion(), look = droneLook(), sceneKey = JSON.stringify([look, calm, n]);
   if (!$('ghScene') || ui.ghSceneKey !== sceneKey) {
@@ -964,6 +976,9 @@ function refreshGreenhouse(view, enter) {
         <button class="op-hud gh-bookbtn" data-action="ghBook" title="Every species and hybrid found">📗 Seed book <b id="ghBookN"></b></button></div></div>
       <div class="gh-bottom"><div class="panel gh-tray" id="ghTray"></div><div class="panel gh-store" id="ghStore"></div></div>
     </div>`);
+    fitGreenhouse();
+    ghResize.disconnect();
+    ghResize.observe($('ghScene'));
   }
   // Plots: rebuilt when a plant changes stage, gets a nutrient pack, or the selection moves. A plant
   // that just reached a new stage pops up once.

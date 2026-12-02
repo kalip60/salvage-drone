@@ -7,93 +7,152 @@
 <!-- The itch.io cover (630×500). Drawn from the game's own art; tools/itch/build.mjs screenshots it to itch/cover.png. -->
 <style>
   html, body { margin: 0; background: #0d1013; }
-  .cover { position: relative; width: 630px; height: 500px; overflow: hidden; font-family: 'Chakra Petch', sans-serif; }
+  .cover { position: relative; width: 630px; height: 500px; overflow: hidden; font-family: 'Chakra Petch', sans-serif; isolation: isolate; }
+  .abs { position: absolute; }
   .layer { position: absolute; inset: 0; background-repeat: repeat-x; }
-  .far    { background-size: auto 330px; background-position: -120px 175px; opacity: .9; }
-  .mid    { background-size: auto 360px; background-position: -260px 190px; }
-  .ground { background-size: auto 300px; background-position: 0 240px; }
-  .shade  { background: linear-gradient(#0d1013e6 0, #0d101399 22%, transparent 46%, transparent 70%, #0d1013cc 100%); }
-  .vignette { box-shadow: inset 0 0 120px #000c; }
-  .scan { background: repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 4px); }
 
-  .title { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font-family: 'Russo One', sans-serif;
-    font-size: 78px; line-height: .92; letter-spacing: 2px; color: #f2f5f8;
-    text-shadow: 0 4px 0 #14181d, 0 7px 0 #00000080, 0 0 30px #000; }
-  .title span { display: block; color: #ffb020; font-size: 92px; letter-spacing: 6px;
-    text-shadow: 0 4px 0 #6e2510, 0 8px 0 #00000080, 0 0 40px #ff8c2a66; }
-  .tag { position: absolute; top: 212px; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 17px;
-    letter-spacing: 5px; color: #e8ebef; text-transform: uppercase; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
-  .tag b { color: #ffb020; }
+  /* ---- Backdrop: the Suburb Ruins at sunset, pushed hotter ---- */
+  #sky { filter: saturate(1.25) brightness(1.08); }
+  .rays { background: repeating-conic-gradient(from 3deg at 74% 44%, #ffe2a038 0 5deg, transparent 5deg 13deg);
+    -webkit-mask: radial-gradient(circle at 74% 44%, #000 0, #0008 30%, transparent 62%); mask: radial-gradient(circle at 74% 44%, #000 0, #0008 30%, transparent 62%); }
+  .sun { left: 466px - 0px; }
+  .sunball { left: 400px; top: 160px; width: 136px; height: 136px; border-radius: 50%;
+    background: radial-gradient(#fffbe8 0, #ffe7a6 30%, #ffc15e 55%, #ff9a3d00 72%); }
+  .far    { background-size: auto 320px; background-position: -60px 190px; filter: brightness(.9); }
+  .mid    { background-size: auto 380px; background-position: -300px 170px; filter: brightness(.75); }
+  .haze   { background: linear-gradient(transparent 46%, #ff9a5a40 66%, transparent 80%); }
+  .ground { background-size: auto 300px; background-position: 0 250px; filter: brightness(.7); }
 
-  .sprite { position: absolute; filter: drop-shadow(0 6px 0 #00000055); }
-  .drone { left: 34px; bottom: 54px; width: 232px; height: 216px; transform: rotate(-6deg); }
+  /* ---- Fighters ---- */
+  .bg-mob { filter: brightness(.55) saturate(.7) blur(.4px) drop-shadow(0 0 6px #ffb06a66); }
+  .boss { right: -42px; bottom: 30px; width: 352px; height: 308px;
+    filter: drop-shadow(-3px -3px 0 #ffd98a) drop-shadow(0 10px 0 #00000066) drop-shadow(0 0 22px #ff7a3d55); }
+  .drone { left: -6px; bottom: 26px; width: 300px; height: 279px; transform: rotate(-7deg);
+    filter: drop-shadow(3px -2px 0 #ffd98acc) drop-shadow(0 10px 0 #00000066); }
   .drone .d-trail, .drone .d-sparks, .drone .d-alarm, .drone .d-lid { display: none; }
-  .glow { position: absolute; left: 60px; bottom: 60px; width: 190px; height: 190px; border-radius: 50%;
-    background: radial-gradient(#ff8c2a55, transparent 70%); }
-  .boss { right: 6px; bottom: 44px; width: 268px; height: 234px; }
-  .rat  { right: 250px; bottom: 50px; width: 104px; height: 95px; }
-  .shadow { position: absolute; height: 18px; border-radius: 50%; background: #000; opacity: .45; filter: blur(3px); }
+  .drone .d-flame { transform-origin: 62px 90px; transform: scaleY(1.6); }
+  .shadow { height: 22px; border-radius: 50%; background: #000; opacity: .5; filter: blur(4px); }
 
-  .loot { position: absolute; width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center;
-    background: linear-gradient(#262f38, #161b20); border: 2px solid var(--c); font-size: 26px;
-    box-shadow: 0 0 16px var(--c), inset 0 0 10px #000; }
-  .loot svg { width: 28px; height: 28px; }
-  .blast { position: absolute; left: 236px; bottom: 140px; width: 150px; height: 10px; border-radius: 6px;
-    background: linear-gradient(90deg, #ff7a3d00, #ff7a3d, #fff3c4); box-shadow: 0 0 16px #ff7a3d, 0 0 4px #fff; transform: rotate(-4deg); }
-  .hit { position: absolute; left: 368px; bottom: 120px; width: 50px; height: 50px; border-radius: 50%;
-    background: radial-gradient(#fff 0, #ffe14d 25%, #ff7a3d 50%, transparent 72%); }
-  .badge { position: absolute; left: 16px; bottom: 14px; font-weight: 700; font-size: 13px; letter-spacing: 2px;
-    color: #14181d; background: #ffb020; padding: 4px 10px; border-radius: 6px; box-shadow: 0 3px 0 #6e2510; }
+  /* thermal beam + impact */
+  .beam { left: 250px; top: 318px; width: 196px; height: 14px; border-radius: 8px; transform-origin: 0 50%; transform: rotate(-3deg);
+    background: linear-gradient(90deg, #ff7a3d00, #ff7a3d 25%, #ffd27a 70%, #fffbe8);
+    box-shadow: 0 0 18px 4px #ff7a3daa, 0 0 3px #fff; }
+  .beam::after { content: ''; position: absolute; inset: 4px 10px; border-radius: 4px; background: #fffbe8; opacity: .85; }
+  .impact { left: 392px; top: 262px; width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(#fff 0, #fff6c8 12%, #ffd23a 26%, #ff7a3d 44%, #ff7a3d00 70%); mix-blend-mode: screen; }
+  .star { left: 452px; top: 322px; width: 0; height: 0; }
+  .star i { position: absolute; left: -2px; top: -46px; width: 4px; height: 92px; border-radius: 2px;
+    background: linear-gradient(#fff0, #fff, #fff0); }
+
+  /* loot pillar */
+  .pillar { width: 50px; height: 200px;
+    background: radial-gradient(ellipse 22% 100% at 50% 100%, #fff0f0 0, #ff7a7acc 30%, #ff3b3b55 65%, #ff3b3b00 100%),
+                radial-gradient(ellipse 50% 100% at 50% 100%, #ff3b3b66 0, #ff3b3b00 80%); }
+  .loot { width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(#2b343d, #161b20); border: 2px solid var(--c);
+    box-shadow: 0 0 18px var(--c), 0 0 4px var(--c), inset 0 0 10px #000, 0 4px 0 #0008; }
+  .loot svg { width: 30px; height: 30px; }
+
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  .vignette { box-shadow: inset 0 0 140px #000d; }
+  .grade { background: linear-gradient(#0d1013f2 0, #0d1013a6 18%, transparent 40%, transparent 78%, #0d1013d9 100%); }
+  .scan { background: repeating-linear-gradient(0deg, #ffffff07 0 1px, transparent 1px 4px); }
+
+  /* ---- Title ---- */
+  .title { left: 0; right: 0; top: 14px; text-align: center; font-family: 'Russo One', sans-serif; line-height: .86; }
+  .t1, .t2 { display: block; position: relative; }
+  .t1 { font-size: 74px; letter-spacing: 3px; color: #f4f6f9;
+    background: linear-gradient(#ffffff 0, #e4e9ef 45%, #9aa7b4 52%, #cfd7df 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 0 #14181d) drop-shadow(0 -1px 0 #14181d) drop-shadow(2px 0 0 #14181d) drop-shadow(-2px 0 0 #14181d) drop-shadow(0 6px 0 #000a); }
+  .t2 { font-size: 104px; letter-spacing: 7px; margin-top: 2px;
+    background: linear-gradient(#fff1b8 0, #ffc23d 38%, #ff9a1a 55%, #e0620e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 #6e2510) drop-shadow(0 -2px 0 #3a1408) drop-shadow(3px 0 0 #3a1408) drop-shadow(-3px 0 0 #3a1408) drop-shadow(0 9px 0 #000b) drop-shadow(0 0 26px #ff8c2a88); }
+  .strip { left: 50%; top: 184px; transform: translateX(-50%) skewX(-12deg); padding: 5px 22px 6px;
+    background: linear-gradient(#1e252c, #0d1013); border: 2px solid #ffb020; border-radius: 4px; box-shadow: 0 4px 0 #000a, 0 0 18px #ffb02055;
+    white-space: nowrap; }
+  .strip span { display: block; transform: skewX(12deg); font-weight: 700; font-size: 14px; letter-spacing: 5px; color: #e8ebef; text-transform: uppercase; }
+  .strip b { color: #ffb020; }
+  .badge { right: 12px; bottom: 12px; font-weight: 700; font-size: 12px; letter-spacing: 2px; color: #14181d;
+    background: #ffb020; padding: 4px 10px; border-radius: 5px; box-shadow: 0 3px 0 #6e2510; }
 </style>
 </head>
 <body>
 <div class="cover" id="cover">
   <div class="layer" id="sky"></div>
+  <div class="abs sunball"></div>
+  <div class="layer rays"></div>
   <div class="layer far" id="far"></div>
+  <div class="abs sprite bg-mob" id="lawn" style="left:300px; top:226px; width:70px; height:64px; transform:rotate(8deg)"></div>
   <div class="layer mid" id="mid"></div>
+  <div class="layer haze"></div>
+  <div class="abs sprite bg-mob" id="roomba" style="left:318px; bottom:118px; width:66px; height:60px"></div>
   <div class="layer ground" id="ground"></div>
-  <div class="layer shade"></div>
 
-  <div class="shadow" style="left:80px; bottom:40px; width:150px"></div>
-  <div class="shadow" style="right:34px; bottom:36px; width:220px"></div>
-  <div class="shadow" style="right:258px; bottom:44px; width:90px"></div>
+  <div class="abs pillar" style="left:292px; bottom:76px"></div>
+  <div class="abs shadow" style="left:292px; bottom:48px; width:46px; height:12px"></div>
+  <div class="abs loot" id="l1" style="--c:#ff3b3b; left:294px; bottom:58px; transform:rotate(-8deg)"></div>
 
-  <div class="glow"></div>
-  <div class="sprite drone" id="drone"></div>
-  <div class="sprite boss" id="boss"></div>
-  <div class="sprite rat" id="rat"></div>
-  <div class="blast"></div>
-  <div class="hit"></div>
+  <div class="abs shadow" style="right:10px; bottom:26px; width:280px"></div>
+  <div class="abs boss" id="boss"></div>
+  <div class="abs shadow" style="left:60px; bottom:20px; width:170px"></div>
+  <div class="abs drone" id="drone"></div>
 
-  <div class="loot" id="l1" style="--c:#ff3b3b; left:308px; bottom:212px; transform:rotate(-12deg)"></div>
-  <div class="loot" id="l2" style="--c:#ff8c2a; left:358px; bottom:180px; transform:rotate(10deg)"></div>
-  <div class="loot" id="l3" style="--c:#4ea8ff; left:258px; bottom:188px; transform:rotate(6deg)"></div>
+  <div class="abs beam"></div>
+  <div class="abs impact"></div>
+  <div class="abs star"><i style="transform:rotate(20deg)"></i><i style="transform:rotate(80deg) scaleY(.7)"></i><i style="transform:rotate(140deg) scaleY(.85)"></i></div>
+  <svg class="fx" id="particles" viewBox="0 0 630 500"></svg>
 
+  <div class="layer grade"></div>
   <div class="layer vignette"></div>
   <div class="layer scan"></div>
 
-  <div class="title">SALVAGE<span>DRONE</span></div>
-  <div class="tag">Fight <b>·</b> Salvage <b>·</b> Rebuild</div>
-  <div class="badge">IDLE AUTO-BATTLER</div>
+  <div class="abs title"><span class="t1">SALVAGE</span><span class="t2">DRONE</span></div>
+  <div class="abs strip"><span>Fight <b>·</b> Salvage <b>·</b> Rebuild</span></div>
+  <div class="abs badge">IDLE AUTO-BATTLER</div>
 </div>
 <script type="module">
   import { droneSVG, zoneArt, partSVG } from '../../src/art.js';
   import { mobArt } from '../../src/mobs.js';
+  import { mulberry32 } from '../../src/util.js';
 
+  const $ = id => document.getElementById(id);
   const z = zoneArt(0);
-  const set = (id, bg) => { document.getElementById(id).style.backgroundImage = bg; };
-  set('sky', z.sky); set('far', z.far); set('mid', z.mid); set('ground', z.ground);
+  for (const k of ['sky', 'far', 'mid', 'ground']) $(k).style.backgroundImage = z[k];
 
-  document.getElementById('drone').innerHTML = droneSVG({
+  // Scrappy, kitted out: Prototype plating, thermal arm, and the last plants on Earth growing out of it.
+  $('drone').innerHTML = droneSVG({
     accent: '#ff8c2a', eye: '#5ee7ff', arm: '#ff7a3d', flame: '#ffb347',
     chassis: 'Plating', chassisR: 4, sensor: 'Lens', sensorC: '#4ea8ff',
     armKind: 'thermal', utility: 'Magnet', utilC: '#5fd068', core: 'Dynamo',
+    grafts: { chassis: 'bloom', sensor: 'fern', utility: 'ivy' },
   }, 'cov');
-  document.getElementById('boss').innerHTML = mobArt({ name: 'Lawnmower Warlord' }).svg;
-  document.getElementById('rat').innerHTML = mobArt({ name: 'Rust Rat' }).svg;
-  document.getElementById('l1').innerHTML = partSVG('arm', '#ff3b3b', 'electric');
-  document.getElementById('l2').innerHTML = partSVG('core', '#ff8c2a');
-  document.getElementById('l3').innerHTML = partSVG('sensor', '#4ea8ff');
+  $('boss').innerHTML = mobArt({ name: 'Lawnmower Warlord' }).svg;
+  $('lawn').innerHTML = mobArt({ name: 'Lawn Drone' }).svg;
+  $('roomba').innerHTML = mobArt({ name: 'Feral Roomba' }).svg;
+  $('l1').innerHTML = partSVG('arm', '#ff3b3b', 'electric');
+
+  // Sparks and scrap thrown off the impact, plus embers drifting in the sunset air.
+  const rnd = mulberry32(7);
+  let s = '<defs><filter id="gl"><feGaussianBlur stdDeviation="1.6"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gl)">';
+  for (let i = 0; i < 26; i++) {      // sparks: streaks radiating from the hit
+    const a = -Math.PI * (0.15 + rnd() * 1.1), d = 30 + rnd() * 90, l = 8 + rnd() * 16;
+    const x = 452 + Math.cos(a) * d, y = 322 + Math.sin(a) * d * .8;
+    s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(a) * l}" y2="${y + Math.sin(a) * l * .8}" stroke="${rnd() < .5 ? '#ffe14d' : '#fff3c4'}" stroke-width="${1.5 + rnd() * 1.5}" stroke-linecap="round"/>`;
+  }
+  for (let i = 0; i < 34; i++) {      // embers
+    const x = rnd() * 630, y = 150 + rnd() * 330, r = .8 + rnd() * 1.8;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${rnd() < .6 ? '#ffb347' : '#ffe2a0'}" opacity="${.4 + rnd() * .6}"/>`;
+  }
+  s += '</g>';
+  const gear = (x, y, r, rot, c) => {
+    let p = '';
+    for (let t = 0; t < 8; t++) p += `<rect x="${-r * .22}" y="${-r * 1.28}" width="${r * .44}" height="${r * .5}" rx="1" transform="rotate(${t * 45})"/>`;
+    return `<g transform="translate(${x} ${y}) rotate(${rot})" fill="${c}" stroke="#14181d" stroke-width="1.6">${p}<circle r="${r}"/><circle r="${r * .38}" fill="#14181d"/></g>`;
+  };
+  const bolt = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})" stroke="#14181d" stroke-width="1.6"><rect x="-2.5" y="-2" width="14" height="5" rx="1.5" fill="#9aa5b1"/><rect x="-6" y="-5" width="6" height="11" rx="1.5" fill="#c9d1d9"/></g>`;
+  s += gear(512, 236, 9, 12, '#a9b5c1') + gear(404, 228, 6, 30, '#d9dee5') + gear(548, 300, 5, 0, '#8b97a4')
+     + bolt(478, 250, -40) + bolt(530, 270, 70) + bolt(420, 262, 15);
+  $('particles').innerHTML = s;
 
   await document.fonts.ready;
   document.body.dataset.ready = '1';

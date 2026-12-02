@@ -321,12 +321,12 @@ export function outpostMapSVG(info, look, calm) {
   const items = PLOTS.map(pl => ({ y: pl.y, pl }));
   const deco = [[DEC.mast(), 462, 150], [DEC.flood(), 482, 500], [DEC.flood(), 718, 500], [DEC.generator(), 200, 300],
     [DEC.tires(), 182, 420], [DEC.drums(), 712, 316], [DEC.scrap(), 1030, 450], [DEC.scrap(), 205, 500]];
-  const site = PLOTS.find(pl => info[pl.id] && info[pl.id].building && pl.crane);
   deco.forEach(([str, x, y]) => items.push({ y, str: at(x, y, str) }));
-  if (site) {   // the jib is up in the air: draw it just after its building, not behind it
+  // One crane per building under construction; the jib is up in the air: draw it just after its building, not behind it
+  PLOTS.filter(pl => info[pl.id] && info[pl.id].building && pl.crane).forEach(site => {
     const [x, y, flip] = site.crane, { mast, jib } = crane(flip);
     items.push({ y, str: at(x, y, mast) }, { y: Math.max(y, site.y) + .5, str: at(x, y, jib) });
-  }
+  });
   [Math.PI * 1.25, Math.PI * 1.75, Math.PI * .22, Math.PI * .78].forEach((a, i) => {
     const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY, aim = f(Math.atan2(CY - y, CX - x) * 180 / Math.PI);
     items.push({ y, str: at(f(x), f(y + 8), DEC.tower(aim, -i * 2.3)) });

@@ -44,6 +44,7 @@ let achNew = 0;   // earned since the Achievements page was last opened (sidebar
 on('achievement', a => {
   achQueue.push(a); if (!achShowing) nextAchToast();
   achNew++; renderAchBadge();
+  if (ui.view === 'ach') refreshAchievements();
 });
 function renderAchBadge() { const b = $('achBadge'); b.hidden = !achNew; b.textContent = achNew; }
 function nextAchToast() {
@@ -338,6 +339,7 @@ export function renderPanels() {
   $('outpostBtn').hidden = !outpostOpen(state);
   $('outpostBadge').hidden = !state.retune;
   if (ui.view === 'outpost') refreshOutpost();
+  if (ui.view === 'ach') refreshAchievements();
   const sel = $('autoSalvage');
   if (document.activeElement !== sel) {
     const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
@@ -704,10 +706,15 @@ export function statsModal() {
     ${mastery ? `<h3>🏅 Boss mastery</h3>${mastery}` : ''}
     <button class="kv kv-link" data-action="openAch"><span class="muted">🏆 Achievements</span><b>${state.ach.got.length} / ${ACHIEVEMENTS.length} ›</b></button>`, 'wide-box');
 }
-// ---- Achievements page: the bonus they add up to, then a card per achievement by category. Each card
-// has its medallion (art.js achSVG), what to do, a line of flavour and a progress bar while locked.
-// Hidden ones stay ??? with a hint until earned.
-export function achievementsModal() {
+// ---- Achievements page: its own view in the centre column, like the Outpost (the drone keeps
+// fighting). The bonus they add up to, then a card per achievement by category. Each card has its
+// medallion (art.js achSVG), what to do, a line of flavour and a progress bar while locked. Hidden
+// ones stay ??? with a hint until earned. Re-rendered from renderPanels while open.
+export function showAchievements() {
+  setView('ach');
+  refreshAchievements();
+}
+function refreshAchievements() {
   achNew = 0; renderAchBadge();
   const got = new Set(state.ach.got), bonus = achBonus(state), n = ACHIEVEMENTS.length;
   const total = STAT_KEYS.filter(k => bonus[k]).map(k => `<span class="ach-sum">+${bonus[k]}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span>`).join('');
@@ -728,10 +735,12 @@ export function achievementsModal() {
     return `<div class="ach-cat">${c.name} <span>${list.filter(a => got.has(a.id)).length} / ${list.length}</span></div>
       <div class="ach-grid">${list.map(card).join('')}</div>`;
   }).join('');
-  showModal(`<h2>🏆 Achievements <span class="muted" style="font-size:13px">${got.size} / ${n} earned</span></h2>
-    <div class="lbar ach-all"><span style="width:${(got.size / n * 100).toFixed(1)}%"></span></div>
-    <div class="ach-total">${total || '<span class="muted">Each one adds a tiny permanent bonus to one stat.</span>'}</div>
-    ${cats}`, 'ach-box');
+  setHTML($('achBody'), `<div class="ach-top">
+      <div class="ach-title">🏆 Achievements <span class="muted">${got.size} / ${n} earned</span></div>
+      <div class="lbar ach-all"><span style="width:${(got.size / n * 100).toFixed(1)}%"></span></div>
+      <div class="ach-total">${total || '<span class="muted">Each one adds a tiny permanent bonus to one stat.</span>'}</div>
+    </div>
+    ${cats}`);
 }
 // Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
@@ -901,17 +910,21 @@ export function outpostBack() {
   showOutpost(null, 'map');
   return true;
 }
+// ui.view: 'explore' | 'outpost' | 'ach' — which page fills the centre column.
 function setView(v) {
   if ((ui.view || 'explore') === v) return;
   ui.view = v;
   const op = v === 'outpost';
   if (op) ui.opEnter = true;
   $('outpostView').hidden = !op;
-  $('exploreView').hidden = op;
-  $('exploreBtn').classList.toggle('active', !op);
+  $('achView').hidden = v !== 'ach';
+  $('exploreView').hidden = v !== 'explore';
+  $('exploreBtn').classList.toggle('active', v === 'explore');
   $('outpostBtn').classList.toggle('active', op);
+  $('achBtn').classList.toggle('active', v === 'ach');
   ui.opKey = null;
-  if (!op) setHTML($('ribbon'), '<span>🧭</span>Explore');
+  if (v === 'explore') setHTML($('ribbon'), '<span>🧭</span>Explore');
+  if (v === 'ach') { setHTML($('ribbon'), '<span>🏆</span>Achievements'); $('achView').scrollTop = 0; }
 }
 export function opPeek(b, x, y) {
   const [title, text] = OP_PEEK[b];

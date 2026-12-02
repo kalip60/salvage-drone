@@ -19,7 +19,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, achievementsModal, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -199,7 +199,7 @@ document.addEventListener('click', ev => {
       return;
     }
     case 'openStats': statsModal(); return;
-    case 'openAch': achievementsModal(); return;
+    case 'openAch': closeMenu(); hideTip(); $('modal').hidden = true; showAchievements(); return;
     case 'openSettings': settingsModal(); return;
     case 'resetSave':
       askConfirm({ title: 'Wipe your save?', text: 'You will start over from scratch. This cannot be undone.', ok: 'Wipe save', danger: true })

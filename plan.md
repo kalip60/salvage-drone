@@ -1077,7 +1077,7 @@ A self-contained step that rewards the Chapter 1 content that already exists.
   players don't start at zero.
 - **Unlock moment:** a small toast + battle-log line; `achievement(a)` on the event bus so feelings.js
   can have Scrappy react, like Roll Rush.
-- Follow-up: achievements moved out of Statistics into their own **🏆 Achievements page** (sidebar,
+- Follow-up: achievements moved out of Statistics into their own **🏆 Achievements page** (a full view in the centre column like the Outpost, opened from the sidebar,
   with a badge for ones earned since it was last opened). Each has a hand-drawn gear medallion
   (`art.js achSVG`; rim bronze/silver/gold by tier, disc tinted by category), a line of flavour, and a
   progress bar for the countable ones; hidden ones stay ??? with a hint. The unlock toast uses the

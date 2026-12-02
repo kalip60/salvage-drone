@@ -11,7 +11,20 @@ import { calm } from '/src/feelings.js';
 const SLOTS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
 
 // A part of a chosen slot / rarity / damage type at stage `lvl` (re-rolls until it matches).
+// Each zone's table rolls only some arm types, so an arm of a type this stage can't drop comes from the
+// nearest stage that can (its item level is set back to this stage's).
 export function part(lvl, slot, r, dmg) {
+  const it = rollPart(lvl, slot, r, dmg);
+  if (it || !dmg) return it;
+  for (const d of [-10, 10, -20, 20, -30, 30, -40]) {
+    const l = lvl + d;
+    if (l < 1 || l > 50) continue;
+    const x = rollPart(l, slot, r, dmg);
+    if (x) { x.lvl = rollPart(lvl, slot, r).lvl; return x; }
+  }
+  throw new Error(`no ${dmg} ${slot} in any loot table`);
+}
+function rollPart(lvl, slot, r, dmg) {
   for (let i = 0; i < 400; i++) {
     const it = makeItem(lvl, slot, 3);
     if (dmg && it.dmg !== dmg) continue;

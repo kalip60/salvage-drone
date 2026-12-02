@@ -7,10 +7,11 @@
 
 import * as S from './stage.js';
 import { emit } from '/src/events.js';
-import { makeEnemy, hitDamage, harvest, calcStats } from '/src/sim.js';
+import { makeEnemy, hitDamage, harvest, calcStats, equip, makeSignature } from '/src/sim.js';
+import { droneSVG, droneLook } from '/src/art.js';
 import { startEvent } from '/src/happenings.js';
 import { applyVolumes } from '/src/audio.js';
-import { ZONES, DMG, RARITIES, SEEDS, eventOf } from '/src/data.js';
+import { ZONES, DMG, RARITIES, SEEDS, SLOTS, eventOf } from '/src/data.js';
 import { showTip, hideTip } from '/src/render.js';
 
 const { rt } = S;
@@ -34,16 +35,19 @@ const CSS = `
   color: #7dffb0; text-shadow: 0 0 10px #3dff8a88; white-space: pre; }
 #tr .tr-term .cur { display: inline-block; width: .6em; height: 1em; background: #7dffb0; vertical-align: -2px; animation: trBlink .7s steps(1) infinite; }
 @keyframes trBlink { 50% { opacity: 0; } }
-#tr .cap { position: absolute; left: 6%; bottom: 13%; max-width: 70%; opacity: 0; transform: translateX(-30px);
+#tr .cap { position: absolute; left: 4.5%; bottom: 12%; max-width: 70%; opacity: 0; transform: translateX(-30px);
+  padding: 14px 70px 16px 22px; border-left: 4px solid #ffb020; border-radius: 4px;
+  background: linear-gradient(90deg, #05070acc 0%, #05070aa6 55%, #05070a00 100%); backdrop-filter: blur(3px);
   transition: opacity .35s ease, transform .5s cubic-bezier(.2,.9,.3,1.2); }
 #tr .cap.on { opacity: 1; transform: none; }
-#tr .cap .k { display: inline-block; font-size: 15px; letter-spacing: 4px; color: #1b1406; background: #ffb020;
+#tr .cap .k { display: inline-block; margin-top: 2px; font-size: 15px; letter-spacing: 4px; color: #1b1406; background: #ffb020;
   padding: 4px 12px 3px; margin-bottom: 10px; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-#tr .cap .t { font-size: 58px; line-height: 1.02; text-transform: uppercase; letter-spacing: 1px;
+#tr .cap .t { font-size: 54px; line-height: 1.02; text-transform: uppercase; letter-spacing: 1px;
   text-shadow: 0 4px 0 #000, 0 0 30px #000c, 0 0 2px #000; }
 #tr .cap .s { margin-top: 10px; font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 24px; color: #ffe3a8;
   text-shadow: 0 2px 0 #000, 0 0 12px #000; }
-#tr .cap.right { left: auto; right: 6%; text-align: right; transform: translateX(30px); }
+#tr .cap.right { left: auto; right: 4.5%; text-align: right; transform: translateX(30px); padding: 14px 22px 16px 70px;
+  border-left: 0; border-right: 4px solid #ffb020; background: linear-gradient(270deg, #05070acc 0%, #05070aa6 55%, #05070a00 100%); }
 #tr .cap.right.on { transform: none; }
 #tr .title { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .3s; }
 #tr .title.on { opacity: 1; }
@@ -57,7 +61,21 @@ const CSS = `
 #tr .tag { margin-top: 26px; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: 6px; color: #cfe7ff; text-transform: uppercase; }
 #tr .url { margin-top: 18px; display: inline-block; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 26px;
   padding: 10px 26px; border: 2px solid #ffb020; border-radius: 10px; color: #ffe3a8; background: #1c1606cc; }
-#tr .types { position: absolute; right: 5%; top: 12%; display: flex; flex-direction: column; gap: 10px; }
+#tr .cap.top { bottom: auto; top: 11%; }
+#tr .tr-doll { position: absolute; left: 62%; top: 53%; width: 380px; height: 354px; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 36px #4ea8ff55) drop-shadow(0 12px 10px #000c); }
+#tr .tr-doll .sprite.drone { width: 100%; height: 100%; }
+#tr .tr-doll.pop { animation: trPop .4s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes trPop { 0% { transform: translate(-50%, -50%) scale(.86); } 100% { transform: translate(-50%, -50%) scale(1); } }
+#tr .tr-slot { position: absolute; left: 62%; top: calc(53% + 178px); transform: translateX(-50%); white-space: nowrap; font-size: 30px;
+  padding: 6px 20px; border-radius: 10px; background: #0b0e11d9; border: 2px solid var(--rc, #ffb020); text-shadow: 0 3px 0 #000;
+  opacity: 0; transition: opacity .2s; }
+#tr .tr-slot.on { opacity: 1; }
+#tr .tr-slot small { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 20px; color: #cfd6de; margin-right: 10px; letter-spacing: 2px; text-transform: uppercase; }
+#tr .url.soon { font-family: 'Russo One', sans-serif; font-size: 34px; letter-spacing: 8px; text-transform: uppercase; padding: 10px 34px; }
+#tr .types { position: absolute; right: 4%; top: 12%; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 12px 60px;
+  border-radius: 6px; background: linear-gradient(270deg, #05070ab3 0%, #05070a80 60%, #05070a00 100%); }
+#tr .types:empty { display: none; }
 #tr .ty { display: flex; align-items: center; gap: 12px; justify-content: flex-end; font-size: 30px; opacity: .25;
   transform: scale(.9); transition: all .25s; text-shadow: 0 3px 0 #000; }
 #tr .ty.on { opacity: 1; transform: scale(1.12); }
@@ -80,8 +98,8 @@ function overlay() {
   if (tr) return tr;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   tr = document.createElement('div'); tr.id = 'tr';
-  tr.innerHTML = `<div class="bars" id="trBars"></div><div class="cap" id="trCap"></div><div class="types" id="trTypes"></div>
-    <div class="curtain" id="trCurtain"></div><div class="title" id="trTitle"></div><div class="tr-term" id="trTerm"></div>
+  tr.innerHTML = `<div class="bars" id="trBars"></div><div class="curtain" id="trCurtain"></div>
+    <div class="types" id="trTypes"></div><div class="tr-doll" id="trDoll"></div><div class="tr-slot" id="trSlot"></div><div class="cap" id="trCap"></div><div class="title" id="trTitle"></div><div class="tr-term" id="trTerm"></div>
     <div class="flash" id="trFlash"></div>`;
   document.body.appendChild(tr);
   return tr;
@@ -91,11 +109,11 @@ function flash(ms = 380, peak = 0.9) {
   $('trFlash').animate([{ opacity: peak }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
 }
 const bars = on => $('trBars').classList.toggle('on', on);
-async function caption(k, t, s = '', { right = false } = {}) {
+async function caption(k, t, s = '', { right = false, top = false } = {}) {
   const c = $('trCap');
   c.classList.remove('on');
   await wait(120);
-  c.className = 'cap' + (right ? ' right' : '');
+  c.className = 'cap' + (right ? ' right' : '') + (top ? ' top' : '');
   c.innerHTML = `${k ? `<div class="k">${k}</div><br>` : ''}<div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}`;
   void c.offsetWidth;
   c.classList.add('on');
@@ -152,6 +170,15 @@ const sfx = (() => {
       g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(peak, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
       o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + dur + 0.1);
       this.whoosh(dur, peak * 1.2);
+    },
+    clunk() {
+      const a = ctx(), t = a.currentTime, n = noise(0.12), f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'lowpass'; f.frequency.value = 1400; g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      n.connect(f).connect(g).connect(out); n.start(t);
+      const o = a.createOscillator(), og = a.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(520, t + 0.05); o.frequency.exponentialRampToValueAtTime(1040, t + 0.13);
+      og.gain.setValueAtTime(0.05, t + 0.05); og.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(og).connect(out); o.start(t + 0.05); o.stop(t + 0.22);
     },
     key() {
       const a = ctx(), t = a.currentTime, o = a.createOscillator(), g = a.createGain();
@@ -234,6 +261,18 @@ function lootBurst(items, gap = 260) {
   })();
 }
 
+// A part whose name ends in `noun` (the noun picks the hardware Scrappy shows for that slot).
+function partNamed(slot, r, noun, dmg) {
+  for (let i = 0; i < 300; i++) { const it = S.part(40, slot, r, dmg); if (!noun || it.name.endsWith(' ' + noun)) return it; }
+  return S.part(40, slot, r, dmg);
+}
+function wear(it) { state.inv.push(it); equip(it.id); S.renderPanels(); }
+// Faster swings and more crits than the gear would give, so fights read well in short shots.
+function snappy() {
+  state.equipped.core.stats.spd = (state.equipped.core.stats.spd || 0) + 140;
+  state.equipped.sensor.stats.crit = 24;
+}
+
 // Smash every roller on screen once it's well inside the scene, like a quick-fingered player.
 let smasher = null;
 function autoSmash(on, miss = 0.1) {
@@ -264,8 +303,7 @@ export async function prepare() {
   overlay();
   sfx.resume();
   S.showcase({ lvl: 2, level: 42, zonesBeaten: 4, arm: 'electric' });
-  state.equipped.core.stats.spd = (state.equipped.core.stats.spd || 0) + 140;   // snappy attacks on camera
-  state.equipped.sensor.stats.crit = 24;
+  snappy();
   immortal(true);
   cine(true);
   music(0);
@@ -357,6 +395,52 @@ export async function run({ mark = () => {} } = {}) {
   hideTip();
   uncaption();
 
+  // ---- 4b. Every part changes how Scrappy looks ----------------------------------------------
+  flash(300, 0.7); sfx.whoosh(0.4);
+  cine(true); bars(true);
+  rt.enemy = null;
+  S.renderHUD();
+  for (const [slot, noun, dmg] of [['chassis', 'Plating'], ['sensor', 'Lens'], ['arm', null, 'kinetic'], ['core', 'Battery'], ['utility', 'Magnet']])
+    state.equipped[slot] = partNamed(slot, 0, noun, dmg);   // a junk kit to start from
+  S.renderPanels();
+  $('trCurtain').style.opacity = 0.6;
+  const doll = $('trDoll'), lab = $('trSlot');
+  const show = (slot, what, color) => {
+    doll.innerHTML = `<div class="sprite drone">${droneSVG(droneLook(), 'trdoll')}</div>`;
+    doll.classList.remove('pop'); void doll.offsetWidth; doll.classList.add('pop');
+    lab.style.setProperty('--rc', color);
+    lab.innerHTML = slot ? `<small>${SLOTS[slot] ? SLOTS[slot].icon + ' ' + SLOTS[slot].name : slot}</small><span style="color:${color}">${what}</span>` : '';
+    lab.classList.toggle('on', !!slot);
+    if (slot) sfx.clunk();
+  };
+  show(null);
+  caption('Customize', 'Every part changes Scrappy', 'What you equip is what you see', { top: true });
+  await wait(900);
+  const rc = r => RARITIES[r].color;
+  const steps = [
+    ['chassis', partNamed('chassis', 5, 'Hull')],
+    ['sensor', partNamed('sensor', 4, 'Lidar')],
+    ['arm', partNamed('arm', 4, null, 'thermal'), 450],
+    ['arm', partNamed('arm', 4, null, 'electric'), 450],
+    ['arm', partNamed('arm', 4, null, 'corrosive')],
+    ['core', partNamed('core', 5, 'Fusion Cell')],
+    ['utility', partNamed('utility', 3, 'Cargo Pod')],
+    ['chassis', makeSignature('mowerDeck', 40, 3)],
+  ];
+  for (const [slot, it, ms = 720] of steps) {
+    wear(it);
+    show(slot, it.name, it.sig ? '#ffd34d' : rc(it.r));
+    await wait(ms);
+  }
+  state.equipped.chassis.graft = 'bloom'; state.equipped.arm.graft = 'ivy';
+  S.renderPanels();
+  show('Grafts', `${SEEDS.bloom.icon} ${SEEDS.bloom.name} + ${SEEDS.ivy.icon} ${SEEDS.ivy.name}`, SEEDS.bloom.color);
+  await wait(1300);
+  doll.innerHTML = ''; lab.classList.remove('on');
+  $('trCurtain').style.opacity = 0;
+  uncaption();
+  snappy();
+
   // ---- 5. Boss ----------------------------------------------------------------------------
   flash(300, 0.8); sfx.boom(0.6);
   cine(true); bars(true);
@@ -382,6 +466,9 @@ export async function run({ mark = () => {} } = {}) {
 
   autoSmash(false);
   document.body.classList.add('noev');
+
+  rt.enemy = null;   // Scrappy rests while we tour the base: no fight sounds under it
+  S.renderHUD();
 
   // ---- 7. Outpost --------------------------------------------------------------------------
   flash(300, 0.7); sfx.whoosh(0.4);
@@ -420,7 +507,7 @@ export async function run({ mark = () => {} } = {}) {
   flash(600); sfx.boom();
   autoSmash(false);
   await curtain(true, 0);
-  title(logoHTML() + `<div class="tag">An idle salvage RPG</div><div class="url">▶ Play free · kalip60.github.io/salvage-drone</div>`);
+  title(logoHTML() + `<div class="tag">An idle salvage RPG</div><div class="url soon">Coming soon</div>`);
   music(0.35);
   await wait(4600);
   music(0);

@@ -36,7 +36,7 @@ import { writeFileSync } from 'node:fs';
 import {
   BAL, setMastery, TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
   outpostOpen, reforgeCap, reforgeCost, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
-  troughNB, plantProgress,
+  troughNB, plantProgress, rescaleStats,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -108,9 +108,9 @@ function bestGear(lvl, pool = owned(), level = state.level) {
     gear[slot] = slotPool(pool, slot).sort((a, b) => itemScore(b) - itemScore(a))[0] || null;
   }
   if (lvl) {
-    const hardness = arm => { const f = sim.fightEstimate(lvl, sim.calcStats({ ...gear, arm }, level)); return f.ttk / Math.min(f.limit, f.survive); };
+    const hard = arm => hardness(lvl, sim.calcStats({ ...gear, arm }, level));
     const arms = slotPool(pool, 'arm');
-    if (arms.length) gear.arm = arms.sort((a, b) => hardness(a) - hardness(b))[0];
+    if (arms.length) gear.arm = arms.sort((a, b) => hard(a) - hard(b))[0];
   }
   return gear;
 }
@@ -120,6 +120,16 @@ const ready = (lvl, gear) => {
   return f.ttk < 0.85 * Math.min(f.limit, f.survive);
 };
 const snapshot = gear => structuredClone(gear);
+// How hard a fight is: time to kill over the time it can afford (< 1 wins). A self-repairing boss that
+// out-heals every hit reads as ∞ for every arm; then rank by how the fight would go with rust on it
+// (+1000), so the bot still sees which arm, retune or graft gets it closer instead of comparing ∞ with ∞.
+function hardness(lvl, s) {
+  const h = f => f.ttk / Math.min(f.limit, f.survive);
+  const f = sim.fightEstimate(lvl, s);
+  if (isFinite(f.ttk)) return h(f);
+  const r = sim.fightEstimate(lvl, { ...s, perks: { ...s.perks, rust: s.perks.rust || 1 } });
+  return isFinite(r.ttk) ? 1000 + h(r) : 1e9;
+}
 
 // ---------------- Power breakdown (plan 6.2) ----------------
 // The gear that broke a gate, rebuilt layer by layer: the drone's level with no parts, + the parts as they
@@ -132,8 +142,7 @@ function asLayer(it, upto) {
   const n = LAYERS.indexOf(upto), o = run.origin[it.id], x = { ...it, stats: { ...it.stats } };
   if (n < LAYERS.indexOf('workshop') && o) {
     if (o.lvl < it.lvl) {
-      const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(o.lvl);
-      for (const k in x.stats) if (from[k]) x.stats[k] *= to[k] / from[k];
+      x.stats = rescaleStats(x.stats, it.lvl, o.lvl);
       x.lvl = o.lvl;
     }
     if (o.dmg) x.dmg = o.dmg;
@@ -204,7 +213,7 @@ function outpostStep() {
   const bossLvl = zoneOf(state.maxLvl) * 10 + 10;
   state.autoFuse = BOT.fuse ? [1, 2, 3, 4] : [];   // Common → Precursor (Junk is auto-salvaged on drop)
   const boss = ZONES[zoneOf(bossLvl)].boss;
-  const hard = (arm, dmg) => { const f = sim.fightEstimate(bossLvl, sim.calcStats({ ...bestGear(null), arm: { ...arm, dmg } })); return f.ttk / Math.min(f.limit, f.survive); };
+  const hard = (arm, dmg) => hardness(bossLvl, sim.calcStats({ ...bestGear(null), arm: { ...arm, dmg } }));
   // Retune: only when no arm the bot would use hits the boss's weakness. Never the arm it farms the gate's
   // farm target with (that would ruin farming); a spare arm instead, if it has one. Pick the weakness if
   // offered, else the best offer for this boss (or keep the current type).
@@ -266,22 +275,25 @@ function greenhouseStep(bossLvl) {
   graftStep(bossLvl);
 }
 
-// Graft the boss arm, then the chassis, with whatever sap makes the frontier boss fight easiest. A chassis
-// with nothing better for the boss gets the Sewer Lotus (heal on kill, which fightEstimate doesn't count)
-// or the Mall Fern (loot find).
+// Graft an arm, then the chassis, with whatever sap makes the frontier boss fight easiest. The arm can be
+// any arm it owns, not just the one it would fight with today: a Rust Moss on the weakness arm can be
+// what makes that arm usable at all (Root Process). A chassis with nothing better for the boss gets the
+// Sewer Lotus (heal on kill, which fightEstimate doesn't count) or the Mall Fern (loot find).
 function graftStep(bossLvl) {
   const h = state.hydro;
-  const hard = gear => { const f = sim.fightEstimate(bossLvl, sim.calcStats(gear)); return f.ttk / Math.min(f.limit, f.survive); };
+  const hard = gear => hardness(bossLvl, sim.calcStats(gear));
   for (const slot of ['arm', 'chassis']) {
     const base = { ...bestGear(null), arm: bestGear(bossLvl).arm };
-    const part = base[slot];
-    if (!graftable(part)) continue;
-    const opts = Object.keys(h.sap).filter(sp => h.sap[sp] >= GRAFT_SAP && sp !== part.graft);
-    if (!opts.length) continue;
-    const withSp = sp => hard({ ...base, [slot]: { ...part, graft: sp } });
-    let best = opts.sort((a, b) => withSp(a) - withSp(b))[0];
-    if (!(withSp(best) < hard(base) * 0.99)) {
-      best = slot === 'chassis' && !part.graft ? ['lotus', 'fern'].find(sp => opts.includes(sp)) : null;
+    const sap = Object.keys(h.sap).filter(sp => h.sap[sp] >= GRAFT_SAP);
+    if (!sap.length) continue;
+    const parts = (slot === 'arm' ? slotPool(owned(), 'arm') : [base[slot]]).filter(graftable);
+    const tries = parts.flatMap(p => sap.filter(sp => sp !== p.graft).map(sp => ({ p, sp, h: hard({ ...base, [slot]: { ...p, graft: sp } }) })));
+    if (!tries.length) continue;
+    const top = tries.sort((a, b) => a.h - b.h)[0], part = top.p;
+    let best = top.sp;
+    if (!(top.h < hard(base) * 0.99)) {
+      if (slot !== 'chassis' || part.graft) continue;
+      best = ['lotus', 'fern'].find(sp => sap.includes(sp));
       if (!best) continue;
     }
     if (sim.graft(part.id, best)) { run.grafts++; run.graftLog.push(`${SEEDS[best].name}→${slot}`); }
@@ -293,10 +305,10 @@ function graftStep(bossLvl) {
 // best buy isn't affordable yet. Nothing helps at the gate: the cheapest upgrade (scrap and XP parts).
 function spendStep(t, frontier) {
   const gate = zoneOf(frontier) * 10 + 10, cap = reforgeCap(state), wl = state.outpost.workshop;
-  const hardness = g => { const f = sim.fightEstimate(gate, sim.calcStats(g)); return f.ttk / Math.min(f.limit, f.survive); };
+  const hardG = g => hardness(gate, sim.calcStats(g));
   for (let n = 0; n < 200; n++) {
-    const g0 = bestGear(gate), h0 = hardness(g0);
-    const with_ = (it, x) => (g0[it.slot] && g0[it.slot].id === it.id ? hardness({ ...g0, [it.slot]: x }) : h0);
+    const g0 = bestGear(gate), h0 = hardG(g0);
+    const with_ = (it, x) => (g0[it.slot] && g0[it.slot].id === it.id ? hardG({ ...g0, [it.slot]: x }) : h0);
     const buys = [];
     if (BOT.upgrade) for (const it of Object.values(state.equipped).filter(Boolean)) {
       buys.push({ kind: 'upgrade', it, cost: upgradeCost(it), h: with_(it, { ...it, up: it.up + 1 }) });
@@ -306,8 +318,7 @@ function spendStep(t, frontier) {
       for (const it of pool.filter(Boolean)) {
         const why = sim.reforgeBlock(it, cap);
         if (why === 'max' || why === 'donor') continue;
-        const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap), stats = {};
-        for (const k in it.stats) stats[k] = from[k] ? it.stats[k] * to[k] / from[k] : it.stats[k];
+        const stats = rescaleStats(it.stats, it.lvl, cap);
         buys.push({ kind: 'reforge', it, cost: reforgeCost(it, cap, wl), h: with_(it, { ...it, lvl: cap, stats }) });
       }
     }

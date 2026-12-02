@@ -1,7 +1,7 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, RARITY_SPD, ZONES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
+import { LOADOUT_COUNT, RARITIES, ZONES, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -155,9 +155,11 @@ const MIGRATIONS = {
     if (s.mastery && s.mastery[HYDRO_ZONE] > 0) { s.hydro.seeds[FIRST_SEED] = 1; s.hydro.found = [FIRST_SEED]; }
   },
   // v17 (plan 6.6): Military and better parts carry an extra Atk Speed line. Old ones get it now.
+  // (Stat lines replaced that line later; parts that already have it keep it.)
   16: s => {
     const parts = [...(s.inv || []), ...Object.values(s.equipped || {})];
-    for (const it of parts) if (it && it.stats && RARITY_SPD[it.r]) it.stats.spd = (it.stats.spd || 0) + RARITY_SPD[it.r];
+    const spd = [0, 0, 0, 20, 40, 70];
+    for (const it of parts) if (it && it.stats && spd[it.r]) it.stats.spd = (it.stats.spd || 0) + spd[it.r];
   },
 };
 

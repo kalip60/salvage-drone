@@ -29,13 +29,16 @@ fight (auto) ──► scrap + XP + parts ──► equip best parts / salvage t
 
 Five equipment slots — a modular body is the heart of the theme:
 
-| Slot | Main stats |
+| Slot | Main stat (always) |
 |---|---|
-| 🛡️ Chassis | HP, DEF |
+| 🛡️ Chassis | HP |
 | 🦾 Arm (weapon) | ATK + **damage type** |
-| 🔋 Core | Attack speed, HP regen |
-| 👁️ Sensor | Crit chance, Loot find |
-| 🧰 Utility | Scrap gain, XP gain |
+| 🔋 Core | Attack speed |
+| 👁️ Sensor | Crit chance |
+| 🧰 Utility | Scrap gain |
+
+Every other line is random (see Rarity): DEF, regen, loot find, XP gain and the other slots' main stats
+can turn up on any part.
 
 ### Damage types
 
@@ -48,6 +51,11 @@ Swapping arms for a tough stage or boss is the main tactical decision.
 
 Junk → Common → Refurbished → Military → Prototype → Precursor (stat multiplier ×1 … ×4.5).
 Higher tiers drop more often in later zones and from bosses.
+
+Rarity also sets how many **stat lines** a part has: the slot's main stat, plus random extra lines (no
+repeats, any of the other 8 stats) — Junk / Common **1**, Refurbished **2**, Military **3**, Prototype **4**,
+Precursor **5**. Extra lines roll as strong as a main line would (`BAL.line`), so two parts of the same
+slot and rarity can play very differently. Tutorial parts have fixed lines.
 
 ## World
 

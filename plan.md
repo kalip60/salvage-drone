@@ -839,7 +839,7 @@ rarely, and XP and upgrade costs grow exponentially.
 |---|---|---|
 | Re-forge | Workshop re-forge | Drops come `dropLag` (10) levels below their stage, boss drops +2; only re-forge lifts a part past that |
 | Fusing | Recycler | Military+ still drops, but ×0.01 as often *(decided: keep them, much rarer)*. Fusing is the way up; the Recycler level sets the highest rarity you can fuse to (Refurbished, then +1 per level) |
-| Gear stats | Fusing / rarity | Military / Prototype / Precursor parts roll an extra **Atk Speed** line (+20 / 40 / 70%), so rarity adds a stat axis, not just a bigger number |
+| Gear stats | Fusing / rarity | Rarity sets the number of stat lines (1 / 1 / 2 / 3 / 4 / 5, see 6.7), so rarity adds stat axes, not just a bigger number. *(Was: Military+ rolled an extra Atk Speed line, +20 / 40 / 70%.)* |
 | Retune | Workshop retune | Santa-Tron, Root Process and The Meltdown are **armoured**: anything but their weakness does ×0.05. Weakness arms still drop, but ×0.05 as often *(decided: they can drop)*. A retune always offers the frontier boss's weakness |
 | Greenhouse | A graft | Root Process **self-repairs** 200% of its max HP per second; each rust stack cuts that by 10%, so a Rust Moss graft shuts it down. Without it, it can't be beaten |
 | Buildings | Workshop, Recycler, Hydroponics levels | Their levels set re-forge reach, fuse rarity and troughs |
@@ -879,6 +879,43 @@ next boss's arm while farming an earlier one, escaping forever).
 - Dead Mall is the longest zone (68 m, the stage-5 elite is a wall on most seeds).
 - Returning players take 16–24 h; decide whether that's fine.
 - Upgrades: a scrap sink, not a hard gate.
+
+### 6.7 Rarity = stat lines ✅ (2026-12-02)
+**Rule:** a part has its slot's main stat (Arm ATK, Chassis HP, Core Atk Speed, Sensor Crit, Utility Scrap
+Gain) plus random extra lines from the other 8 stats, no repeats: Junk / Common **1** line, Refurbished
+**2**, Military **3**, Prototype **4**, Precursor **5**. Extra lines are as strong as a main line
+(`BAL.line` 1). This replaces the slots' fixed second stat (DEF, Regen, Loot Find, XP Gain are now
+random lines) and the Military+ Atk Speed line. Tutorial parts have fixed lines (Refurbished Plating
+HP + DEF, Mil-Spec Arc Welder ATK + Atk Speed + Crit). Old saves keep their parts as they are.
+Re-forge scales each line by its own curve (`rescaleStats`); the Recycler preview shows the main stat
+and "+ N random stat lines".
+
+**Sim (seeds 1–16, active):**
+
+| | Before | After |
+|---|---|---|
+| Optimiser | 3h02 (2h22–3h53) | 3h18 (2h06–6h43) |
+| Sig | 2h49 (1h56–11h13) | 2h49 (1h51–4h29), 1/16 stuck at Root Process |
+| Casual | stuck 16/16 | stuck 16/16 |
+| Parity | 8% | 17% |
+
+Medians stay in the 3–4 h target; the spread is wider (lucky / unlucky lines). Sweeping `BAL.line`
+(0.8–1.25) moved results around by noise, not trend; 1 fits best.
+
+**Knockouts (seeds 1–8, median slowdown, before → after):** optimiser: re-forge +154% → +192%,
+greenhouse stuck → stuck, buildings +462% → +50%, fusing +95% → +21%, boss loadout +54% → +81%,
+retune −16% → **+17%** (now needed), upgrades +56% → +7%. Sig: re-forge, retune and greenhouse still lock
+it; fusing, buildings, upgrades and boss loadout don't slow it (as before, roughly). Every system but
+upgrades still costs the optimiser ≥ 10%.
+
+**Bot fixes found on the way** (no effect on the old rules' numbers): against Root Process every arm
+without Rust Moss has ∞ time-to-kill, so the bot compared ∞ with ∞ and never retuned, re-forged or grafted
+its weakness arm (`hardness()` now ranks those "as if rusted", behind any arm that can win), and the graft
+step now considers every arm it owns, not just today's best one.
+
+**Open:** the sig bot wears every signature part even when it's a 2-line Refurbished part next to 3–4-line
+fused ones; one seed never gets past Root Process that way. `itemScore` weighs stats per point, so at high
+item levels flat stats (Atk Speed, Crit, Find, Scrap, XP) count for almost nothing next to ATK / HP lines.
 
 ## Scrappy's feelings (emotes + chat bubbles) — ✅ E.1–E.3 shipped (2026-12-02)
 

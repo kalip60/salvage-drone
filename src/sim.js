@@ -8,7 +8,7 @@ import {
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
   storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, needsDonor, donorOk, BUILDINGS, BUILD_TIME, buildCost, buildCap,
-  fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups, affixSpd,
+  fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups, STAT_KEYS, lineCount, lineValue, rescaleStats,
   BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
@@ -55,18 +55,21 @@ export function makeItem(lvl, slot, tier = 0, { minR = 0, ilvl = 0 } = {}) {
   return rollPart(kind.slot, r, partLevel(lvl, tier) + ilvl, kind.dmg);
 }
 // A fresh random part of a known slot, rarity, item level and (arms) damage type: rolled stats and name.
-// Military+ parts get their extra Atk Speed line (plan 6.6) on top of the slot's stats.
-function addAffix(stats, r) {
-  const a = affixSpd(r);
-  if (a) stats.spd = (stats.spd || 0) + a;
+// Its stat lines: the slot's main stat, plus lineCount(r) - 1 random others (no repeats).
+function rollLines(slot, r) {
+  const main = SLOTS[slot].main, pool = STAT_KEYS.filter(k => k !== main), lines = [main];
+  while (lines.length < lineCount(r) && pool.length) lines.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return lines;
+}
+// Stats for these lines (the first is the main one). `roll` gives each line its random factor.
+function lineStats(lines, r, il, mult = 1, roll = () => 1) {
+  const stats = {};
+  lines.forEach((k, i) => { stats[k] = lineValue(k, il, r, i === 0) * mult * roll(); });
   return stats;
 }
 function rollPart(slot, r, il, dmg) {
   const rar = RARITIES[r];
-  const base = SLOTS[slot].stats(il);
-  const stats = {};
-  for (const k in base) stats[k] = base[k] * rar.mult * rand(0.8, 1.2);
-  addAffix(stats, r);
+  const stats = lineStats(rollLines(slot, r), r, il, 1, () => rand(0.8, 1.2));
   const item = { id: state.nextId++, slot, r, lvl: il, up: 0, stats };
   let noun;
   if (dmg) {
@@ -77,27 +80,21 @@ function rollPart(slot, r, il, dmg) {
   return item;
 }
 
-// A tutorial part: fixed slot, type, rarity and name; average stats (no roll) for its stage.
+// A tutorial part: fixed slot, type, rarity, stat lines and name; average stats (no roll) for its stage.
 function makeFixedItem(def, lvl, ilvl = 0) {
   const il = partLevel(lvl) + ilvl;
-  const base = SLOTS[def.slot].stats(il);
-  const stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[def.r].mult;
-  addAffix(stats, def.r);
+  const stats = lineStats(def.lines || [SLOTS[def.slot].main], def.r, il);
   const item = { id: state.nextId++, slot: def.slot, r: def.r, lvl: il, up: 0, stats, name: def.name };
   if (def.dmg) item.dmg = def.dmg;
   return item;
 }
 
-// A boss signature part: fixed name, slot and perk; stats like a boss drop, at least Military.
+// A boss signature part: fixed name, slot and perk; stats like a boss drop, at least Refurbished.
 export function makeSignature(key, lvl, tier = 0) {
   const sig = SIGNATURES[key];
   const r = Math.max(SIG_MIN_RARITY, rollIndex(lootTable(lvl, tier).rarities));
   const il = partLevel(lvl, tier);
-  const base = SLOTS[sig.slot].stats(il);
-  const stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[r].mult * SIG_STAT_MULT * BAL.sigMult * rand(0.9, 1.1);
-  addAffix(stats, r);
+  const stats = lineStats(rollLines(sig.slot, r), r, il, SIG_STAT_MULT * BAL.sigMult, () => rand(0.9, 1.1));
   const item = { id: state.nextId++, slot: sig.slot, r, lvl: il, up: 0, stats, sig: key, name: sig.name };
   if (sig.dmg) item.dmg = sig.dmg;
   state.sigsFound[key] = (state.sigsFound[key] || 0) + 1;   // the loot table previews found ones
@@ -726,8 +723,7 @@ export function reforge(id) {
   const c = reforgeCost(it, cap, state.outpost.workshop), donor = forgeDonor(it, cap);
   state.scrap -= c;
   if (donor) { state.inv = state.inv.filter(d => d !== donor); state.workshop.donors = (state.workshop.donors || 0) + 1; }
-  const from = SLOTS[it.slot].stats(it.lvl), to = SLOTS[it.slot].stats(cap);
-  for (const k in it.stats) if (from[k]) it.stats[k] *= to[k] / from[k];
+  it.stats = rescaleStats(it.stats, it.lvl, cap);
   const old = it.lvl;
   it.lvl = cap;
   state.workshop.reforges++;

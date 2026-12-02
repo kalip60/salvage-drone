@@ -5,7 +5,7 @@ import {
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, bossIlvl, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
-  outpostOpen, retuneCost, reforgeCap, reforgeCost, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, affixSpd,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, typicalStats, lineCount, lineValue, rescaleStats,
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
@@ -682,15 +682,13 @@ export function statsModal() {
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
 const SLOT_ORDER = ['arm', 'chassis', 'core', 'sensor', 'utility'];
 // What a signature part would look like for the loot table: your best copy if you still have one,
-// else a Military one (the minimum) at the boss's part level with average stats.
+// else a typical Refurbished one (the minimum) at the boss's part level.
 function sigPreview(key) {
   const g = SIGNATURES[key];
   const owned = [...state.inv, ...Object.values(state.equipped)].filter(it => it && it.sig === key)
     .sort((a, b) => itemScore(b) - itemScore(a))[0];
   if (owned) return { it: owned, owned: true };
-  const lvl = partLevel(g.zone * 10 + 10), base = SLOTS[g.slot].stats(lvl), stats = {};
-  for (const k in base) stats[k] = base[k] * RARITIES[SIG_MIN_RARITY].mult * SIG_STAT_MULT * BAL.sigMult;
-  if (affixSpd(SIG_MIN_RARITY)) stats.spd = (stats.spd || 0) + affixSpd(SIG_MIN_RARITY);
+  const lvl = partLevel(g.zone * 10 + 10), stats = typicalStats(g.slot, SIG_MIN_RARITY, lvl, SIG_STAT_MULT * BAL.sigMult);
   const it = { slot: g.slot, r: SIG_MIN_RARITY, lvl, up: 0, stats, sig: key, name: g.name };
   if (g.dmg) it.dmg = g.dmg;
   return { it, owned: false };
@@ -815,7 +813,7 @@ export function lootModal(lvl = state.lvl) {
         <h3>Rarity</h3>
         <div class="lt-stack">${stack}</div>
         <div class="lt-legend">${legend}</div>
-        <p class="muted lt-note">Odds are per part dropped. Arms are split by damage type.${t.boss ? '' : ` Rarity odds improve a little each stage; shown for stage ${stageOf(lvl)}.`}</p>
+        <p class="muted lt-note">Odds are per part dropped. Rarer parts have more stat lines: the slot's main stat plus random ones (${RARITIES.map((x, i) => `${x.name} ${lineCount(i)}`).join(' · ')}). Arms are split by damage type.${t.boss ? '' : ` Rarity odds improve a little each stage; shown for stage ${stageOf(lvl)}.`}</p>
       </section>
       ${sigs}
     </div>
@@ -1187,8 +1185,8 @@ function workshopHTML() {
   let reforge;
   if (sel.lvl >= cap) reforge = act('🔨 Re-forge', '', `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or build up the Workshop to raise the limit.</p>`, true);
   else {
-    const c = reforgeCost(sel, cap, state.outpost.workshop), from = SLOTS[sel.slot].stats(sel.lvl), to = SLOTS[sel.slot].stats(cap);
-    const after = { ...sel, dmg: undefined, lvl: cap, stats: Object.fromEntries(Object.entries(sel.stats).map(([k, v]) => [k, from[k] ? v * to[k] / from[k] : v])) };
+    const c = reforgeCost(sel, cap, state.outpost.workshop);
+    const after = { ...sel, dmg: undefined, lvl: cap, stats: rescaleStats(sel.stats, sel.lvl, cap) };
     // Plan 6.6: above FORGE_DONOR_LVL a donor part of the same slot is melted down.
     const donor = forgeDonor(sel, cap), minR = RARITIES[Math.min(sel.r, FORGE_DONOR_R)];
     const donorNote = !needsDonor(cap) ? ''
@@ -1297,11 +1295,11 @@ function recyclerHTML() {
   let preview;
   if (lead) {
     const lvl = fuseLevel(picked), nr = RARITIES[lead.r + 1], S = SLOTS[lead.slot];
-    const base = S.stats(lvl);
     const types = lead.slot === 'arm' ? [...new Set(picked.map(it => it.dmg))] : [];
+    // Only the main line is known; the extra lines are rolled on fusing.
     const avg = { slot: lead.slot, r: lead.r + 1, lvl, up: 0, dmg: types.length === 1 ? types[0] : undefined,
-      stats: Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * nr.mult])) };
-    if (affixSpd(lead.r + 1)) avg.stats.spd = (avg.stats.spd || 0) + affixSpd(lead.r + 1);
+      stats: { [S.main]: lineValue(S.main, lvl, lead.r + 1, true) } };
+    const extra = lineCount(lead.r + 1) - 1;
     const eq = state.equipped[lead.slot];
     preview = `<div class="fz-out${ready ? ' ready' : ''}" style="--rc:${nr.color}">
         <div class="ws-head">${tileHTML(avg, '', ' still ws-big')}
@@ -1310,7 +1308,8 @@ function recyclerHTML() {
           <div class="muted ws-sub">Item level <b>L${lvl}</b>${lvl > Math.max(...picked.map(it => it.lvl)) ? ' <span class="up">(Recycler bonus)</span>' : ''}</div></div></div>
         ${types.length > 1 ? `<div class="fz-types">Type, by chance: ${types.map(t => `<span style="color:${DMG[t].color}">${DMG[t].icon} ${DMG[t].name} ${Math.round(picked.filter(it => it.dmg === t).length / picked.length * 100)}%</span>`).join(' · ')}</div>` : ''}
         <div class="tt-stats ws-stats">${statLines(avg, eq)}</div>
-        <div class="muted ws-sub">Typical roll, ±20%${eq ? ` · ▲▼ vs your equipped ${S.name.toLowerCase()}` : ''}.</div>
+        ${extra ? `<div class="fz-types">+ <b>${extra}</b> random stat line${extra > 1 ? 's' : ''}</div>` : ''}
+        <div class="muted ws-sub">Typical main stat, ±20%${eq ? ` · ▲▼ vs your equipped ${S.name.toLowerCase()}` : ''}.</div>
       </div>`;
   } else {
     preview = `<div class="fz-out empty"><div class="tile ghost still ws-big"><span class="ticon">?</span></div>

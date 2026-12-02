@@ -51,17 +51,36 @@ export const STAT_INFO = {
 export const growth = L => Math.pow(1.15, L - 1);
 export const flat = L => 1 + L * 0.01;
 
+// Stat lines (rarity matters): every part has its slot's main stat, and each rarity above Common adds one
+// random extra line (no repeats): Junk/Common 1 line, Refurbished 2, Military 3, Prototype 4, Precursor 5.
+// STAT_BASE is one line's value at item level L before rarity; extra lines roll at BAL.line × that.
+export const STAT_BASE = {
+  atk: L => 3 * growth(L), hp: L => 15 * growth(L), def: L => 0.8 * growth(L), regen: L => 0.4 * growth(L),
+  spd: L => 4 * flat(L), crit: L => 2.5 * flat(L), find: L => 6 * flat(L), scrap: L => 8 * flat(L), xp: L => 8 * flat(L),
+};
+export const STAT_KEYS = Object.keys(STAT_BASE);
+export const RARITY_LINES = [1, 1, 2, 3, 4, 5];
+export const lineCount = r => RARITY_LINES[r] || 1;
+// One line's value: stat `k` at item level L and rarity r, as the main line or an extra one.
+export const lineValue = (k, L, r, main) => STAT_BASE[k](L) * RARITIES[r].mult * (main ? 1 : BAL.line);
+// A part's stats moved from item level `from` to `to` (re-forge): each line follows its own curve.
+export const rescaleStats = (stats, from, to) =>
+  Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, STAT_BASE[k] ? v * STAT_BASE[k](to) / STAT_BASE[k](from) : v]));
+// A typical part, no roll: the main line, plus every other stat at its expected share of the extra
+// lines. For verdicts on parts that don't exist yet (unfound signature parts).
+export function typicalStats(slot, r, L, mult = 1) {
+  const main = SLOTS[slot].main, others = STAT_KEYS.filter(k => k !== main), p = (lineCount(r) - 1) / others.length;
+  const out = { [main]: lineValue(main, L, r, true) * mult };
+  if (p > 0) for (const k of others) out[k] = lineValue(k, L, r, false) * mult * p;
+  return out;
+}
+
 export const SLOTS = {
-  sensor:  { name: 'Sensor',  icon: '📡', nouns: ['Lens', 'Lidar', 'Scanner', 'Antenna'],
-             stats: L => ({ crit: 2.5 * flat(L), find: 6 * flat(L) }) },
-  arm:     { name: 'Arm',     icon: '🦾',
-             stats: L => ({ atk: 3 * growth(L) }) },
-  utility: { name: 'Utility', icon: '🧰', nouns: ['Magnet', 'Toolkit', 'Cargo Pod', 'Gyro'],
-             stats: L => ({ scrap: 8 * flat(L), xp: 8 * flat(L) }) },
-  core:    { name: 'Core',    icon: '🔋', nouns: ['Battery', 'Capacitor', 'Fusion Cell', 'Dynamo'],
-             stats: L => ({ spd: 4 * flat(L), regen: 0.4 * growth(L) }) },
-  chassis: { name: 'Chassis', icon: '🛡️', nouns: ['Plating', 'Frame', 'Shell', 'Hull'],
-             stats: L => ({ hp: 15 * growth(L), def: 0.8 * growth(L) }) },
+  sensor:  { name: 'Sensor',  icon: '📡', main: 'crit',  nouns: ['Lens', 'Lidar', 'Scanner', 'Antenna'] },
+  arm:     { name: 'Arm',     icon: '🦾', main: 'atk' },
+  utility: { name: 'Utility', icon: '🧰', main: 'scrap', nouns: ['Magnet', 'Toolkit', 'Cargo Pod', 'Gyro'] },
+  core:    { name: 'Core',    icon: '🔋', main: 'spd',   nouns: ['Battery', 'Capacitor', 'Fusion Cell', 'Dynamo'] },
+  chassis: { name: 'Chassis', icon: '🛡️', main: 'hp',    nouns: ['Plating', 'Frame', 'Shell', 'Hull'] },
 };
 export const ARM_NAMES = {
   kinetic: ['Nail Driver', 'Rivet Gun', 'Piston Fist'],
@@ -177,12 +196,12 @@ export function eliteOf(z) {
 // Gates (plan 6.6: you only get through by using every system):
 //   dropLag   drops trail their stage, so re-forge is the way past it   forgeLag  re-forge reach below the furthest stage (Workshop levels make it up)
 //   dropTopR, highDrop  drops above rarity dropTopR are this much rarer (×); fusing is the way up
-//   fuseTop   highest rarity fusing makes with no Recycler (+1 per Recycler level)   affix  × RARITY_SPD (Military+ Atk Speed line)
+//   fuseTop   highest rarity fusing makes with no Recycler (+1 per Recycler level)   line  extra stat lines vs the main line (×)
 //   rarity    how fast drop rarity improves through the zones and on bosses
 //   weakDrops arms of the type the boss ahead is weak to drop × this often   retuneWeak  1: retune always offers the frontier boss's weakness
 //   weakMult  weakness damage (×)   armor  armoured bosses take × this from any type but their weakness
 //   repair    Root Process repairs this share of its max HP per second; each rust stack cuts it by 1/RUST_STACKS
-export const BAL = { xpGrowth: 1.2, enemyHpGrowth: 1.19, upgradeGrowth: 1.45, sigChance: 1, masteryIlvl: 0, masteryKills: 10, bossHp: 1.5, pace: 1, forgeBase: 12, forgeExp: 0.5, upStep: 0.1, graft: 2, retuneBase: 10, sigMult: 1, scrapGain: 1, masteryRar: 0.35, dropLag: 10, bossIlvl: 2, buildKills: 10, fuseIlvl: 1, bossAlign: 0.4, fuseBase: 0, weakDrops: 0.05, rarity: 0.5, weakMult: 1.5, retuneWeak: 1, dropTopR: 2, highDrop: 0.01, fuseTop: 2, affix: 1, armor: 0.05, repair: 2, forgeLag: 0 };
+export const BAL = { xpGrowth: 1.2, enemyHpGrowth: 1.19, upgradeGrowth: 1.45, sigChance: 1, masteryIlvl: 0, masteryKills: 10, bossHp: 1.5, pace: 1, forgeBase: 12, forgeExp: 0.5, upStep: 0.1, graft: 2, retuneBase: 10, sigMult: 1, scrapGain: 1, masteryRar: 0.35, dropLag: 10, bossIlvl: 2, buildKills: 10, fuseIlvl: 1, bossAlign: 0.4, fuseBase: 0, weakDrops: 0.05, rarity: 0.5, weakMult: 1.5, retuneWeak: 1, dropTopR: 2, highDrop: 0.01, fuseTop: 2, line: 1, armor: 0.05, repair: 2, forgeLag: 0 };
 // Boss gates (plan 6.6): how to get past an armoured or self-repairing boss, shown at the wall and in the wiki.
 export const BOSS_GATE = {
   armor: 'retune an arm to its weakness at the 🛠️ Workshop',
@@ -479,10 +498,6 @@ export const SIGNATURES = {
 export const sigsOfZone = z => Object.keys(SIGNATURES).filter(k => SIGNATURES[k].zone === z);
 export const SIG_MIN_RARITY = 2;        // signature parts are at least Refurbished (plan 6.6: Military+ is the Recycler's job)
 export const SIG_STAT_MULT = 1.1;       // and roll a bit above a normal part of their rarity
-// Extra stat line (plan 6.6): Military and better parts (fused or signature) roll bonus Atk Speed (%),
-// a stat axis drops can't give once their rarity is capped (BAL.dropTopR). Scaled by BAL.affix.
-export const RARITY_SPD = [0, 0, 0, 20, 40, 70];
-export const affixSpd = r => Math.round(RARITY_SPD[r] * BAL.affix);
 
 // Mastery: boss kills per boss. Each tier raises boss rarity odds and the signature drop chance.
 const MASTERY_BASE = [1, 5, 10, 25];
@@ -571,9 +586,9 @@ export function itemScore(it) {
 // chassis is worse than the one just equipped: salvaging it is what pays for the first upgrade.
 export const TUTORIAL_JUNK = 'Dented Hubcap';
 export const TUTORIAL_DROPS = [
-  { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating' },
+  { lvl: 2, slot: 'chassis', r: 2, name: 'Refurbished Plating', lines: ['hp', 'def'] },
   { lvl: 3, slot: 'chassis', r: 1, name: TUTORIAL_JUNK },
-  { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder' },
+  { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder', lines: ['atk', 'spd', 'crit'] },
 ];
 const hasJunk = s => s.inv.some(it => it.name === TUTORIAL_JUNK) || Object.values(s.equipped).some(it => it && it.name === TUTORIAL_JUNK);
 // Guided steps, in order. A step shows once `drops` fixed drops have happened (and `ready(state, rt)`,

@@ -481,7 +481,7 @@ So the Outpost turns scrap into **better choices about parts**, never into flat 
 - The Outpost is no longer a modal: it swaps the centre column (scene + cargo) for a top-down map of the
   compound, Travian-style, while the drone keeps fighting. Buildings open their own screens (the old
   Workshop / Recycler tabs, each under its building card). Locked plots tease Hydroponics (Phase 5) and
-  the Expedition Bay (Phase 7). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
+  the Expedition Bay (Chapter 2). Prototype kept in `prototypes/outpost-city-view.html`. No save change.
 
 ### 4.4 Sim pass ✅
 - **Bot:** retunes its boss arm when it owns no arm of the frontier boss's weakness (takes the weakness
@@ -521,7 +521,7 @@ made outliers worse.
 ### Decisions
 - ✔️ **No stat buildings.** Weapon Bench, Armor Bay, Generator and Scrap Magnet are dropped. *(2026-12-01)*
 - ✔️ **Retune offers 2 random damage types; the player picks one.** *(2026-12-01)*
-- Comms Tower moves to Phase 7 (it unlocks Expeditions). ~~Power/Generator is reconsidered with Phase 5
+- Comms Tower moves to Chapter 2 (it unlocks Expeditions). ~~Power/Generator is reconsidered with Phase 5
   if plants need it.~~ Dropped: plants need no water/power resource (see Phase 5 decisions).
 
 ## Phase 5 — Hydroponics: grafts (the heart of the theme)
@@ -1039,23 +1039,90 @@ rollers (3.5): many rollers at once instead of one every minute or two.
   3 so the top lane doesn't roll through the banner. The event and its rollers pause while a modal or the
   Outpost covers the scene. Statistics shows events seen and the best Roll Rush.
 
-## Phase 7 — Expeditions & crafting materials
+## Chapters *(decided 2026-12-02)*
 
-- Send sub-drones (built from spare parts! — another use for junk) on timed runs to cleared zones.
-- Return with materials: Copper, Coolant, Rare Earth, Data Shards, Seeds.
-- Materials feed crafting at the Recycler/Workshop and outpost upgrades.
-- Good "check back in 2 hours" loop for idle players.
+The five zones built so far (Suburb Ruins → Reactor) are **Chapter 1**. The game grows in chapters
+rather than by tacking zones onto one run:
+- **Each chapter = one new system + ~5 zones + a story arc + a finale boss.** The new system is what
+  the chapter's gates need (principle 6, systems as gates).
+- **Pacing is per chapter.** Phase 6's 3–4 h target is now "Chapter 1 takes 3–4 h"; each new chapter
+  gets its own target in the sim instead of stretching one full run.
+- **Nothing resets between chapters** (Upload stays parked). Chapter 1 gear stays useful, and the new
+  system — not a higher rarity — is what keeps Chapter 2 from being trivial. ✔️ **No 7th rarity.**
+- **Chapter 1 finale:** the Reactor boss's last story log closes the arc. Until Chapter 2 ships, a
+  "Chapter 1 complete · Chapter 2 coming soon" screen (matches the trailer's end card).
+- **UI:** "Chapter 1 · Zone 3" in the HUD, the zone map grouped by chapter, `state.chapter` in the save.
+- Phases 1–6 and the random events are Chapter 1's work. The old Phase 7 (Expeditions) and Phase 8
+  (Content & endgame) are folded into Achievements → Chapter 2 → Post-game below.
 
-## Phase 8 — Content & endgame
+## Achievements (next, before Chapter 2)
 
-- **Zones 6+:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … — each new zone extends the
-  full run and needs its own gates and boss signature parts.
-- **Endless zones** (optional, after the last real zone): procedurally mixed enemy pools and scaling.
-  Not part of the "full run" — it's a post-game mode for pushing records.
-- **Elite enemies** with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) — extends the
-  Phase 2 boss traits / Phase 3 mid-zone elites to normal stages.
+A self-contained step that rewards the Chapter 1 content that already exists.
+- **Bonus:** each achievement gives about **+0.5%** to one stat, matched to its theme (combat →
+  Attack, Roll Rush → Scrap Gain, Hydroponics → Regen, bosses → Crit, loot → Loot Find). Total capped at
+  roughly **+10–15%** across all stats. Noticeable on the stat sheet, never needed to break a gate.
+- **Categories (~30–40 to start):** progress (each zone, each boss, Chapter 1 complete) · combat (kills,
+  crits, elites, a boss with no HP lost) · loot (first part of each rarity, fusing, re-forging, a full
+  set) · Outpost (building levels, every building unlocked) · Hydroponics (grafts, every hybrid, the
+  seed book) · events (Roll Rush combos, the Big One, rollers smashed) · a few hidden ones.
+- **Existing saves:** unlock everything already earned from saved stats on first load, so long-time
+  players don't start at zero.
+- **Unlock moment:** a small toast + battle-log line; `achievement(a)` on the event bus so feelings.js
+  can have Scrappy react, like Roll Rush.
+- **Statistics:** the running total ("Achievements: +4.5% ⚔️ Attack, +2% 🔩 Scrap Gain…") and the list
+  (hidden ones show as ??? until earned).
+- **Counters for Chapter 2:** start tracking the stats Chapter 2 achievements will need now.
+- **Sim:** include the bonus in the formulas and check Chapter 1 still takes 3–4 h.
+
+## Chapter 2 — Expeditions, the Upgrade Tree and hazards
+
+**The loop:** expeditions bring back materials → materials buy Upgrade Tree nodes → hazard nodes open
+the new zones → new zones add new expedition routes.
+
+### C2.1 Expeditions
+- The **Comms Tower** comes back online after the Chapter 1 finale and unlocks the **Expedition Bay**
+  (the locked plot in the Outpost).
+- Send **sub-drones** on timed runs (30 min – 8 h) to cleared zones. **Sub-drones are built from spare
+  parts** — a use for junk and old Chapter 1 gear; better parts make a faster or luckier sub-drone.
+- **They are the only source of upgrade materials.** Each zone has its own: Copper (Suburbs), Coolant
+  (Metro), Rare Earth, Data Shards, … Chapter 2 zones add theirs once cleared.
+- Sometimes extras: seeds, story logs, a rare blueprint node for the tree.
+- The "check back in 2 hours" loop for idle players: active players push zones, idle players run
+  expeditions, both feed the same tree. Runs keep going offline (unlike events).
+
+### C2.2 Scrappy's Upgrade Tree (working name — "Rebuild" / "Core Matrix")
+Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap.
+- **Stat nodes:** +HP, +Attack, +Crit, … in small steps — Chapter 2's main steady growth.
+- **Hazard nodes:** Insulation (cold), Sealing (vacuum), Filters (spores), … — what opens each
+  Chapter 2 zone. Each hazard node costs that zone's material, so the order of progress matters.
+- **Quality-of-life nodes:** extra loadout slots, a longer offline cap, auto-equip — the parked Upload
+  chip-tree ideas as normal unlocks.
+- **Cost:** expedition materials + scrap.
+- ✔️ **Replaces part retrofits** (mod slots on parts) — one system instead of two.
+- Achievements stay tiny and free (a reward for what you did); the tree is the main progression you
+  choose and pay for.
+
+### C2.3 Hazards & Zones 6–10
+- **Zones:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … (~5), each with its own boss
+  signature parts and a story arc ending in a Chapter 2 finale boss.
+- **Each zone has an environment:** cold in the Frozen Data Vault, vacuum on the Orbital Elevator, spores
+  in the Overgrown Citadel. Without the matching hazard node the drone is weaker there (e.g. −50% attack
+  speed in the cold). Old gear still works, but you need protection to use it.
+
+### C2.4 Elite modifiers
+- Elites with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) on normal stages — extends
+  the Phase 2 boss traits / Phase 3 mid-zone elites. Chapter 2's enemy twist.
+
+### Later chapters
+- One new system each. Candidate for Chapter 3: **a second drone frame** (different slots, e.g. two arms
+  and no utility, alongside Scrappy). Side idea: **part mastery** (parts level up with use).
+- ⚠️ Big numbers: check `1.19^lvl` growth with the sim before Chapter 3 (see Tech notes).
+
+## Post-game
+
+- **Endless zones** (after the last real chapter): procedurally mixed enemy pools and scaling, for
+  pushing records. Not part of any chapter's run.
 - ~~Story logs~~ — moved to Phase 3.
-- **Achievements** with tiny permanent bonuses.
 
 ---
 
@@ -1096,7 +1163,10 @@ become normal unlocks instead.
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. ~~Random events (EV.1 system + EV.2 Roll Rush)~~ ✅ (more events in EV.3)
-8. Re-balance with the sim after each phase, then Phase 7/8 content
+8. **Achievements** (small permanent stat bonuses), with a sim check
+9. **Chapter 2:** expeditions → Upgrade Tree → hazards & Zones 6–10 → elite modifiers, re-balancing with
+   the sim after each step
+10. Post-game: endless zones
 
 ## Open questions for us
 

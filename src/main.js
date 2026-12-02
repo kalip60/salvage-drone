@@ -29,6 +29,14 @@ let saveTimer = null;
 // ============================================================
 //  Input
 // ============================================================
+// Clicking the dimmed backdrop (outside the box) closes the modal. Both the press and the
+// release must land on the backdrop, so dragging a text selection out of the box doesn't close it.
+let modalPress = false;
+$('modal').addEventListener('pointerdown', ev => { modalPress = ev.target === $('modal'); });
+$('modal').addEventListener('click', ev => {
+  if (modalPress && ev.target === $('modal')) $('modal').hidden = true;
+  modalPress = false;
+});
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-action]');
   if (!ev.target.closest('#ctx') && !(el && /Menu$/.test(el.dataset.action))) closeMenu();

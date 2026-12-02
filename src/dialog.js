@@ -61,7 +61,13 @@ export const dialogOpen = () => !!current;
 // ---- Wiring (runs once; the markup lives in index.html) ----
 $('dialogOk').addEventListener('click', () => close(current?.value()));
 $('dialogCancel').addEventListener('click', () => close(current?.cancelValue));
-$('dialog').addEventListener('click', ev => { if (ev.target === $('dialog')) close(current?.cancelValue); });
+// Backdrop click cancels; press and release must both be on the backdrop (not a drag out of the box).
+let backdropPress = false;
+$('dialog').addEventListener('pointerdown', ev => { backdropPress = ev.target === $('dialog'); });
+$('dialog').addEventListener('click', ev => {
+  if (backdropPress && ev.target === $('dialog')) close(current?.cancelValue);
+  backdropPress = false;
+});
 
 // Capture phase on window, so the game's own Escape / Enter / M shortcuts never see these keys.
 addEventListener('keydown', ev => {

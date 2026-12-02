@@ -12,8 +12,9 @@ import {
   BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
-  VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK,
+  VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus,
 } from './data.js';
+import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
 import { emit } from './events.js';
 import { earn, spend, failed, cleared, bossFirstKill, tickTrack } from './track.js';
@@ -138,8 +139,12 @@ export function calcStats(equipped = state.equipped, level = state.level) {
     if (k === 'find') s.find += grafts[k]; else perks[k] = (perks[k] || 0) + grafts[k];
   }
   s.scrap += bookScrap(state);
-  s.hp *= 1 + (perks.hpPct || 0) / 100;
-  s.atk *= 1 + (perks.atkPct || 0) / 100;
+  // Achievements: a % of Max HP, Attack and Regen; points on the stats that already are percentages.
+  const ach = achBonus(state);
+  for (const k of ['crit', 'find', 'scrap', 'xp', 'spd']) s[k] += ach[k] || 0;
+  s.regen *= 1 + (ach.regen || 0) / 100;
+  s.hp *= 1 + ((perks.hpPct || 0) + (ach.hp || 0)) / 100;
+  s.atk *= 1 + ((perks.atkPct || 0) + (ach.atk || 0)) / 100;
   s.perks = perks;
   s.crit = Math.min(s.crit, 75);
   s.dmgType = equipped.arm ? equipped.arm.dmg : 'kinetic';
@@ -230,6 +235,7 @@ export function tick(dt) {
   tickTrack(dt);
   buildTick(dt);
   hydroTick(dt);
+  checkAchievements(dt);
   tutorialStep();
   objective();
   // Loadout sets unlock for good the first time every slot holds a part.
@@ -268,6 +274,7 @@ export function tick(dt) {
     e.timer -= e.interval;
     const dmg = takenDamage(s, e) * rand(0.9, 1.1);
     rt.hp -= dmg;
+    if (e.boss) e.hurt = true;
     emit('hurt', dmg);
     if (rt.hp <= 0) onDeath();
   }
@@ -288,6 +295,8 @@ function playerAttack(s, e) {
   if (crit) { dmg *= s.critMult; tag = 'crit'; if (s.perks.critHaste) rt.haste = HASTE_TIME; }
   dmg *= rand(0.9, 1.1);
   e.hp -= dmg;
+  if (crit) state.life.crits++;
+  if (dmg > state.life.bestHit) state.life.bestHit = dmg;
   if (s.perks.rust) e.rust = Math.min(RUST_STACKS, (e.rust || 0) + 1);
   emit('hit', { type: s.dmgType, dmg, tag });
   if (e.hp > 0 && s.perks.chain && rng() * 100 < s.perks.chain) {
@@ -310,6 +319,7 @@ function onKill(s, e) {
     tier = masteryTier(state.mastery[z] || 0);
     const first = !state.mastery[z];
     state.bossKills++;
+    if (!e.hurt) state.life.flawless++;
     state.mastery[z] = (state.mastery[z] || 0) + 1;
     log(`${e.icon} <b>${e.name}</b> destroyed! +${fmt(scrap)} 🔩`, 'big');
     const nt = masteryTier(state.mastery[z]);
@@ -573,6 +583,7 @@ export function farmTarget(lvl) {
 // ============================================================
 function addLoot(it, keep = false) {
   const rar = RARITIES[it.r];
+  if (it.r > state.life.bestR) state.life.bestR = it.r;
   if (it.r < state.autoSalvage && !it.sig && !keep) {
     earn('salvage', salvageValue(it)); state.salvaged++;
     return;

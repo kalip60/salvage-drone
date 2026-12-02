@@ -810,6 +810,8 @@ export const FEELINGS = {
   // Random events (plan EV.1)
   incoming:  { emote: 'alarm', voice: 'alarm', ms: 1400, big: true, lines: ['Incoming!', 'Here they come!', 'Heads up!'] },
   nailedIt:  { emote: 'hop', voice: 'fanfare', ms: 1800, big: true, lines: ['Nailed it!', 'Smash-tastic!', 'Clean sweep!'] },
+  // Achievements
+  trophy:    { emote: 'wiggle', voice: 'fanfare', ms: 1600, big: true, lines: ['Achievement!', 'Look what I did!', 'Put that on my chassis.', 'Ooh, a trophy!'] },
 };
 // Signature parts each have their own line (used instead of the mood's pool).
 export const FEEL_SIG_LINES = {
@@ -830,3 +832,67 @@ export const FEEL_SLOT_LINES = {
 };
 // Story logs that are about Scrappy itself: a quiet "…huh." after reading-worthy news.
 export const FEEL_STORY = ['boss2', 'boss3', 'boss4'];
+
+// ---- Achievements (plan: Achievements, before Chapter 2) ----
+// Each one gives a tiny permanent bonus to one stat, matched to its theme: bosses → Crit, combat →
+// Attack, levels → XP Gain, loot → Loot Find, rollers & salvage → Scrap Gain, Outpost → Max HP,
+// Hydroponics → Regen, hidden ones → Atk Speed. Max HP, Attack and Regen are a % of the total; the
+// others are already percentages and get ACH_PCT points. Noticeable, never needed to break a gate.
+// `done(state)` is checked about once a second (achievements.js); `hidden` shows as ??? until earned.
+export const ACH_PCT = 0.5;
+export const ACH_CATS = [
+  { id: 'boss', name: 'Bosses' }, { id: 'combat', name: 'Combat' }, { id: 'progress', name: 'Progress' },
+  { id: 'loot', name: 'Loot' }, { id: 'scrap', name: 'Rollers & salvage' }, { id: 'outpost', name: 'Outpost' },
+  { id: 'hydro', name: 'Hydroponics' }, { id: 'hidden', name: 'Hidden' },
+];
+const ACH_STAT = { boss: 'crit', combat: 'atk', progress: 'xp', loot: 'find', scrap: 'scrap', outpost: 'hp', hydro: 'regen', hidden: 'spd' };
+// Best rarity ever held: the lifetime record, or anything in cargo / equipped right now.
+export const bestRarity = s => Math.max(s.life.bestR, ...[...s.inv, ...Object.values(s.equipped)].map(it => (it ? it.r : -1)));
+const bossAch = (z, id, name) => ({ id, cat: 'boss', icon: ZONES[z].boss.icon, name,
+  text: `Destroy ${ZONES[z].boss.name}${z === ZONES.length - 1 ? ' and finish Chapter 1' : ''}`, done: s => (s.mastery[z] || 0) > 0 });
+const rarAch = (r, id, name) => ({ id, cat: 'loot', icon: '📦', name, text: `Find a ${RARITIES[r].name} part`, done: s => bestRarity(s) >= r });
+export const ACHIEVEMENTS = [
+  bossAch(0, 'boss0', 'Lawn Order'),
+  bossAch(1, 'boss1', 'Deep Clean'),
+  bossAch(2, 'boss2', 'Closing Time'),
+  bossAch(3, 'boss3', 'Root Cause'),
+  bossAch(4, 'boss4', 'Cooldown'),
+  { id: 'mastery', cat: 'boss', icon: '🏅', name: 'Mastermind', text: 'Reach mastery IV on any boss',
+    done: s => Object.values(s.mastery).some(k => masteryTier(k) >= 4) },
+  { id: 'kills1', cat: 'combat', icon: '⚔️', name: 'Scrap Heap', text: 'Destroy 1,000 machines', done: s => s.totalKills >= 1000 },
+  { id: 'kills2', cat: 'combat', icon: '⚔️', name: 'Junkyard', text: 'Destroy 10,000 machines', done: s => s.totalKills >= 10000 },
+  { id: 'kills3', cat: 'combat', icon: '⚔️', name: 'Wrecking Crew', text: 'Destroy 50,000 machines', done: s => s.totalKills >= 50000 },
+  { id: 'crits', cat: 'combat', icon: '🎯', name: 'Sweet Spot', text: 'Land 1,000 critical hits', done: s => s.life.crits >= 1000 },
+  { id: 'elites', cat: 'combat', icon: '★', name: 'Elite Hunter', text: `Defeat all ${ZONES.length} elites`,
+    done: s => ZONES.every((_, z) => (s.elites[z] || 0) > 0) },
+  { id: 'lv10', cat: 'progress', icon: '⬆️', name: 'Booted Up', text: 'Reach drone level 10', done: s => s.level >= 10 },
+  { id: 'lv25', cat: 'progress', icon: '⬆️', name: 'Fully Charged', text: 'Reach drone level 25', done: s => s.level >= 25 },
+  { id: 'lv50', cat: 'progress', icon: '⬆️', name: 'Overclocked', text: 'Reach drone level 50', done: s => s.level >= 50 },
+  rarAch(3, 'mil', 'Mil-Spec'),
+  rarAch(4, 'proto', 'Experimental'),
+  rarAch(5, 'precursor', 'Ancient Tech'),
+  { id: 'sigs', cat: 'loot', icon: '✦', name: 'Collector', text: 'Find 5 different signature parts', done: s => Object.keys(s.sigsFound).length >= 5 },
+  { id: 'rollers1', cat: 'scrap', icon: '🔩', name: 'Roll Call', text: 'Smash 50 rollers', done: s => s.rollers >= 50 },
+  { id: 'rollers2', cat: 'scrap', icon: '🔩', name: 'Steamroller', text: 'Smash 500 rollers', done: s => s.rollers >= 500 },
+  { id: 'rush', cat: 'scrap', icon: '🛞', name: 'Rush Hour', text: 'Smash 25 rollers in one Roll Rush', done: s => (s.happenings.best.rollRush || 0) >= 25 },
+  { id: 'salvage', cat: 'scrap', icon: '♻️', name: 'Strip Mine', text: 'Salvage 500 parts', done: s => s.salvaged >= 500 },
+  { id: 'retune', cat: 'outpost', icon: '🛠️', name: 'Rewired', text: 'Retune 5 parts', done: s => s.workshop.retunes >= 5 },
+  { id: 'reforge', cat: 'outpost', icon: '🛠️', name: 'Forged Anew', text: 'Re-forge 10 parts', done: s => s.workshop.reforges >= 10 },
+  { id: 'fuse', cat: 'outpost', icon: '♻️', name: 'Fusion Power', text: 'Fuse 25 parts', done: s => s.workshop.fused >= 25 },
+  { id: 'builder', cat: 'outpost', icon: '🏗️', name: 'Master Builder', text: 'Raise an Outpost building to level 5',
+    done: s => Object.values(s.outpost).some(l => l >= 5) },
+  { id: 'harvest', cat: 'hydro', icon: '🌿', name: 'Green Thumb', text: 'Harvest 10 plants', done: s => s.hydro.harvests >= 10 },
+  { id: 'hybrid', cat: 'hydro', icon: '🧬', name: 'Cross-Pollinated', text: 'Cross a hybrid', done: s => (s.hydro.hybrids || 0) >= 1 },
+  { id: 'grafts', cat: 'hydro', icon: '🌱', name: 'Grafted', text: 'Graft 5 parts', done: s => (s.workshop.grafts || 0) >= 5 },
+  { id: 'book', cat: 'hydro', icon: '📗', name: 'Seed Keeper', text: 'Complete the seed book', done: s => s.hydro.found.length >= Object.keys(SEEDS).length },
+  { id: 'flawless', cat: 'hidden', hidden: true, icon: '🛡️', name: 'Untouchable', text: 'Destroy a boss without taking a hit', done: s => s.life.flawless > 0 },
+  { id: 'stubborn', cat: 'hidden', hidden: true, icon: '🔁', name: 'Stubborn', text: 'Reboot 25 times', done: s => s.deaths >= 25 },
+  { id: 'veteran', cat: 'hidden', hidden: true, icon: '⏳', name: 'Old Timer', text: 'Play for 10 hours', done: s => s.playTime >= 10 * 3600 },
+].map(a => ({ ...a, stat: ACH_STAT[a.cat] }));
+export const achOf = id => ACHIEVEMENTS.find(a => a.id === id);
+// Stat → bonus from the achievements earned, e.g. { atk: 1.5, crit: 2 }.
+export function achBonus(s) {
+  const b = {};
+  for (const id of (s.ach && s.ach.got) || []) { const a = achOf(id); if (a) b[a.stat] = (b[a.stat] || 0) + ACH_PCT; }
+  return b;
+}

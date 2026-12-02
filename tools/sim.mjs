@@ -530,7 +530,7 @@ function simulate(policyName, seed = SEED) {
   const eq = Object.values(state.equipped).filter(Boolean);
   const drone = { level: state.level, up: Math.round(eq.reduce((n, it) => n + it.up, 0) / (eq.length || 1)), sigs: eq.filter(it => it.sig).length };
   return { policy: botNames.length > 1 ? `${botName}/${policyName}` : policyName, t, ...run, fused: state.workshop.fused, donors: state.workshop.donors || 0,
-    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone };
+    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone, ach: state.ach.got.length };
 }
 
 // ---------------- Report ----------------
@@ -598,7 +598,7 @@ if (args.seeds) {
     const longest = rs.map(r => r.gates.reduce((m, g) => Math.max(m, g.dur), 0) / (r.finished ? r.t : HOURS * 3600));
     const zone = z => span(rs.map(r => r.milestones[z]).filter(x => x != null));
     console.log(`\n${bn} · ${p}: full run ${span(done.map(r => r.t))}${done.length < rs.length ? `, ${rs.length - done.length} not done` : ''}`);
-    console.log(`  at the end: level ${med(rs.map(r => r.end.level))} · upgrades +${med(rs.map(r => r.end.up))} per part · ${med(rs.map(r => r.end.sigs))}/5 signature parts equipped · ${med(rs.map(r => r.reforges))} re-forges (${med(rs.map(r => r.donors))} donors) · ${med(rs.map(r => r.retunes))} retunes · ${med(rs.map(r => r.builds))} builds (W${med(rs.map(r => r.outpost.workshop))}) · ${med(rs.map(r => r.fused))} fusions`);
+    console.log(`  at the end: level ${med(rs.map(r => r.end.level))} · upgrades +${med(rs.map(r => r.end.up))} per part · ${med(rs.map(r => r.end.sigs))}/5 signature parts equipped · ${med(rs.map(r => r.reforges))} re-forges (${med(rs.map(r => r.donors))} donors) · ${med(rs.map(r => r.retunes))} retunes · ${med(rs.map(r => r.builds))} builds (W${med(rs.map(r => r.outpost.workshop))}) · ${med(rs.map(r => r.fused))} fusions · ${med(rs.map(r => r.ach))} achievements`);
     if (BOT.stuckUpgrade) console.log(`  had to upgrade when stuck: ${rs.filter(r => r.stuckGates).length}/${rs.length} runs, ${rs.reduce((n, r) => n + r.stuckGates, 0)} gates, ${rs.reduce((n, r) => n + r.stuckUps, 0)} upgrades`);
     console.log(`  zones: ${ZONES.map((zz, i) => `${zz.name} ${zone(i + 1)}`).join(' · ')}`);
     console.log(`  gates ${gates.length} · levels alone ${gates.filter(g => g.levelsAlone).length} · Outpost alone ${gates.filter(g => g.outpostAlone).length} · Hydroponics alone ${gates.filter(g => g.hydroAlone).length} · longest gate ≤ ${Math.round(Math.max(...longest) * 100)}% (median ${Math.round(med(longest) * 100)}%)`);

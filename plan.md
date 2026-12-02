@@ -1055,9 +1055,17 @@ rather than by tacking zones onto one run:
 - Phases 1–6 and the random events are Chapter 1's work. The old Phase 7 (Expeditions) and Phase 8
   (Content & endgame) are folded into Achievements → Chapter 2 → Post-game below.
 
-## Achievements (next, before Chapter 2)
+## Achievements (before Chapter 2) ✅
 
 A self-contained step that rewards the Chapter 1 content that already exists.
+- Shipped notes: **33 achievements** in 8 categories (`data.js ACHIEVEMENTS`, checked once a second in
+  `src/achievements.js`), +0.5% each, so ~16.5% if every one is earned; 3 are hidden. HP / Attack /
+  Regen get a % of the total, the percentage stats get points. Unlock = toast at the top of the page,
+  a log line and Scrappy's "trophy" mood. Old saves unlock what they'd earned quietly with one summary
+  line. New `state.life` counters (crits, best hit, scrap earned, best rarity, flawless boss kills) and
+  `state.ach`, filled in by `migrate()` (no save bump). Sim: the active bot earns ~22 by the end of
+  Chapter 1; seeds 1–48 went from ≈2h 23m to ≈2h 15m, within seed noise. `tools/sim.mjs` prints the
+  count.
 - **Bonus:** each achievement gives about **+0.5%** to one stat, matched to its theme (combat →
   Attack, Roll Rush → Scrap Gain, Hydroponics → Regen, bosses → Crit, loot → Loot Find). Total capped at
   roughly **+10–15%** across all stats. Noticeable on the stat sheet, never needed to break a gate.
@@ -1071,7 +1079,8 @@ A self-contained step that rewards the Chapter 1 content that already exists.
   can have Scrappy react, like Roll Rush.
 - **Statistics:** the running total ("Achievements: +4.5% ⚔️ Attack, +2% 🔩 Scrap Gain…") and the list
   (hidden ones show as ??? until earned).
-- **Counters for Chapter 2:** start tracking the stats Chapter 2 achievements will need now.
+- **Lifetime counters:** add lifetime counters (parts salvaged, scrap earned, crits, best hit, time
+  played) to the save now, so future achievements can count past play.
 - **Sim:** include the bonus in the formulas and check Chapter 1 still takes 3–4 h.
 
 ## Chapter 2 — Expeditions, the Upgrade Tree and hazards
@@ -1163,7 +1172,7 @@ become normal unlocks instead.
 5. Phase 5: Hydroponics (greenhouse, grafts, mutations + seed book, Vault G)
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. ~~Random events (EV.1 system + EV.2 Roll Rush)~~ ✅ (more events in EV.3)
-8. **Achievements** (small permanent stat bonuses), with a sim check
+8. ~~Achievements (small permanent stat bonuses)~~ ✅
 9. **Chapter 2:** expeditions → Upgrade Tree → hazards & Zones 6–10 → elite modifiers, re-balancing with
    the sim after each step
 10. Post-game: endless zones

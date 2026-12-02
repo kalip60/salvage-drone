@@ -50,6 +50,7 @@ const earned = () => Object.values(T().income).reduce((a, b) => a + b, 0);
 // ---- Scrap: every change to state.scrap goes through these two ----
 export function earn(src, n) {
   state.scrap += n;
+  state.life.scrap += n;
   add(T().income, src, n);
 }
 export function spend(sink, n) {

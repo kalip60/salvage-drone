@@ -2,7 +2,7 @@
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
-  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS } from './data.js';
+  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -15,6 +15,11 @@ const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
 const emptyParts = () => Object.fromEntries(SLOT_KEYS.map(k => [k, null]));
 export const newLoadouts = () =>
   Array.from({ length: LOADOUT_COUNT }, (_, i) => ({ name: `Set ${i + 1}`, parts: emptyParts(), trigger: 'never' }));
+
+// Lifetime counters (plan: Achievements): crits landed, best single hit, scrap earned, best rarity ever
+// held, bosses destroyed without taking a hit. Kept even when no achievement reads them yet, so later
+// ones can count past play.
+export const newLife = () => ({ crits: 0, bestHit: 0, scrap: 0, bestR: -1, flawless: 0 });
 
 export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false, eliteSeeds: [] });
 
@@ -57,6 +62,8 @@ export function newState() {
     rollers: 0,      // scrap rollers smashed — a plain counter, defaults fill it in for older saves
     happenings: { seen: {}, best: {} },   // random events (happenings.js): times seen and best score, by EVENTS id
     playTime: 0,
+    life: newLife(),              // lifetime counters for achievements; older saves start them at load, no version bump
+    ach: { got: [], init: true }, // achievements earned (ACHIEVEMENTS ids); init false = a save from before them (achievements.js)
     track: newTrack(),            // balance tracking (track.js); saves from before it start one at load, no version bump
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
@@ -244,6 +251,18 @@ export function migrate(data) {
   };
   delete s.salvageUpTo;
   s.track = cleanTrack(data.track, +s.playTime || 0);
+  // Lifetime counters: non-negative numbers. Saves from before them count scrap from the balance
+  // track and the best rarity they hold; crits and the rest start at 0.
+  const lf = data.life || {}, nn = x => (Number.isFinite(+x) && +x > 0 ? +x : 0);
+  s.life = {
+    crits: Math.floor(nn(lf.crits)), bestHit: nn(lf.bestHit), flawless: Math.floor(nn(lf.flawless)),
+    scrap: data.life ? nn(lf.scrap) : Object.values(s.track.income).reduce((a, b) => a + b, 0),
+    bestR: Math.max(Number.isInteger(lf.bestR) ? Math.min(lf.bestR, RARITIES.length - 1) : -1,
+      ...[...s.inv, ...Object.values(s.equipped)].map(it => (it && Number.isInteger(it.r) ? it.r : -1))),
+  };
+  // Achievements: known ids only. A save from before them has none and isn't initialised yet.
+  const ag = data.ach || {};
+  s.ach = { got: Array.isArray(ag.got) ? [...new Set(ag.got.filter(id => ACHIEVEMENTS.some(a => a.id === id)))] : [], init: !!data.ach && ag.init !== false };
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   return s;

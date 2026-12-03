@@ -556,9 +556,11 @@ export const moduleCost = (m, l) => {
 };
 // Tools: the choice on every run. Rates are per hour of run, times the Scanner.
 export const DRILL_BONUS = 0.5;
+export const CACHE_MIN_R = 4;        // Cutter caches are Prototype…
+export const CACHE_PRECURSOR = 0.1;  // …or, this often, Precursor
 export const TOOLS = {
   drill: { name: 'Drill', icon: '⚒️', text: `+${DRILL_BONUS * 100}% of the zone's material` },
-  cutter: { name: 'Cutter', icon: '🪚', rate: 0.25, text: 'Opens sealed caches: a Refurbished+ part from the zone' },
+  cutter: { name: 'Cutter', icon: '🪚', rate: 0.25, text: `Opens sealed caches: a Prototype part from the zone (${CACHE_PRECURSOR * 100}% Precursor)` },
   jars: { name: 'Sample Jars', icon: '🫙', rate: 0.4, text: "Collects the zone's seeds" },
   booster: { name: 'Signal Booster', icon: '📶', rate: 0.15, text: 'Picks up a new Signal contact, or a better rate on the next trade' },
 };

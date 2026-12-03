@@ -14,7 +14,7 @@ import {
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
   VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus, CHAPTERS, chapterOf, isFinale,
   EXPED_ZONE, expedOpen, MATERIALS, MAT, runLength, routeFactor, treadsTime, cargoMult, scannerMult, toolSockets, MODULES, MODULE_MAX,
-  moduleCost, TOOLS, DRILL_BONUS, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
+  moduleCost, TOOLS, DRILL_BONUS, CACHE_MIN_R, CACHE_PRECURSOR, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
@@ -1039,7 +1039,7 @@ function crawlerBack() {
   e.runs++;
   const res = { z: r.z, mat: p.mat, n: rollCount(p.n), parts: [], seeds: 0, contacts: [], boost: false };
   addMat(p.mat, res.n);
-  for (let i = rollCount(p.caches); i > 0; i--) res.parts.push(makeItem((r.z + 1) * 10, undefined, 0, { minR: ELITE_MIN_RARITY }));
+  for (let i = rollCount(p.caches); i > 0; i--) res.parts.push(makeItem((r.z + 1) * 10, undefined, 0, { minR: rng() < CACHE_PRECURSOR ? CACHE_MIN_R + 1 : CACHE_MIN_R }));
   const sp = seedOfZone(r.z);
   if (sp) { res.seeds = rollCount(p.seeds); if (res.seeds) addSeed(sp, res.seeds); }
   for (let i = rollCount(p.signals); i > 0; i--) {

@@ -1158,7 +1158,7 @@ MODULES, TOOLS, CONTACTS, RUN_LENGTHS), logic in `sim.js` (Expeditions section),
   a 3rd tool socket at level 3 · Cargo +20% haul/level. Level l costs 5 kills' scrap of boss 5+l and 15·l of
   one material (Treads/Scanner the even zones', Plating/Cargo the odd ones'), so each level needs a route
   the Crawler can already run.
-- **Tools** (2 sockets, 3 with Scanner 3; per hour × Scanner): Drill · Cutter 0.25 caches (a Refurbished+
+- **Tools** (2 sockets, 3 with Scanner 3; per hour × Scanner): Drill · Cutter 0.25 caches (a Prototype part, 10% Precursor,
   part at the zone's boss level) · Sample Jars 0.4 seeds (only zones with a plant; disabled elsewhere) ·
   Signal Booster 0.15 signals (a new contact, or +25% on the next trade once all four are found).
 - **Contacts:** Mail-Sorter (scrap: 2 kills of the last boss beaten → 20) · Forklift Caravan (5 spare

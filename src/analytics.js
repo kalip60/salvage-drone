@@ -5,6 +5,7 @@
 //   progression  Z01 / S07   Start when a stage is first reached, Fail on each death or boss escape
 //                            before its first clear, Complete on the first clear
 //   dimension 01 the frontier zone (Z01…), so every dashboard can be split by how far the player is
+//   dimension 02 where the game is hosted: itch (itch.io's iframe) · github (GitHub Pages) · local (?gadebug) · other
 //   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped (step)      value = play seconds
 //                Objective:04 · Achievement:<id> · Story:<id> · Outpost:<building>:L2
 //                Boss:Z03:FirstKill (drone level) · Boss:Z03:Mastery (tier) · Elite:Z02:FirstKill
@@ -16,7 +17,8 @@
 //                tab switch doesn't split it and a forgotten background tab isn't counted as play
 //
 // The player can turn it off in ⚙️ Settings (state.stats). Off at boot = the SDK is never started.
-// ?gadebug in the URL logs every event to the console.
+// Never started when played locally (localhost, LAN IPs, file://), so dev play doesn't pollute the stats.
+// ?gadebug in the URL logs every event to the console (and, locally, does send them, for testing).
 
 import { state } from './state.js';
 import { on } from './events.js';
@@ -40,18 +42,29 @@ const tiers = lvl => [zoneId(zoneOf(lvl)), `S${pad(stageOf(lvl))}`];
 const play = () => Math.round(state.playTime);
 const send = fn => { if (ready && state.stats !== false) try { fn(GA(), sdk()); } catch (e) { /* never break the game */ } };
 const design = (id, value) => send(ga => (value === undefined ? ga.addDesignEvent(id) : ga.addDesignEvent(id, value)));
+// Where the page is served from. itch.io runs HTML games in an iframe on *.itch.zone (older: *.hwcdn.net).
+const loc = globalThis.location || {};
+const HOST = loc.hostname || '';
+const LOCAL = loc.protocol === 'file:' || !HOST || HOST === 'localhost' || HOST.endsWith('.localhost')
+  || HOST.endsWith('.local') || HOST === '[::1]' || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(HOST);
+const SITES = ['itch', 'github', 'local', 'other'];
+const site = () => LOCAL ? 'local' : /(^|\.)(itch\.zone|itch\.io|hwcdn\.net)$/.test(HOST) ? 'itch' : HOST.endsWith('.github.io') ? 'github' : 'other';
+const DEBUG = /[?&]gadebug\b/.test(loc.search || '');
+
 const slug = s => String(s).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 32) || 'x';
 
 export function initAnalytics() {
-  if (ready || !GA() || state.stats === false) return;
+  if (ready || !GA() || state.stats === false || (LOCAL && !DEBUG)) return;
   try {
     const ga = GA();
-    if (/[?&]gadebug\b/.test(location.search)) ga.setEnabledInfoLog(true);
+    if (DEBUG) ga.setEnabledInfoLog(true);
     ga.configureBuild(VERSION);
     ga.configureAvailableCustomDimensions01(ZONES.map((_, z) => zoneId(z)));
+    ga.configureAvailableCustomDimensions02(SITES);
     ga.configureAvailableResourceCurrencies(['scrap']);
     ga.configureAvailableResourceItemTypes([...SOURCES, ...SINKS]);
-    ga.setCustomDimension01(frontierZone());   // before initialize, so the session-start event carries it too
+    ga.setCustomDimension01(frontierZone());   // before initialize, so the session-start event carries them too
+    ga.setCustomDimension02(site());
     ga.initialize(GAME_KEY, SECRET_KEY);   // starts the first session
     ready = live = true;
   } catch (e) { return; }

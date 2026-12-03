@@ -1070,9 +1070,9 @@ button.doll-drone.fw-tap:hover { filter: drop-shadow(0 0 10px #5ee7ff66); }
 .fw-intro { font-size: 13px; color: #aab5c0; margin: 0 0 8px; max-width: 70ch; }
 .ach-sum.neg { color: #ffb4ab; background: #ff6b5e14; border-color: #ff6b5e55; }
 .fw-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 16px; align-items: start; margin-top: 10px; }
-.fw-rings { position: relative; width: 100%; max-width: 520px; aspect-ratio: 1; margin: 0 auto; }
+.fw-rings { position: relative; width: 100%; max-width: 620px; aspect-ratio: 1; margin: 0 auto; }
 .fw-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.fw-drone { position: absolute; left: 39%; top: 39%; width: 22%; aspect-ratio: 142 / 132; animation: bob 2.2s ease-in-out infinite; pointer-events: none; }
+.fw-drone { position: absolute; left: 41%; top: 41.6%; width: 18%; aspect-ratio: 142 / 132; animation: bob 2.2s ease-in-out infinite; pointer-events: none; }
 .fw-ring { fill: none; stroke: #ffffff2e; stroke-width: 2; stroke-dasharray: 4 6; }
 .fw-ring.on { stroke: #5ee7ff8c; stroke-width: 2.5; stroke-dasharray: none; filter: drop-shadow(0 0 5px #5ee7ff55); }
 .fw-ver rect { fill: #161c22; stroke: #ffffff3a; stroke-width: 1.5; }

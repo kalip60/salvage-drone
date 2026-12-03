@@ -811,7 +811,7 @@ function refreshFirmware() {
   setHTML($('fwSide'), patchCardHTML(ui.fwSel));
 }
 // The rings: v1.0 innermost. Nodes avoid the bottom of each ring, where its version label sits.
-const FW_R = [92, 132, 172, 212], FW_GAP = 26, FW_NR = 19;   // ring radii, gap at the bottom (degrees), node radius
+const FW_R = [100, 155, 210, 265], FW_GAP = 26, FW_NR = 19;   // ring radii, gap at the bottom (degrees), node radius
 function fwRingsSVG(sel) {
   const rings = FW_RINGS.map((R, i) => {
     const open = ringOpen(state, i), r = FW_R[i], ids = PATCHES.filter(id => FIRMWARE[id].ring === i), n = ids.length;
@@ -831,8 +831,8 @@ function fwRingsSVG(sel) {
       <g class="fw-ver${open ? ' on' : ''}" transform="translate(200 ${200 + r})"><rect x="-22" y="-10" width="44" height="20" rx="10"/><text y="1">v${R.v}</text></g>${nodes}`;
   }).join('');
   // A soft glow behind the rings lifts them off the dark panel.
-  const glow = `<defs><radialGradient id="fwGlow"><stop offset="0" stop-color="#5ee7ff" stop-opacity=".16"/><stop offset=".55" stop-color="#5ee7ff" stop-opacity=".05"/><stop offset="1" stop-color="#5ee7ff" stop-opacity="0"/></radialGradient></defs><circle cx="200" cy="200" r="235" fill="url(#fwGlow)"/>`;
-  return `<svg class="fw-svg" viewBox="-35 -35 470 470" aria-label="Firmware rings">${glow}${rings}</svg>`;
+  const glow = `<defs><radialGradient id="fwGlow"><stop offset="0" stop-color="#5ee7ff" stop-opacity=".16"/><stop offset=".55" stop-color="#5ee7ff" stop-opacity=".05"/><stop offset="1" stop-color="#5ee7ff" stop-opacity="0"/></radialGradient></defs><circle cx="200" cy="200" r="300" fill="url(#fwGlow)"/>`;
+  return `<svg class="fw-svg" viewBox="-110 -110 620 620" aria-label="Firmware rings">${glow}${rings}</svg>`;
 }
 function patchCardHTML(id) {
   if (!id) return '';

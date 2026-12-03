@@ -334,7 +334,9 @@ export function exportSave() {
 // Returns a migrated state object; throws an Error with a player-friendly message.
 export function parseImport(text) {
   const str = String(text || '').replace(/\s+/g, '');
-  if (!str.startsWith(EXPORT_PREFIX)) throw new Error('Save strings start with "SD1:". Copy the whole string and try again.');
+  // The prefix is matched case-insensitively ("sd1:" works too): notes apps, chat clients and phone
+  // keyboards sometimes change its case. The base64 after it is case-sensitive and left alone.
+  if (str.slice(0, EXPORT_PREFIX.length).toUpperCase() !== EXPORT_PREFIX) throw new Error('Save strings start with "SD1:". Copy the whole string and try again.');
   let data;
   try { data = JSON.parse(fromB64(str.slice(EXPORT_PREFIX.length))); } catch (e) {
     throw new Error('That save string is damaged or incomplete.');

@@ -372,6 +372,20 @@ select option { background: #151b20; color: var(--text); }
 .plate .fill { border-radius: 5px; }
 .plate .bar-text { font-size: 12px; line-height: 14px; letter-spacing: .2px; }
 /* Enemy plate: weakness / resistance badges under the HP bar. */
+/* Zone hazard chip on Scrappy's plate (plan C2.3) */
+.hz-chip {
+  display: flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 6px; border-radius: 6px;
+  font-size: 11px; font-weight: 700; background: #0b0e11cc; border: 1px solid color-mix(in srgb, var(--hc) 55%, transparent);
+  color: var(--hc); white-space: nowrap; cursor: help;
+}
+.hz-chip .hz-t { overflow: hidden; text-overflow: ellipsis; }
+.hz-chip .hz-bar { flex: 1; min-width: 28px; height: 5px; border-radius: 3px; background: #ffffff1a; overflow: hidden; }
+.hz-chip .hz-bar span { display: block; height: 100%; background: var(--hc); transition: width .15s linear; }
+.hz-chip.safe { border-color: #5fe07a88; color: #a9f5b8; }
+.hz-chip.safe .hz-bar span { background: #5fe07a; }
+.hz-chip.hot { animation: hzPulse .6s ease-in-out infinite alternate; }
+@keyframes hzPulse { to { box-shadow: 0 0 10px var(--hc); } }
+@media (prefers-reduced-motion: reduce) { .hz-chip.hot { animation: none; box-shadow: 0 0 8px var(--hc); } }
 .emu { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
 .emu:empty { display: none; }
 .emu-b {

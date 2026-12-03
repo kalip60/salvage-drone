@@ -35,6 +35,12 @@ export const CHANGELOG = [
         '🛰️ **Long-Range Uplink** stretches offline progress to 12 h, and **Spare Rack** adds a 4th gear set.',
         '👆 Open it from the sidebar, or tap Scrappy on the equipment screen.',
       ] },
+      { name: 'Hazards', items: [
+        '🍄 **Spores** in the Overgrown Citadel build up during a fight: less Regen, then a slow burn. Spore Seals keep them out.',
+        '⚡ **Static** in the Storm Array charges up and arcs into Scrappy, stunning it. Grounding stops that and turns each arc into a charged hit.',
+        '🫧 **Vacuum** on the Orbital Elevator slows Scrappy\'s attacks until Pressure Seals go in. Fire burns weakly up there either way.',
+        '🛡️ A chip under Scrappy\'s health bar shows the hazard as it builds, and each boss there has a hazard move of its own.',
+      ] },
       { name: 'Also new', items: [
         '📖 **The Wiki** is now its own page, with screenshots and a tab for each part of the game: basics, parts, matchups, bosses, the Outpost, the greenhouse, Expeditions and Firmware. Tabs for things you haven\'t unlocked yet stay locked.',
         '🎵 **Music:** every Chapter 2 zone and boss has its own song, from road twang on the highway to glass bells in the Data Vault and a countdown for the finale.',
@@ -267,7 +273,7 @@ const ALL_ZONES = [
   { name: 'Overgrown Citadel', icon: '🏰',
     enemies: [
       { name: 'Vine Strangler', icon: '🌿', weak: 'thermal' },
-      { name: 'Pollen Drone', icon: '🐝', weak: 'electric' },
+      { name: 'Pollen Drone', icon: '🐝', weak: 'electric', hz: true },
       { name: 'Shroom Sentry', icon: '🍄', weak: 'kinetic', resist: 'corrosive' },
     ],
     elite: { name: 'Thorn Champion', art: 'Vine Strangler' },
@@ -279,7 +285,7 @@ const ALL_ZONES = [
   { name: 'Storm Array', icon: '⛈️',
     enemies: [
       { name: 'Arc Jelly', icon: '🪼', weak: 'kinetic', resist: 'electric' },
-      { name: 'Relay Totem', icon: '🗼', weak: 'corrosive' },
+      { name: 'Relay Totem', icon: '🗼', weak: 'corrosive', hz: true },
       { name: 'Static Kite', icon: '🪁', weak: 'signal' },
     ],
     elite: { name: 'Thunderhead', art: 'Arc Jelly' },
@@ -730,6 +736,39 @@ export function fwBonus(s) {
 export const offlineCap = s => OFFLINE_CAP + PATCHES.filter(id => FIRMWARE[id].offline && s.fw && s.fw.lv[id]).reduce((a, id) => a + FIRMWARE[id].offline, 0);
 export const loadoutSlots = s => LOADOUT_BASE + PATCHES.filter(id => FIRMWARE[id].loadouts && s.fw && s.fw.lv[id]).reduce((a, id) => a + FIRMWARE[id].loadouts, 0);
 export const hasPatch = (s, id) => !!(s.fw && s.fw.lv[id]);
+
+// ---- Hazards (plan C2.3): zones 8–10 each have one small, visible mechanic ----
+// Without the zone's hazard patch the drone is weaker there; the patch removes the penalty (Grounding
+// also turns it into a bonus). Only the patch protects. The hazard lives in sim.js tick() (and
+// fightEstimate, for offline farming and the sim); its state is runtime only (rt.hz) and clears when a
+// fight ends.
+//   spores  a stack every SPORE_EVERY s of fighting, up to SPORE_MAX: each −SPORE_REGEN% Regen, and at full
+//           stacks SPORE_DOT% of Max HP per second. Pollen Drone hits add one; Mother Thorn bursts.
+//   static  the meter fills in STATIC_FILL s (Relay Totem: ×STATIC_TOTEM faster), then an arc stuns for
+//           STATIC_STUN s and hits for STATIC_HIT% of Max HP. Grounded: no stun, no hit, and the arc
+//           charges the next hit +STATIC_CHARGE% (an ⚡ hit). The Broadcaster overloads the meter.
+//   vacuum  Attack Speed ×VACUUM_SPD. Skyhook Sentinel's airlock purge doubles the cut for a while.
+//           Thermal does ×THIN_AIR on the Elevator, patched or not (fire needs oxygen): a zone rule.
+// `move`: the boss's hazard move every `every` s.
+export const HAZARDS = {
+  spores: { zone: 7, patch: 'spores', name: 'Spores', icon: '🍄', color: '#b6e05a',
+    text: 'Spores build up while you fight: less Regen, and a slow burn at full stacks.',
+    move: { name: 'Spore Burst', every: 8, n: 3 } },
+  static: { zone: 8, patch: 'ground', name: 'Static', icon: '⚡', color: '#ffe066',
+    text: 'Static charge builds up, then an arc stuns Scrappy and hits it.',
+    bonus: 'Grounded: each arc charges Scrappy\'s next hit instead',
+    move: { name: 'Overload', every: 9, fill: 0.5 } },
+  vacuum: { zone: 9, patch: 'seals', name: 'Vacuum', icon: '🫧', color: '#9fc4ff',
+    text: 'No air to cool the servos: Attack Speed is cut.',
+    move: { name: 'Airlock Purge', every: 10, time: 3 } },
+};
+for (const k in HAZARDS) HAZARDS[k].id = k;
+export const SPORE_EVERY = 1.5, SPORE_MAX = 10, SPORE_REGEN = 10, SPORE_DOT = 4;
+export const STATIC_FILL = 6, STATIC_TOTEM = 1.5, STATIC_STUN = 2, STATIC_HIT = 10, STATIC_CHARGE = 150;
+export const VACUUM_SPD = 0.5, THIN_AIR = 0.7;
+// The hazard of zone z (or null), and whether its patch is installed.
+export const hazardOf = z => Object.values(HAZARDS).find(h => h.zone === z && h.zone < ZONES.length) || null;
+export const hazardPatched = (s, h) => !!h && hasPatch(s, h.patch);
 // The cross odds of this plant's harvest at Hydroponics level l.
 export const crossOdds = (t, l) => mutChance(l) + (t && t.pollen ? POLLEN_PACK : 0);
 
@@ -1065,7 +1104,13 @@ export const OBJECTIVES = [
     { id: 'firmware', lvl: 71, icon: '💾', text: 'Install a Firmware patch',
       hint: 'Open 💾 Firmware in the sidebar (or tap Scrappy under Equipment) and install a patch. Patches stay whatever gear you swap.',
       done: s => !!s.fw && Object.values(s.fw.lv || {}).some(l => l > 0) },
-    ...ZONES.slice(7).map((_, i) => bossGoal(i + 7)),
+    // Plan C2.3: each hazard zone's patch, before its boss.
+    ...ZONES.slice(7).flatMap((_, i) => {
+      const h = hazardOf(i + 7), P = h && FIRMWARE[h.patch];
+      return [...(P ? [{ id: 'hz_' + h.id, lvl: (i + 7) * 10 + 1, icon: '🛡️', text: `Install ${P.name} against ${h.name.toLowerCase()}`,
+        hint: `${ZONES[i + 7].icon} ${ZONES[i + 7].name}: ${h.text} ${P.icon} ${P.name} in 💾 Firmware v${FW_RINGS[P.ring].v} protects Scrappy.`,
+        done: s => !!s.fw && !!(s.fw.lv || {})[P.id] }] : []), bossGoal(i + 7)];
+    }),
   ] : []),
 ];
 // Objectives used to be found only by index; Chapter 2's goals went in after The Meltdown (index 10).
@@ -1238,6 +1283,11 @@ export const FEELINGS = {
   trophy:    { emote: 'wiggle', voice: 'fanfare', ms: 1600, big: true, lines: ['Achievement!', 'Look what I did!', 'Put that on my chassis.', 'Ooh, a trophy!'] },
   // Expeditions (plan C2.1): the Crawler is home
   crawler:   { emote: 'nod', voice: 'up', ms: 1600, big: true, lines: ['Crawler\'s back!', 'Welcome home, big guy.', 'What did you find?', 'Unload it!'] },
+  // Hazards (plan C2.3): unprotected in zones 8–10, and the relief when the patch goes in
+  cough:     { emote: 'grumble', voice: 'down', ms: 1400, lines: ['*cough* *cough*', 'Spores. In my vents.', 'Achoo!', 'Ugh, pollen.'] },
+  zapped:    { emote: 'dizzy', voice: 'wobble', ms: 1200, lines: ['Bzzt!', 'OW. Static!', 'My circuits!', 'Hair… standing… up.'] },
+  strained:  { emote: 'grumble', voice: 'down', ms: 1600, lines: ['So… slow…', 'Can\'t cool down!', 'No air up here.', 'Servos overheating!'] },
+  relieved:  { emote: 'wiggle', voice: 'up', ms: 1800, big: true, lines: ['Ahh. Much better.', 'Sealed up tight!', 'Nothing gets in now.'] },
 };
 // Signature parts each have their own line (used instead of the mood's pool).
 export const FEEL_SIG_LINES = {

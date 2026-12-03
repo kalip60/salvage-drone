@@ -13,6 +13,7 @@ import {
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
   fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT, TIPS,
+  hazardOf, hazardPatched, SPORE_MAX, SPORE_REGEN, VACUUM_SPD, THIN_AIR,
 } from './data.js';
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
@@ -205,6 +206,44 @@ function renderScene() {
   }
 }
 
+// Zone hazards (plan C2.3): a chip on Scrappy's plate in zones 8–10 with the hazard's strength right now
+// (spore stacks, the static meter, the vacuum's slow), or 🛡️ Protected once its patch is installed.
+// hazardLine: the same hazard in words, for the zone bar's tooltip and the Firmware card.
+export function hazardLine(z) {
+  const h = hazardOf(z);
+  if (!h) return '';
+  const P = FIRMWARE[h.patch];
+  return `${h.icon} ${h.name} · ${hazardPatched(state, h) ? '🛡️ Protected' : `${P.icon} ${P.name} in Firmware v${FW_RINGS[P.ring].v}`}`;
+}
+function renderHazard() {
+  const el = $('hazardChip'), h = hazardOf(zoneOf(state.lvl));
+  el.hidden = !h;
+  if (!h) return;
+  const safe = hazardPatched(state, h), z = rt.hz, fighting = !!rt.enemy && rt.rebootT <= 0, P = FIRMWARE[h.patch];
+  let txt, bar = null, cls = safe ? 'safe' : '';
+  if (h.id === 'spores') {
+    const n = fighting ? z.stacks : 0;
+    txt = safe ? 'Protected' : n >= SPORE_MAX ? `${n}/${SPORE_MAX} burning!` : `${n}/${SPORE_MAX} · −${n * SPORE_REGEN}% ➕`;
+    if (!safe) { bar = n / SPORE_MAX; if (n >= SPORE_MAX) cls = 'hot'; }
+  } else if (h.id === 'static') {
+    const m = fighting ? Math.min(1, z.meter) : 0;
+    bar = m;
+    txt = safe ? (z.charged && fighting ? 'Grounded · next hit charged!' : 'Grounded') : z.stun > 0 && fighting ? 'Stunned!' : 'Charging';
+    if (!safe && z.stun > 0 && fighting) cls = 'hot';
+    if (safe && z.charged && fighting) cls = 'safe hot';
+  } else {
+    const purge = fighting && z.purge > 0;
+    txt = safe ? 'Protected' : `⏱️ −${Math.round((1 - (purge ? VACUUM_SPD * VACUUM_SPD : VACUUM_SPD)) * 100)}% Atk Speed`;
+    if (purge && !safe) cls = 'hot';
+  }
+  el.className = 'hz-chip ' + cls;
+  el.style.setProperty('--hc', h.color);
+  el.title = `${h.name}: ${h.text}${h.id === 'vacuum' ? ` Thermal does ×${THIN_AIR} here, protected or not.` : ''}\n`
+    + (safe ? `🛡️ Protected by ${P.icon} ${P.name}${h.bonus ? ` — ${h.bonus}` : ''}.` : `Install ${P.icon} ${P.name} in 💾 Firmware v${FW_RINGS[P.ring].v} to protect Scrappy.`);
+  setHTML(el, `<span class="hz-i">${safe ? '🛡️' : h.icon}</span><span class="hz-t">${safe ? `${h.icon} ` : ''}${txt}</span>`
+    + (bar == null ? '' : `<span class="hz-bar"><span style="width:${Math.round(bar * 100)}%"></span></span>`));
+}
+
 function renderStageNav() {
   const z = zoneOf(state.lvl);
   let pips = '';
@@ -230,7 +269,7 @@ function renderStageNav() {
   }).join('') + '<span class="zsep"></span>';
   const zb = ZONES.slice(z0, z1 + 1).map((zz, k) => {
     const i = z0 + k, unlocked = state.maxLvl > i * 10;
-    return `<button class="zbtn${i === z ? ' active' : ''}" data-action="zone" data-z="${i}" ${unlocked ? '' : 'disabled'} title="${unlocked ? zz.name : 'Locked'}">${unlocked ? zz.icon : '🔒'}</button>`;
+    return `<button class="zbtn${i === z ? ' active' : ''}" data-action="zone" data-z="${i}" ${unlocked ? '' : 'disabled'} title="${unlocked ? zz.name + (hazardOf(i) ? '\n' + hazardLine(i) : '') : 'Locked'}">${unlocked ? zz.icon : '🔒'}</button>`;
   }).join('');
   setHTML($('zoneButtons'), tabs + zb);
 }
@@ -326,6 +365,7 @@ export function renderHUD() {
     }
     setHTML($('matchup'), m);
   }
+  renderHazard();
 
   // Objectives strip (top-left of the scene); a new goal pops in.
   const goal = objective(), ob = $('objective');
@@ -771,6 +811,13 @@ function refreshAchievements() {
 // The rings, the drone and the card are separate blocks, so a scrap tick only redraws what changed.
 const fwVersion = () => Math.max(0, FW_RINGS.map((_, i) => ringOpen(state, i)).lastIndexOf(true));
 const KIND_NAME = { stat: 'Stat track', key: 'Keystone', qol: 'Utility', hazard: 'Hazard protection' };
+// A hazard patch's card: what the hazard does without it (plan C2.3).
+function hazardCard(P) {
+  const h = hazardOf(P.zone);
+  if (!h) return '';
+  return `<div class="fw-eff"><span class="muted">Without it:</span> ${h.icon} ${h.text}</div>`
+    + (h.bonus ? `<div class="fw-eff"><span class="muted">Bonus:</span> <b>${h.bonus}.</b></div>` : '');
+}
 export function showFirmware(id) {
   if (id) ui.fwSel = id;
   setView('fw');
@@ -831,7 +878,7 @@ function patchCardHTML(id) {
       <b>${o.icon} ${o.name}</b><small>${keyOptText(o)}</small>${l && pick === i ? '<span class="fw-on">Active</span>' : ''}</button>`).join('')}</div>
       <p class="muted fw-note">${l ? 'Swap between them any time, for free.' : 'Install the socket, then pick one. You can swap later for free.'}</p>`;
   } else if (P.kind === 'stat') what = `<div class="fw-eff"><span class="muted">Now:</span> ${l ? patchEffect(id, l) : 'not installed'}</div>${l < max ? `<div class="fw-eff"><span class="muted">Next:</span> <b>${patchEffect(id, l + 1)}</b></div>` : ''}`;
-  else what = `<div class="fw-eff">${patchEffect(id)}${P.kind === 'hazard' ? ' <span class="muted">(hazards arrive in a later update)</span>' : ''}</div>`;
+  else what = `<div class="fw-eff">${patchEffect(id)}</div>${P.kind === 'hazard' ? hazardCard(P) : ''}`;
   let buy = '';
   if (l < max) {
     const c = patchCost(id, l + 1), poor = state.scrap < c.scrap;

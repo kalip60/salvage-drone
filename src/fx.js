@@ -1,6 +1,6 @@
 // Combat visuals. Subscribes to simulation events; never changes game state.
 
-import { DMG, RARITIES } from './data.js';
+import { DMG, RARITIES, HAZARDS } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { mobArt } from './mobs.js';
@@ -323,7 +323,7 @@ function fxPlayerHit(type, dmg, tag) {
     if (landed) return;
     landed = true;
     restartClass($('enemyUnit'), 'hurt');
-    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
+    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' || tag === 'arc' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
     if (tag === 'crit') { restartClass($('scene'), 'shake'); fxSparks(p.x, p.y, color, 10, 60); }
     if (tier >= 4) fxRing(p, rc, (70 + tier * 8) * k);
     if (tier >= 5) { fxRing(p, '#fff', 110 * k, 460, 70); fxFlash(p, rc, 60 * k, 220); }
@@ -415,7 +415,41 @@ function fxLoot(it) {
   flyTo(el, from, $('cargoCount').getBoundingClientRect(), 1100).onfinish = () => el.remove();
 }
 
+// Zone hazards (plan C2.3): spores puff around Scrappy, static arcs down from the sky (or, grounded, crackles
+// into the arm), the airlock purge streaks air past it. Particles follow the motion setting.
+function fxHazard(id, what) {
+  if (!fxOn()) return;
+  const H = HAZARDS[id], p = scenePoint('playerUnit', 0.45);
+  p.x -= 30;
+  if (id === 'spores') {
+    if (what === 'shrug') return fxRing(p, H.color, 70, 420);
+    fxBits(p, H.color, what === 'move' ? 12 : 3, { spread: what === 'move' ? 60 : 30, grav: -20, size: 6, ms: 900 });
+    if (what === 'move') fxRing(p, H.color, 90, 500);
+  } else if (id === 'static') {
+    if (what === 'arc') {
+      const svg = boltSVG(H.color, 6), top = { x: p.x + rand(-40, 40), y: 0 };
+      const main = jag(top, p, 10, 18);
+      polyline(svg, main, H.color, 5); polyline(svg, main, '#fff', 2);
+      play(svg, [{ opacity: 1 }, { opacity: .3, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 320 });
+      fxFlash(p, H.color, 60, 200);
+      fxSparks(p.x, p.y, '#fff', 8, 40);
+      restartClass($('scene'), 'shake');
+    } else if (what === 'charge') {
+      fxRing(scenePoint('playerUnit', 0.5), H.color, 50, 360);
+      fxSparks(p.x + 30, p.y, H.color, 5, 24);
+    } else if (what === 'move') fxFlash(scenePoint('enemyUnit', 0.4), H.color, 90, 260);
+  } else if (id === 'vacuum' && what === 'move') {
+    for (let i = 0; i < (reducedMotion() ? 3 : 7); i++) {
+      const y = p.y + rand(-50, 50), w = rand(40, 90);
+      play(fxDiv(p.x + 80, y, w, 2, { background: H.color, opacity: .7 }),
+        [{ transform: 'translateX(0)', opacity: .8 }, { transform: `translateX(-${rand(120, 220)}px)`, opacity: 0 }],
+        { duration: rand(380, 560), delay: rand(0, 120), easing: 'ease-in', fill: 'backwards' });
+    }
+  }
+}
+
 on('hit', ({ type, dmg, tag }) => fxPlayerHit(type, dmg, tag));
+on('hazard', fxHazard);
 on('hurt', fxEnemyHit);
 on('spawn', fxSpawn);
 on('kill', fxKill);

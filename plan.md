@@ -381,8 +381,8 @@ A short list of goals with small scrap rewards that introduces the systems one a
 - Later goals can point to new systems as they ship (first Outpost building, first plant…).
 - **Chapter 2 goals** (only while Chapter 2 is live), after The Meltdown: Send the Crawler on an
   expedition → Beat Jackknife → Upgrade a Bay module → Trade with a Signal contact → Beat The Archivist
-  → Install a Firmware patch → the last three bosses. Hazard patches get a goal once C2.3 makes them do
-  something. The save now keeps the current goal's id (`obj.at`) and finds it by id on load, so new
+  → Install a Firmware patch → each hazard patch, then its zone's boss (C2.3)
+  The save now keeps the current goal's id (`obj.at`) and finds it by id on load, so new
   goals can go in mid-list without a version bump; older saves past The Meltdown land on the first new goal.
 
 ### 3.5 Scrap rollers (active bonus) ✅
@@ -1357,9 +1357,39 @@ may drop to 2–3 h).
 Optimiser Chapter 2 zones (median): Highway 25m · Data Vault 15m · Citadel 51m · Storm Array 34m ·
 Elevator 1h14m. Per run: 21 Crawler runs, ~820 materials, 10 module levels, 27 patch levels; Firmware
 takes ~9% of scrap. Returning (seeds 1–8, 60 h): 5/8 finish (median 44 h), was none in 40 h.
-- Hazards (C2.3) aren't in yet: they will add time to zones 8–10, so re-measure after them.
+- ~~Hazards (C2.3) aren't in yet~~ → measured in C2.3: full run 5h33m.
 
-### C2.3 Hazards
+### C2.3 Hazards ✅ (shipped dark with Chapter 2; no save bump)
+**Shipped:** data in `data.js` (`HAZARDS`, the `SPORE_*` / `STATIC_*` / `VACUUM_SPD` / `THIN_AIR` numbers,
+`hazardOf`, `hazardPatched`; `hz: true` marks Pollen Drone and Relay Totem), logic in `sim.js` (Hazards
+section: `hazardStep` from `tick()`, `hazardEstimate` in `fightEstimate`, so offline farming and the sim
+bot's checks count it too), runtime state in `rt.hz` (not saved; cleared when a fight starts).
+- 🍄 **Spores** (Citadel): a stack every 1.5 s of fighting, max 10, each −10% Regen; at 10 stacks 4% of Max
+  HP per second. Pollen Drone hits add a stack; Mother Thorn's **Spore Burst** adds 3 every 8 s.
+- ⚡ **Static** (Storm Array): the meter fills in 6 s (Relay Totem ×1.5), then an arc stuns Scrappy 2 s and
+  hits for 10% of Max HP. **Grounding:** no stun, no hit, and each arc makes the next hit +150% (an ⚡ hit).
+  The Broadcaster's **Overload** adds half a meter every 9 s (grounded, that's more charged hits).
+- 🫧 **Vacuum** (Elevator): Attack Speed ×0.5; Skyhook Sentinel's **Airlock Purge** makes it ×0.25 for 3 s
+  every 10 s. Thermal does ×0.7 on the Elevator, patched or not.
+- **UI:** a chip under Scrappy's HP bar in zones 8–10 (stacks / meter / slow with a bar, pulsing when it
+  bites; 🛡️ Protected / Grounded once patched; tooltip says which patch, where), the zone buttons' tooltip
+  line, hazard text on the patch card (the "later update" note is gone), a Hazards section in the wiki's
+  Firmware tab. Particles: spore puffs, a bolt from the sky (a crackle when grounded), air streaks on the
+  purge. Scrappy coughs (full spores, Spore Burst), jolts on each arc, strains in the vacuum, and is
+  relieved when a hazard patch installs (plus a 🛡️ log line). Objectives: install each hazard patch before
+  its zone's boss.
+- **Sim:** `--no-hazard-patch` (the bot never installs them), and a "time in zone" line per zone.
+
+**Measured (seeds 1–16, `--ch2`, active, optimiser):** full run **5h33m** (4h36m–6h59m) patched vs 5h46m
+(4h41m–7h36m) without hazard patches. Time in zone, patched / unpatched: Citadel 34m / 41m · Storm Array
+32m / 31m · Elevator 46m / 50m. Harsher numbers (spores every 1.2 s, 6%; static 5 s, 2.5 s stun, 12%; vacuum
+×0.4) didn't move it past seed noise either.
+- **The 2–3× soft-gate target isn't met.** These gates are binary (Mother Thorn needs rust, the other two
+  an arm of their weakness); once that's solved Scrappy overpowers the boss, which dies before the hazard
+  builds (the Sentinel lived past its first Purge once in a whole run). The hazard mostly costs a few
+  minutes of extra farming. Kept at moderate numbers: visible and felt by a player at the wall, without
+  making unpatched play miserable. Revisit if a player test shows the patch isn't wanted.
+
 - The zones themselves are C2.0; this step adds their environments.
 - **Only zones 8–10 have a hazard** *(decided 2026-12-03)*: spores in the Overgrown Citadel, static in
   the Storm Array, vacuum on the Orbital Elevator. Highway Graveyard and Frozen Data Vault come before

@@ -16,6 +16,8 @@ import {
   EXPED_ZONE, expedOpen, MATERIALS, MAT, runLength, routeFactor, treadsTime, cargoMult, scannerMult, toolSockets, MODULES, MODULE_MAX,
   moduleCost, TOOLS, DRILL_BONUS, CACHE_MIN_R, CACHE_PRECURSOR, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
   FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, fwBonus, ringOpen, offlineCap, loadoutSlots,
+  hazardOf, hazardPatched, SPORE_EVERY, SPORE_MAX, SPORE_REGEN, SPORE_DOT, STATIC_FILL, STATIC_TOTEM, STATIC_STUN,
+  STATIC_HIT, STATIC_CHARGE, VACUUM_SPD, THIN_AIR,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
@@ -33,9 +35,14 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 // ---- Runtime (not saved) ----
 // `roller`: a scrap roller is fully on screen and untouched (rollers.js sets it; the roller tip waits for it).
 // `event`: id of the random event being announced or running, or null (happenings.js; its tip waits for it).
-export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false, event: null, haste: 0 };
+// `hz`: the zone hazard in the current fight (plan C2.3), cleared when a fight starts: stacks / sporeT
+// (spore stacks, time toward the next) · meter (static, 0–1) · stun (seconds Scrappy can't attack) ·
+// charged (Grounding: the next hit is arc-charged) · moveT (time toward the boss's hazard move) · purge
+// (seconds left of the Airlock Purge).
+const freshHz = () => ({ stacks: 0, sporeT: 0, meter: 0, stun: 0, charged: false, moveT: 0, purge: 0 });
+export const rt = { hp: 1, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, roller: false, event: null, haste: 0, hz: freshHz() };
 export function resetRuntime() {
-  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, haste: 0 });
+  Object.assign(rt, { hp: calcStats().hp, enemy: null, lastEnemy: null, pTimer: 0, spawnT: 0, rebootT: 0, haste: 0, hz: freshHz() });
 }
 
 const log = (html, cls = '') => emit('log', html, cls);
@@ -172,7 +179,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const t = foe || (boss ? z.boss : elite ? eliteOf(zoneOf(lvl)) : pick(z.enemies));
   const hp = enemyHp(lvl) * (boss ? bossHpMult(lvl) : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
   return {
-    ...t, boss, elite, lvl, hp, maxHp: hp,
+    ...t, boss, elite, lvl, zone: zoneOf(lvl), hp, maxHp: hp,
     atk: enemyAtk(lvl) * (boss ? 1.5 : elite ? ELITE_ATK : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
@@ -193,12 +200,88 @@ export function hitDamage(s, e) {
   if (e.armor && s.dmgType !== e.weak) { mult *= BAL.armor; tag = 'resist'; }
   if (e.boss && p.bossDmg) mult *= 1 + p.bossDmg / 100;
   if (p.rust && e.rust) mult *= 1 + p.rust * e.rust / 100;
+  // The Orbital Elevator's thin air (plan C2.3): fire burns weakly there, patched or not.
+  if (s.dmgType === 'thermal' && hazardId(e.zone) === 'vacuum') mult *= THIN_AIR;
   return { dmg: Math.max(s.atk * 0.2, s.atk - e.def) * mult, tag };
 }
 // HP per second a self-repairing boss gets back with `rust` stacks on it.
 export const repairRate = (e, rust) => (e.repair ? e.maxHp * BAL.repair * Math.max(0, 1 - rust / RUST_STACKS) : 0);
 export const takenDamage = (s, e) =>
   Math.max(e.atk * 0.15, e.atk - s.def) * (1 - ((s.perks && s.perks.dmgTaken) || 0) / 100);
+
+// ---- Hazards (plan C2.3): spores, static and vacuum in zones 8–10 (data.js HAZARDS) ----
+const hazardId = z => (hazardOf(z) || {}).id;
+// One step of the fight's hazard (from tick). Returns Scrappy's attack-speed multiplier.
+function hazardStep(s, e, dt) {
+  const h = hazardOf(e.zone), z = rt.hz;
+  if (!h) return 1;
+  const safe = hazardPatched(state, h), mv = e.boss && h.move;
+  if (mv && (z.moveT += dt) >= mv.every) { z.moveT -= mv.every; bossMove(h, mv, safe); }
+  if (h.id === 'spores' && !safe) {
+    if ((z.sporeT += dt) >= SPORE_EVERY) { z.sporeT -= SPORE_EVERY; addSpores(1); }
+    if (z.stacks >= SPORE_MAX) hazardHurt(s.hp * SPORE_DOT / 100 * dt, false);
+  }
+  if (h.id === 'static' && (z.meter += dt / STATIC_FILL * (e.hz ? STATIC_TOTEM : 1)) >= 1) arc(s, safe);
+  if (h.id === 'vacuum') {
+    if (z.purge > 0) z.purge -= dt;
+    if (!safe) return z.purge > 0 ? VACUUM_SPD * VACUUM_SPD : VACUUM_SPD;
+  }
+  return 1;
+}
+function addSpores(n) {
+  const z = rt.hz, before = z.stacks;
+  z.stacks = Math.min(SPORE_MAX, z.stacks + n);
+  if (z.stacks > before) emit('hazard', 'spores', z.stacks >= SPORE_MAX ? 'full' : 'stack');
+}
+// Regen left under the spore stacks (only while fighting: stacks clear with the fight).
+const sporeRegen = () => (rt.enemy ? Math.max(0, 1 - rt.hz.stacks * SPORE_REGEN / 100) : 1);
+function hazardHurt(dmg, show) {
+  rt.hp -= dmg;
+  if (show) emit('hurt', dmg);
+  if (rt.hp <= 0) onDeath();
+}
+// The static meter is full: unprotected, an arc stuns and hits Scrappy; grounded, it charges the next hit.
+function arc(s, safe) {
+  rt.hz.meter = 0;
+  if (safe) { rt.hz.charged = true; emit('hazard', 'static', 'charge'); return; }
+  rt.hz.stun = STATIC_STUN;
+  emit('hazard', 'static', 'arc');
+  hazardHurt(s.hp * STATIC_HIT / 100, true);
+}
+// Each Chapter 2 hazard boss has one hazard move. Protected, it does nothing (the Overload still fills the
+// meter, which a grounded Scrappy turns into charged hits).
+function bossMove(h, mv, safe) {
+  emit('hazard', h.id, safe ? 'shrug' : 'move');
+  if (h.id === 'spores' && !safe) addSpores(mv.n);
+  if (h.id === 'static') rt.hz.meter += mv.fill;
+  if (h.id === 'vacuum' && !safe) rt.hz.purge = mv.time;
+}
+// The hazard's average effect on one fight, for fightEstimate: { dps, dmg, spores(T) } — a multiplier on
+// Scrappy's damage per second, extra damage taken per second, and for a fight lasting T s the spores'
+// { dmg per second, regen multiplier } averaged over it.
+const NO_SPORES = () => ({ dmg: 0, regen: 1 });
+function hazardEstimate(e, s) {
+  const h = hazardOf(e.zone), out = { dps: 1, dmg: 0, spores: NO_SPORES };
+  if (!h) return out;
+  const safe = hazardPatched(state, h), mv = e.boss ? h.move : null;
+  if (h.id === 'vacuum' && !safe) {
+    const p = mv ? mv.time / mv.every : 0;
+    out.dps = (1 - p) * VACUUM_SPD + p * VACUUM_SPD * VACUUM_SPD;
+  } else if (h.id === 'static') {
+    const arcs = (e.hz ? STATIC_TOTEM : 1) / STATIC_FILL + (mv ? mv.fill / mv.every : 0);   // per second
+    if (safe) out.dps = 1 + Math.min(1, arcs * s.interval) * STATIC_CHARGE / 100;
+    else { out.dps = Math.max(0.1, 1 - arcs * STATIC_STUN); out.dmg = arcs * s.hp * STATIC_HIT / 100; }
+  } else if (h.id === 'spores' && !safe) {
+    const rate = 1 / SPORE_EVERY + (e.hz ? 1 / e.interval : 0) + (mv ? mv.n / mv.every : 0), tFull = SPORE_MAX / rate;
+    out.spores = T => {
+      if (!(T > 0)) return NO_SPORES();
+      const avg = T <= tFull ? rate * T / 2 : (tFull * SPORE_MAX / 2 + (T - tFull) * SPORE_MAX) / T;
+      const full = T <= tFull ? 0 : (T - tFull) / T;
+      return { dmg: full * s.hp * SPORE_DOT / 100, regen: Math.max(0, 1 - avg * SPORE_REGEN / 100) };
+    };
+  }
+  return out;
+}
 
 // Expected fight against `lvl` with stats `s` (no randomness). For normal stages this is the
 // toughest-for-you enemy of the zone. Used by offline progress, farm checks and the simulator.
@@ -215,15 +298,17 @@ export function fightEstimate(lvl, s = calcStats()) {
     const hit = hitDamage(s, e).dmg;
     const crit = Math.min(s.crit, 100) / 100;
     const pk = s.perks || {};
+    const hz = hazardEstimate(e, s);
     // Rust builds up over the first hits (count ~70% of full stacks); haste is up for the share of
     // time that follows a crit within HASTE_TIME.
     const rust = 1 + (pk.rust || 0) * RUST_STACKS * 0.7 / 100;
     const haste = 1 + ((pk.critHaste || 0) / 100) * (1 - Math.pow(1 - crit, HASTE_TIME / s.interval));
-    const dps = hit * rust * haste * (1 + crit * (s.critMult - 1)) * (1 + (pk.chain || 0) / 100) / s.interval;
+    const dps = hit * rust * haste * (1 + crit * (s.critMult - 1)) * (1 + (pk.chain || 0) / 100) / s.interval * hz.dps;
     // Self-repair (Root Process): rust stacks shut it down, so with Rust Moss it's about gone after the first hits.
     const fix = repairRate(e, pk.rust ? RUST_STACKS : 0);
     const ttk = dps > fix ? e.maxHp / (dps - fix) : Infinity;
-    const netIn = takenDamage(s, e) / e.interval - s.regen;
+    const sp = hz.spores(Math.min(ttk, e.boss ? s.bossTime : 60));
+    const netIn = takenDamage(s, e) / e.interval + hz.dmg + sp.dmg - s.regen * sp.regen;
     // A normal stage is KILLS_PER_STAGE fights back to back with little time to regen, so the drone
     // has to last the whole stage: its HP is shared across those fights. Heal on kill (Sewer Lotus)
     // tops it up after each kill, so on normal stages it counts as that much extra HP per fight.
@@ -257,16 +342,18 @@ export function tick(dt) {
     if (rt.rebootT <= 0) { rt.hp = s.hp; emit('revive'); spawn(); }
     return;
   }
-  rt.hp = Math.min(s.hp, rt.hp + s.regen * dt);
+  rt.hp = Math.min(s.hp, rt.hp + s.regen * sporeRegen() * dt);
   if (!rt.enemy) {
     rt.spawnT -= dt;
     if (rt.spawnT <= 0) spawn();
     return;
   }
   const e = rt.enemy;
-  rt.pTimer += dt;
+  const spd = hazardStep(s, e, dt);
+  if (!rt.enemy) return;   // the hazard finished Scrappy off
+  if (rt.hz.stun > 0) rt.hz.stun -= dt; else rt.pTimer += dt;
   if (rt.haste > 0) rt.haste -= dt;
-  const iv = () => s.interval / (rt.haste > 0 && s.perks.critHaste ? 1 + s.perks.critHaste / 100 : 1);
+  const iv = () => s.interval / (rt.haste > 0 && s.perks.critHaste ? 1 + s.perks.critHaste / 100 : 1) / spd;
   while (rt.pTimer >= iv() && rt.enemy) {
     rt.pTimer -= iv();
     playerAttack(s, e);
@@ -284,6 +371,8 @@ export function tick(dt) {
     rt.hp -= dmg;
     if (e.boss) e.hurt = true;
     emit('hurt', dmg);
+    // Pollen Drones dust Scrappy with spores (plan C2.3).
+    if (e.hz && hazardId(e.zone) === 'spores' && !hazardPatched(state, hazardOf(e.zone))) addSpores(1);
     if (rt.hp <= 0) onDeath();
   }
 }
@@ -291,6 +380,7 @@ export function tick(dt) {
 export function spawn() {
   autoSwitchLoadout();
   rt.enemy = makeEnemy(state.lvl);
+  rt.hz = freshHz();
   if (rt.enemy.boss) rt.enemy.timeLeft = rt.enemy.timeMax = calcStats().bossTime;
   rt.lastEnemy = rt.enemy;
   rt.pTimer = 0;
@@ -301,12 +391,15 @@ function playerAttack(s, e) {
   let { dmg, tag } = hitDamage(s, e);
   const crit = rng() * 100 < s.crit;
   if (crit) { dmg *= s.critMult; tag = 'crit'; if (s.perks.critHaste) rt.haste = HASTE_TIME; }
+  // Grounding (plan C2.3): a static arc charged this hit.
+  const charged = rt.hz.charged;
+  if (charged) { rt.hz.charged = false; dmg *= 1 + STATIC_CHARGE / 100; if (!crit) tag = 'arc'; }
   dmg *= rand(0.9, 1.1);
   e.hp -= dmg;
   if (crit) state.life.crits++;
   if (dmg > state.life.bestHit) state.life.bestHit = dmg;
   if (s.perks.rust) e.rust = Math.min(RUST_STACKS, (e.rust || 0) + 1);
-  emit('hit', { type: s.dmgType, dmg, tag });
+  emit('hit', { type: charged ? 'electric' : s.dmgType, dmg, tag });
   if (e.hp > 0 && s.perks.chain && rng() * 100 < s.perks.chain) {
     // Chain strike: a second hit right away (no crit).
     const d2 = hitDamage(s, e).dmg * rand(0.9, 1.1);
@@ -1112,6 +1205,8 @@ export function installPatch(id) {
   if (P.kind === 'key' && FW().key[id] == null) FW().key[id] = 0;
   clampHp();
   log(`💾 Patch installed: ${P.icon} <b>${P.name}</b>${patchMax(id) > 1 ? ` level ${l}` : ''}.`);
+  const h = P.kind === 'hazard' && hazardOf(P.zone);
+  if (h) log(`🛡️ Scrappy is protected from ${h.icon} <b>${h.name}</b> in ${ZONES[h.zone].icon} ${ZONES[h.zone].name}${h.bonus ? `. ${h.bonus}` : ''}.`, 'big');
   emit('patch', id, l);
   return true;
 }

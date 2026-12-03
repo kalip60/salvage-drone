@@ -10,7 +10,7 @@ import {
   hydroOpen, HYDRO_ZONE, SEEDS, BASE_SEEDS, VAULT_SEEDS, vaultOpen, VAULT_ZONE, GRAFT, GRAFT_SAP, SAP_MIN, SAP_MAX, SEED_SPARE,
   MUT_CHANCE, HYBRID_GROW, HYBRID_GRAFT, BOOK_SCRAP, PACKS,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, MODULES, MODULE_MAX, TOOLS, CONTACTS, THIRD_SOCKET,
-  fwOpen, FW_ZONE, FW_RINGS, ringOpen, FIRMWARE, PATCHES, LOADOUT_BASE, OFFLINE_CAP,
+  fwOpen, FW_ZONE, FW_RINGS, ringOpen, FIRMWARE, PATCHES, LOADOUT_BASE, OFFLINE_CAP, HAZARDS, THIN_AIR,
   ROLLER_EVERY, ROLLER_GOLD, ROLLER_KILLS, ROLLER_GOLD_KILLS, ACHIEVEMENTS, ACH_PCT, STORY,
 } from './data.js';
 import { state } from './state.js';
@@ -219,8 +219,19 @@ function firmware() {
       `<b>Stat tracks</b> have several levels, each adding a % to one stat.`,
       `<b>🔑 Keystones</b> install once, then you pick one of two options. Swap between them any time, for free.`,
       `<b>Utilities</b> are one-offs: a longer offline time, or an extra gear set.`,
-      `<b>Hazard protection</b> guards Scrappy against the next zone's hazard.`,
-    ]) + `<p class="muted">Nothing is refunded, so there's no wrong order: every patch stays.</p>`);
+      `<b>Hazard protection</b> guards Scrappy against the next zone's hazard (see below).`,
+    ]) + `<p class="muted">Nothing is refunded, so there's no wrong order: every patch stays.</p>`)
+    + hazards();
+}
+// Plan C2.3: the zone hazards, one line each for zones reached (the rest stay hidden).
+function hazards() {
+  const rows = Object.values(HAZARDS).filter(h => h.zone < ZONES.length && state.maxLvl > h.zone * 10).map(h => {
+    const P = FIRMWARE[h.patch];
+    return `${h.icon} <b>${h.name}</b> in ${ZONES[h.zone].icon} ${ZONES[h.zone].name}: ${h.text} The boss's ${h.move.name} makes it worse.
+      ${P.icon} <b>${P.name}</b> (v${FW_RINGS[P.ring].v}) protects Scrappy${h.bonus ? `, and more: ${h.bonus.replace(/^Grounded: /, '')}` : ''}.`
+      + (h.id === 'vacuum' ? ` <span class="muted">Fire needs air: ${DMG.thermal.icon} Thermal does ×${THIN_AIR} there, protected or not.</span>` : '');
+  });
+  return rows.length ? sec('🛡️ Hazards', `<p>The last zones of Chapter 2 fight back. The chip under Scrappy's health bar shows the hazard right now.</p>` + list(rows)) : '';
 }
 
 function extras() {

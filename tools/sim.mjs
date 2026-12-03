@@ -2,7 +2,7 @@
 // Headless balance simulator. Runs the real game simulation (src/sim.js) with a bot player.
 //
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
-//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro] [--no-exped] [--no-fw]
+//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro] [--no-exped] [--no-fw] [--no-hazard-patch]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
@@ -65,6 +65,7 @@ const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outp
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
 const EXPED = !args['no-exped'];       // --no-exped: the bot never sends the Crawler (pre-C2.1 behaviour)
 const FIRMWARE_ON = !args['no-fw'];    // --no-fw: the bot never installs Firmware patches (pre-C2.2 behaviour)
+const HZ_PATCH = !args['no-hazard-patch'];   // --no-hazard-patch: the bot never installs hazard patches (plan C2.3: unpatched zone times)
 const TAPS = args.taps != null ? +args.taps : null;
 const RUSHES = TAPS != null && !args['no-rush'];
 if (args.rushpay != null) RUSH.pay = +args.rushpay;
@@ -406,7 +407,7 @@ function expedStep(len = 'short') {
 // cheapest when none helps, e.g. Scrap Gain); each installed keystone gets the option that makes the gate
 // easiest. fwWants: the materials of the patches it's saving for
 // (every hazard patch, and the cheapest next level of each other patch), for the Crawler's route.
-const nextPatches = () => PATCHES.filter(id => !['locked', 'max'].includes(sim.patchBlock(id)));
+const nextPatches = () => PATCHES.filter(id => !['locked', 'max'].includes(sim.patchBlock(id)) && (HZ_PATCH || FIRMWARE[id].kind !== 'hazard'));
 function fwWants() {
   if (!FIRMWARE_ON || !fwOpen(state)) return [];
   return nextPatches().flatMap(id => patchCost(id, sim.patchLevel(id) + 1).mats);
@@ -702,6 +703,9 @@ if (args.seeds) {
     console.log(`  at the end: level ${med(rs.map(r => r.end.level))} · upgrades +${med(rs.map(r => r.end.up))} per part · ${med(rs.map(r => r.end.sigs))}/5 signature parts equipped · ${med(rs.map(r => r.reforges))} re-forges (${med(rs.map(r => r.donors))} donors) · ${med(rs.map(r => r.retunes))} retunes · ${med(rs.map(r => r.builds))} builds (W${med(rs.map(r => r.outpost.workshop))}) · ${med(rs.map(r => r.fused))} fusions · ${med(rs.map(r => r.ach))} achievements`);
     if (BOT.stuckUpgrade) console.log(`  had to upgrade when stuck: ${rs.filter(r => r.stuckGates).length}/${rs.length} runs, ${rs.reduce((n, r) => n + r.stuckGates, 0)} gates, ${rs.reduce((n, r) => n + r.stuckUps, 0)} upgrades`);
     console.log(`  zones: ${ZONES.map((zz, i) => `${zz.name} ${zone(i + 1)}`).join(' · ')}`);
+    // Time spent in each zone (median per seed), for the hazard zones' patched / unpatched check (plan C2.3).
+    const inZone = z => span(rs.map(r => r.milestones[z + 1] != null && (z ? r.milestones[z] : 0) != null ? r.milestones[z + 1] - (z ? r.milestones[z] : 0) : null).filter(x => x != null));
+    console.log(`  time in zone: ${ZONES.map((zz, i) => `${zz.name} ${inZone(i)}`).join(' · ')}`);
     console.log(`  gates ${gates.length} · levels alone ${gates.filter(g => g.levelsAlone).length} · Outpost alone ${gates.filter(g => g.outpostAlone).length} · Hydroponics alone ${gates.filter(g => g.hydroAlone).length} · longest gate ≤ ${Math.round(Math.max(...longest) * 100)}% (median ${Math.round(med(longest) * 100)}%)`);
     // Power breakdown (plan 6.2): median share of the gain per layer, for the boss gates of each zone.
     if (!args['no-power']) for (const k of ['dmg', 'tough']) {

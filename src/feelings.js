@@ -9,7 +9,7 @@
 
 import {
   FEELINGS, FEEL_SIG_LINES, FEEL_SLOT_LINES, FEEL_STORY, FEEL_SMALL, FEEL_BIG, FEEL_COOLDOWN, FEEL_IDLE,
-  RARITIES, itemScore, zoneOf,
+  RARITIES, itemScore, zoneOf, HAZARDS, hazardOf, hazardPatched, FIRMWARE,
 } from './data.js';
 import { state } from './state.js';
 import { on, emit } from './events.js';
@@ -168,6 +168,15 @@ on('eventStart', () => feel('incoming'));
 on('eventEnd', (ev, { good }) => { if (good) feel('nailedIt', { delay: 400 }); });
 on('achievement', () => feel('trophy', { delay: 1200 }));
 on('crawlerBack', () => feel('crawler', { delay: 600 }));
+// Hazards (plan C2.3): a cough at full spores or a spore burst, a jolt on every arc, strain in the vacuum
+// (a vacuum fight starting, or the airlock purge), relief when a hazard patch installs.
+on('hazard', (id, what) => {
+  if (id === 'spores' && (what === 'full' || what === 'move')) feel('cough');
+  else if (id === 'static' && what === 'arc') feel('zapped', { color: HAZARDS.static.color });
+  else if (id === 'vacuum' && what === 'move') feel('strained');
+});
+on('spawn', e => { const h = hazardOf(e.zone); if (h && h.id === 'vacuum' && !hazardPatched(state, h) && e.boss) feel('strained', { delay: 1600 }); });
+on('patch', id => { if (FIRMWARE[id] && FIRMWARE[id].kind === 'hazard') feel('relieved', { delay: 300 }); });
 on('story', id => { if (FEEL_STORY.includes(id)) setTimeout(() => feel('puzzled'), 2800); });
 
 // Idle a long time: Scrappy dozes off (lid closed, "z z z"). Any input wakes it; tapping Scrappy

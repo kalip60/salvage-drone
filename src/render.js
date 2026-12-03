@@ -363,6 +363,10 @@ export function renderHUD() {
     let m = e.armor && s.dmgType !== e.weak ? `<div class="chip bad">🛡️ Armoured — only ${DMG[e.weak].icon} ${DMG[e.weak].name} gets through</div>`
       : s.dmgType === e.resist ? `<div class="chip bad">✖ Resisted ×0.6 — swap your arm</div>` : '';
     if (e.repair && !(s.perks && s.perks.rust)) m += `<div class="chip bad">🔧 It repairs itself — ${BOSS_GATE.repair}</div>`;
+    if (e.boss && hazardOf(e.zone) && !hazardPatched(state, hazardOf(e.zone))) {
+      const h = hazardOf(e.zone);
+      m += `<div class="chip bad">${h.icon} Shielded by ${h.name} — ${BOSS_GATE.hazard(FIRMWARE[h.patch])}</div>`;
+    }
     const w = wallStage();
     if (w) {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
@@ -847,7 +851,7 @@ function refreshFirmware() {
   const body = $('fwBody');
   if (!body.firstChild) body.innerHTML = '<div class="fw-head" id="fwHead"></div><div class="fw-layout"><div class="fw-rings"><div id="fwRings"></div><div class="fw-drone" id="fwDrone"></div></div><div class="fw-side" id="fwSide"></div></div>';
   const { b, perks } = fwBonus(state);
-  const total = [...STAT_KEYS.filter(k => b[k]).map(k => `<span class="ach-sum${b[k] < 0 ? ' neg' : ''}">${b[k] > 0 ? '+' : '−'}${Math.abs(b[k])}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span>`),
+  const total = [...STAT_KEYS.filter(k => b[k]).map(k => `<span class="ach-sum${b[k] < 0 ? ' neg' : ''}">${b[k] > 0 ? '+' : '−'}${fmt(Math.round(Math.abs(b[k])))}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span>`),
     ...Object.entries(perks).map(([k, v]) => `<span class="ach-sum">${PERKS[k].icon} ${PERKS[k].text(v)}</span>`)].join('');
   const installed = PATCHES.reduce((n, id) => n + patchLevel(id), 0), all = PATCHES.reduce((n, id) => n + patchMax(id), 0);
   setHTML($('fwHead'), `<div class="ach-title">💾 Firmware <span class="muted">v${FW_RINGS[top].v} · ${installed} / ${all} patch levels</span></div>

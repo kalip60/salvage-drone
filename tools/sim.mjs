@@ -8,6 +8,8 @@
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
 //                      [--botset '{"upgrade":1}']   override the chosen bots' settings
 //                      [--taps 0.9] [--no-rush] [--rushpay 0.25]   scrap rollers and Roll Rush (see below)
+//                      [--hold 50:12]   stage 50 is the end of the game until hour 12 (a player who waited at
+//                                       the Chapter 1 cap for Chapter 2 to ship), then the rest opens
 //
 // Power breakdown (plan 6.2): every gate stores how the gear that broke it is built up — drone level,
 // parts as dropped, re-forge/retune, upgrades, signature perks, grafts — as factors on damage and
@@ -66,6 +68,7 @@ const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenh
 const EXPED = !args['no-exped'];       // --no-exped: the bot never sends the Crawler (pre-C2.1 behaviour)
 const FIRMWARE_ON = !args['no-fw'];    // --no-fw: the bot never installs Firmware patches (pre-C2.2 behaviour)
 const HZ_PATCH = !args['no-hazard-patch'];   // --no-hazard-patch: the bot never installs hazard patches (plan C2.3: unpatched zone times)
+const [HOLD_LVL, HOLD_H] = args.hold ? String(args.hold).split(':').map(Number) : [Infinity, 0];
 const TAPS = args.taps != null ? +args.taps : null;
 const RUSHES = TAPS != null && !args['no-rush'];
 if (args.rushpay != null) RUSH.pay = +args.rushpay;
@@ -619,6 +622,7 @@ function simulate(policyName, seed = SEED) {
     }
     if (t >= nextCheck) { botCheck(t); nextCheck = t + pol.check; }
     sim.tick(TICK);
+    if (t < HOLD_H * 3600 && state.maxLvl > HOLD_LVL) { state.maxLvl = HOLD_LVL; state.lvl = Math.min(state.lvl, HOLD_LVL); }
     if (watching) tapsStep(t, TICK);
     t += TICK;
     if (t - (run.killLog.at(-1)?.[0] ?? -60) >= 60) run.killLog.push([t, run.income.kills]);

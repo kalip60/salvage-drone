@@ -202,8 +202,12 @@ export function hitDamage(s, e) {
   if (p.rust && e.rust) mult *= 1 + p.rust * e.rust / 100;
   // The Orbital Elevator's thin air (plan C2.3): fire burns weakly there, patched or not.
   if (s.dmgType === 'thermal' && hazardId(e.zone) === 'vacuum') mult *= THIN_AIR;
+  // An unpatched hazard shields the zone's boss completely: a hard gate only Firmware opens.
+  if (hazardShield(e)) { mult = 0; tag = 'shield'; }
   return { dmg: Math.max(s.atk * 0.2, s.atk - e.def) * mult, tag };
 }
+// True if this boss is shielded by its zone's hazard (the patch isn't installed).
+export const hazardShield = e => !!e && e.boss && !!hazardOf(e.zone) && !hazardPatched(state, hazardOf(e.zone));
 // HP per second a self-repairing boss gets back with `rust` stacks on it.
 export const repairRate = (e, rust) => (e.repair ? e.maxHp * BAL.repair * Math.max(0, 1 - rust / RUST_STACKS) : 0);
 export const takenDamage = (s, e) =>
@@ -508,7 +512,9 @@ function recordFailure(lvl) {
   else state.wall = { lvl, fails: 1 };
   if (bossPaused() && state.wall.fails === WALL_FAILS) {
     const b = ZONES[zoneOf(lvl)].boss;
+    const h = hazardOf(zoneOf(lvl));
     log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`
+      + (h && !hazardPatched(state, h) ? ` ${h.icon} ${h.name}: ${BOSS_GATE.hazard(FIRMWARE[h.patch])}.` : '')
       + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : ''), 'bad');
   }
 }

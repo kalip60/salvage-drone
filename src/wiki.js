@@ -10,7 +10,7 @@ import {
   hydroOpen, HYDRO_ZONE, SEEDS, BASE_SEEDS, VAULT_SEEDS, vaultOpen, VAULT_ZONE, GRAFT, GRAFT_SAP, SAP_MIN, SAP_MAX, SEED_SPARE,
   MUT_CHANCE, HYBRID_GROW, HYBRID_GRAFT, BOOK_SCRAP, PACKS,
   expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, MODULES, MODULE_MAX, TOOLS, CONTACTS, THIRD_SOCKET,
-  fwOpen, FW_ZONE, FW_RINGS, ringOpen, FIRMWARE, PATCHES, LOADOUT_BASE, OFFLINE_CAP, HAZARDS, THIN_AIR,
+  fwOpen, FW_ZONE, FW_RINGS, ringOpen, FIRMWARE, PATCHES, LOADOUT_BASE, OFFLINE_CAP, HAZARDS, THIN_AIR, FW_TIER, hazardOf,
   SPORE_EVERY, SPORE_MAX, SPORE_REGEN, SPORE_DOT, STATIC_FILL, STATIC_TOTEM, STATIC_STUN, STATIC_HIT, STATIC_CHARGE, VACUUM_SPD,
   ROLLER_EVERY, ROLLER_GOLD, ROLLER_KILLS, ROLLER_GOLD_KILLS, ACHIEVEMENTS, ACH_PCT, STORY,
 } from './data.js';
@@ -130,7 +130,8 @@ function bosses() {
     const b = z.boss, kills = state.mastery[i] || 0;
     const sigs = Object.values(SIGNATURES).filter(s => s.zone === i)
       .map(s => `<span class="wk-sig">✦ ${s.name} <span class="muted">${SLOTS[s.slot].icon} ${PERKS[s.perk].text(s.value)}</span></span>`).join('');
-    const gate = [b.armor && `🛡️ Armoured: ${BOSS_GATE.armor}.`, b.repair && `🔧 Repairs itself: ${BOSS_GATE.repair}.`].filter(Boolean).join(' ');
+    const hz = hazardOf(i);
+    const gate = [hz && `${hz.icon} ${hz.name}: ${BOSS_GATE.hazard(FIRMWARE[hz.patch])}.`, b.armor && `🛡️ Armoured: ${BOSS_GATE.armor}.`, b.repair && `🔧 Repairs itself: ${BOSS_GATE.repair}.`].filter(Boolean).join(' ');
     return `<div class="wk-boss${kills ? '' : ' fresh'}">
       <div class="wk-bhead"><span class="wk-bicon">${b.icon}</span><div><b>${b.name}</b><div class="muted">${z.icon} ${z.name}${kills ? ` · ${kills} kill${kills > 1 ? 's' : ''}` : ' · not beaten yet'}</div></div></div>
       <div class="wk-bmatch">Weak to ${dmg(b.weak)}${b.resist ? ` · resists ${dmg(b.resist)}` : ''}</div>
@@ -219,9 +220,10 @@ function firmware() {
   for (const id of PATCHES) kinds[FIRMWARE[id].kind] = (kinds[FIRMWARE[id].kind] || 0) + 1;
   return shot('firmware', 'Firmware: tap a patch on the rings to see what it does and install it.')
     + sec('Upgrading Scrappy itself', `<p>Firmware opens when ${boss(FW_ZONE)} falls (💾 in the sidebar). Patches are permanent upgrades to Scrappy, whatever parts it wears,
-      paid with scrap and expedition materials. Each ring is a version; each later boss of the chapter opens the next one.</p><p>${rings}</p>`)
+      paid with scrap and expedition materials. Each ring is a version; each later boss of the chapter opens the next one.</p>
+      <p>From here on Firmware is where Scrappy's power comes from: each zone after ${boss(FW_ZONE)}'s is about ×${FW_TIER} tougher than the one before, and parts alone won't keep up. Fill each ring's Attack and Max HP tracks before the next zone.</p><p>${rings}</p>`)
     + sec('Kinds of patch', list([
-      `<b>Stat tracks</b> have several levels, each adding a % to one stat.`,
+      `<b>Stat tracks</b> have several levels. ⚔️ Attack, ❤️ Max HP and ➕ Regen levels multiply (a maxed ring's Attack track is about ×${FW_TIER}); the others add points.`,
       `<b>🔑 Keystones</b> install once, then you pick one of two options. Swap between them any time, for free.`,
       `<b>Utilities</b> are one-offs: a longer offline time, or an extra gear set.`,
       `<b>Hazard protection</b> guards Scrappy against the next zone's hazard (see the 🛡️ Hazards tab).`,
@@ -232,7 +234,8 @@ function hazards() {
   const seen = HZ().filter(h => state.maxLvl > h.zone * 10), more = HZ().length - seen.length;
   return sec('Zones that fight back', `<p>The last zones of Chapter 2 each have a hazard: one mechanic that weakens Scrappy in every fight there, bosses included.
       A chip under Scrappy's health bar shows it as it builds, and each zone's boss has a hazard move that makes it worse.</p>
-      <p>Only that zone's 💾 Firmware hazard patch protects Scrappy; parts and stats don't. The patch sits on the ring the previous boss opens,
+      <p>Without protection, the hazard <b>shields the zone's boss completely</b>: Scrappy's hits do nothing until the patch is in.
+      Only that zone's 💾 Firmware hazard patch protects Scrappy; parts and stats don't. The patch sits on the ring the previous boss opens,
       so it can be ready before you arrive. Whatever a hazard builds up clears when the fight ends.</p>`)
     + seen.map(hazardSec).join('')
     + (more ? `<p class="muted">🔒 ${more} more hazard${more > 1 ? 's' : ''} further on.</p>` : '');

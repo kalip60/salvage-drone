@@ -1427,6 +1427,46 @@ leans on a different stat so the two armour gates (9, 10) don't feel the same:
 - **Scrappy's feelings:** cough / sparks / strained emotes while unprotected, a relieved line when the
   patch installs.
 
+### C2.3b Firmware gates ✅ *(2026-12-03, 0.61)*
+**Why:** a player test cleared all of Chapter 2 in ~28 min with re-forge only: no Crawler, no Firmware, no
+hazard patches. That save had sat ~9 h at the old stage-50 cap (Chapter 2 shipped dark), so its parts were
+all Precursor signature parts with grafts and +13 upgrades. Re-forged to the frontier, they were ×74
+(Jackknife), ×57 (Archivist), ×19 (Broadcaster) and ×11 (Sentinel) over what the bosses needed. Farming time
+compounds into parts, so the soft gates (C2.3's "never impossible") and +80% Firmware tracks couldn't hold
+it. **Decided:** Firmware is where Chapter 2's power comes from, and hazards are hard gates.
+- **Hazards are hard gates:** without its patch, a hazard zone's **boss** takes no damage (`hazardShield`,
+  sim.js `hitDamage`: ×0, a "🛡️ SHIELDED" number). The zone's normal stages stay playable, with the hazard.
+  The boss plate chip, the wall log line, the wiki boss list and the hazard tip name the patch (`BOSS_GATE.hazard`).
+  Supersedes C2.3's "unpatched ≈ 2–3×, never impossible".
+- **Firmware tiers:** enemies of the zones after The Archivist's are `FW_TIERS` = ×2.5 / ×10 / ×40 tougher
+  (HP and Attack; Citadel / Storm Array / Elevator) on top of normal growth (`zoneTier` in `enemyHp`/`enemyAtk`).
+  The first is softer because Firmware has only just opened. `--bal '{"fwTiers":[…]}'` sweeps it.
+- **Stat tracks compound** on ⚔️ / ❤️ / ➕ (`FW_COMPOUND`, `trackPct`): Attack and Max HP +15%/level (a maxed
+  track ×4.05), Regen +10%/level. Keystone % bonuses multiply too. The points stats (Speed, Crit, Find, Scrap)
+  still add.
+- **v2.0 got Combat Routines II + Chassis Integrity II** (`atk2`/`hp2`: Spore Resin + Cryo Gel / Tread Rubber),
+  so each ring has the Attack and Max HP for the zone it opens. Ring 2's tracks are renamed III, ring 3's IV (ids unchanged).
+- **Materials per stat-track level:** `FW_MAT + ⌈l/2⌉` = 1 + ⌈l/2⌉ (40 of each for a maxed track, was 75).
+  Materials were the limit: with free materials, Chapter 2 took ~3h45m at ×4 tiers.
+- **Sim:** `--hold 50:12` keeps stage 50 as the end of the game until hour 12 (the player who waited at the
+  Chapter 1 cap).
+
+**Measured (seeds 1–8, active, 40 h cap):**
+
+| | Chapter 2 (optimiser) | Full run | Firmware patch levels |
+|---|---|---|---|
+| Before (0.6) | ~3h13m | 5h46m (4h57m–6h59m) | 30 |
+| Before, `--no-fw` | ~8h48m: **beatable** | 11h21m | — |
+| **After (0.61)** | **~4h18m** (Citadel 48m · Storm 50m · Elevator 1h06m) | 6h51m | 65 |
+| After, sig bot | — | 8h38m (+26%, parity ✔) | 67 |
+| After, `--no-fw` / `--no-hazard-patch` | stuck at Mother Thorn, 8/8 | — | — |
+
+The overfarmed save's parts, re-forged to the frontier (Workshop 5): no Firmware → shielded at 80/90/100 and the
+Elevator's normal stages need ×5–10 more; all three hazard patches but no stat tracks → the Broadcaster still
+falls (×5.4), the Elevator doesn't (×0.2–0.3). So no amount of Chapter 1 farming finishes Chapter 2 without Firmware.
+- **Open:** Chapter 2 is ~4h20m, a bit over the 3–4 h target. The Elevator (1h06m) is the longest; trim
+  `FW_TIERS[2]` or the v3.0 track materials if a player test agrees.
+
 ### C2.4 Elite modifiers
 - Elites with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) on normal stages — extends
   the Phase 2 boss traits / Phase 3 mid-zone elites. Chapter 2's enemy twist.

@@ -1,7 +1,7 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
 // Game version shown in the sidebar and the changelog. Bump it when a release ships.
-export const VERSION = '0.6';
+export const VERSION = '0.61';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Headline',
 //   intro: 'Optional one-line summary', sections: [{ name: 'New', items: ['🎵 **Lead:** rest', ...] }] }
@@ -13,6 +13,21 @@ export const autoSalvageOn = f => typeof f === 'number' ? f > 0
   : !!f && f.rar.length > 0 && (f.plain || f.sig !== 'keep');
 
 export const CHANGELOG = [
+  { version: '0.61', date: '2026-12-03', title: 'Firmware is the way up',
+    intro: 'Chapter 2 could be cleared with re-forged Chapter 1 gear alone. Now its last three zones need Scrappy\'s Firmware.',
+    sections: [
+      { name: 'Hazards are gates', items: [
+        '🛡️ **No patch, no boss:** without its hazard patch, the bosses of the Overgrown Citadel, Storm Array and Orbital Elevator are **shielded**. Scrappy\'s hits do nothing until Spore Seals, Grounding or Pressure Seals is installed.',
+        '🧱 The boss plate, the wall message and the wiki say which patch opens each boss.',
+      ] },
+      { name: 'Firmware carries Chapter 2', items: [
+        '📈 **Tougher zones:** enemies in the Overgrown Citadel are ×2.5 tougher (HP and Attack), in the Storm Array ×10 and on the Orbital Elevator ×40. Parts and re-forge alone won\'t keep up, however long you farm.',
+        '⚔️ **Attack, Max HP and Regen tracks now multiply:** +15% per level, compounding, so a maxed Combat Routines is about ×4 Attack (was +80%). Self-Repair is +10% per level, compounding.',
+        '💾 **v2.0 gets Combat Routines II and Chassis Integrity II,** so every ring has the Attack and Max HP for the zone it opens. The v3.0 and v4.0 tracks are now III and IV.',
+        '💎 Stat tracks cost about half the materials per level.',
+        '⚖️ Chapter 2 takes about 4 h to clear.',
+      ] },
+    ] },
   { version: '0.6', date: '2026-12-03', title: 'Chapter 2',
     intro: 'Beat The Meltdown and the Comms Tower comes back online: five new zones, the Crawler, Signal contacts and Scrappy\'s Firmware.',
     sections: [
@@ -361,12 +376,24 @@ export const BAL = { xpGrowth: 1.2, enemyHpGrowth: 1.19, upgradeGrowth: 1.45, si
 export const BOSS_GATE = {
   armor: 'retune an arm to its weakness at the 🛠️ Workshop',
   repair: 'graft 🌿 Rust Moss onto a part: rust stops the repairs',
+  hazard: p => `install ${p.icon} ${p.name} in 💾 Firmware to break through`,
 };
 // Drone base stats per level. Kept well below enemy growth so gates need better parts, not levels.
 export const droneHp = L => 50 * Math.pow(1.05, L - 1);
 export const droneAtk = L => 6 * Math.pow(1.05, L - 1);
-export const enemyHp = l => 18 * Math.pow(BAL.enemyHpGrowth, l - 1);
-export const enemyAtk = l => 3.5 * Math.pow(1.16, l - 1);
+// Firmware tiers (Chapter 2 after Firmware opens): the zones past The Archivist's have enemies FW_TIERS×
+// tougher (HP and Attack) on top of the normal growth, about ×FW_TIER per zone (the first one softer: Firmware
+// has only just opened). That's what Firmware's stat tracks are for (a maxed ring's Attack or Max HP track
+// is about ×FW_TIER), so parts and re-forge alone can't carry those zones however long you farm.
+// (`BAL.fwTiers` overrides the list in a sim sweep.)
+export const FW_TIER = 4;
+export const FW_TIERS = [2.5, 10, 40];   // Overgrown Citadel, Storm Array, Orbital Elevator
+export const zoneTier = l => {
+  const i = zoneOf(l) - FW_ZONE - 1, t = BAL.fwTiers || FW_TIERS;
+  return i < 0 ? 1 : t[Math.min(i, t.length - 1)];
+};
+export const enemyHp = l => 18 * Math.pow(BAL.enemyHpGrowth, l - 1) * zoneTier(l);
+export const enemyAtk = l => 3.5 * Math.pow(1.16, l - 1) * zoneTier(l);
 const rewardMult = (lvl, boss, bossMult) => boss ? bossMult : isElite(lvl) ? ELITE_REWARD : 1;
 export const killXp = (lvl, boss) => 3 * Math.pow(1.14, lvl - 1) * rewardMult(lvl, boss, 5);
 export const killScrap = (lvl, boss) => 2 * Math.pow(1.13, lvl - 1) * rewardMult(lvl, boss, 8);
@@ -636,9 +663,13 @@ export const MAT_DROP_N = [2, 4];
 // node is a patch, each ring a version. The Archivist (zone 7) holds SD-7's old firmware: beating it
 // installs v1.0, and each later Chapter 2 boss opens the next ring. A ring's hazard patch is paid with the
 // material of the zone that opened it, and protects against the next zone's hazard (C2.3).
-// Kinds: 'stat' tracks (levels, a % on Max HP / Attack / Regen like achievements, points on the
-// percentage stats) · 'hazard' and 'qol' (one-off) · 'key' keystones (install once, then pick one of two
+// Kinds: 'stat' tracks (levels; on Max HP / Attack / Regen each level multiplies by 1 + per% (compounding,
+// so a maxed ring's track is about ×FW_TIER, the next zone's toughness tier), points on the percentage
+// stats) · 'hazard' and 'qol' (one-off) · 'key' keystones (install once, then pick one of two
 // options and swap for free). Nothing is refunded: stat tracks and one-offs are permanent.
+export const FW_COMPOUND = ['atk', 'hp', 'regen'];
+// A stat track's total bonus at level l, in %: compounding on FW_COMPOUND stats, additive on the rest.
+export const trackPct = (P, l) => FW_COMPOUND.includes(P.stat) ? (Math.pow(1 + P.per / 100, l) - 1) * 100 : P.per * l;
 export const FW_ZONE = 6;   // The Archivist
 export const FW_RINGS = [
   { v: '1.0', zone: 6 },
@@ -651,8 +682,8 @@ export const ringOpen = (s, i) => !!FW_RINGS[i] && (s.mastery[FW_RINGS[i].zone] 
 const track = (ring, name, icon, stat, per, max, mats, text) => ({ ring, kind: 'stat', name, icon, stat, per, max, mats, text });
 export const FIRMWARE = {
   // v1.0 — The Archivist. Its tracks take Chapter 1 materials too, so the old Crawler routes stay worth running.
-  atk1: track(0, 'Combat Routines', '⚔️', 'atk', 8, 10, ['shards', 'cryo'], 'Better targeting code: every hit lands harder.'),
-  hp1: track(0, 'Chassis Integrity', '❤️', 'hp', 8, 10, ['cells', 'rubber'], 'Stress maps for every weld on the frame.'),
+  atk1: track(0, 'Combat Routines', '⚔️', 'atk', 15, 10, ['shards', 'cryo'], 'Better targeting code: every hit lands harder.'),
+  hp1: track(0, 'Chassis Integrity', '❤️', 'hp', 15, 10, ['cells', 'rubber'], 'Stress maps for every weld on the frame.'),
   scrap1: track(0, 'Salvage Heuristics', '🔩', 'scrap', 5, 5, ['copper', 'coolant'], 'Knows which bolts are worth keeping.'),
   key1: { ring: 0, kind: 'key', name: 'Combat Core', icon: '🔑', mats: ['cryo'], n: 10, text: 'A spare socket on the main board. Pick a module; swap it any time.',
     opts: [{ name: 'Overclocked Servos', icon: '⚙️', bonus: { spd: 20 } }, { name: 'Targeting Array', icon: '🎯', perks: { critDmg: 50 } }] },
@@ -661,6 +692,8 @@ export const FIRMWARE = {
   spores: { ring: 0, kind: 'hazard', name: 'Spore Seals', icon: '🍄', zone: 7, mats: ['cryo'], n: 15,
     text: 'Gaskets against the Overgrown Citadel\'s spores.' },
   // v2.0 — Mother Thorn.
+  atk2: track(1, 'Combat Routines II', '⚔️', 'atk', 15, 10, ['resin', 'cryo'], 'Patch notes: hits harder.'),
+  hp2: track(1, 'Chassis Integrity II', '❤️', 'hp', 15, 10, ['resin', 'rubber'], 'Thicker welds where the thorns got in.'),
   spd2: track(1, 'Servo Tuning', '⏱️', 'spd', 3, 10, ['resin', 'rubber'], 'Joints oiled, timings tightened.'),
   regen2: track(1, 'Self-Repair', '➕', 'regen', 10, 10, ['resin', 'coolant'], 'Nanite paste in every seam.'),
   crit2: track(1, 'Target Lock', '🎯', 'crit', 1, 10, ['resin', 'shards'], 'Finds the weak bolt and waits for it.'),
@@ -671,16 +704,16 @@ export const FIRMWARE = {
   ground: { ring: 1, kind: 'hazard', name: 'Grounding', icon: '⚡', zone: 8, mats: ['resin'], n: 15,
     text: 'Bleeds off the Storm Array\'s static before it fries a board.' },
   // v3.0 — The Broadcaster.
-  atk3: track(2, 'Combat Routines II', '⚔️', 'atk', 8, 10, ['caps', 'cryo'], 'Patch notes: hits harder. Again.'),
-  hp3: track(2, 'Chassis Integrity II', '❤️', 'hp', 8, 10, ['caps', 'resin'], 'Reinforced where the last fight bent it.'),
+  atk3: track(2, 'Combat Routines III', '⚔️', 'atk', 15, 10, ['caps', 'cryo'], 'Patch notes: hits harder. Again.'),
+  hp3: track(2, 'Chassis Integrity III', '❤️', 'hp', 15, 10, ['caps', 'resin'], 'Reinforced where the last fight bent it.'),
   find3: track(2, 'Deep Scan', '🔍', 'find', 5, 5, ['caps', 'rareEarth'], 'Spots the good parts under the junk.'),
   key3: { ring: 2, kind: 'key', name: 'Damage Profile', icon: '🔑', mats: ['caps'], n: 10, text: 'Tune the arm drivers. Swap any time.',
     opts: [{ name: 'Specialist', icon: '💥', perks: { weakDmg: 30 } }, { name: 'Generalist', icon: '🔧', perks: { resistUp: 50 } }] },
   seals: { ring: 2, kind: 'hazard', name: 'Pressure Seals', icon: '🫧', zone: 9, mats: ['caps'], n: 15,
     text: 'Keeps the air in (and the vacuum out) on the Orbital Elevator.' },
   // v4.0 — Skyhook Sentinel: a lead-in to Chapter 3.
-  atk4: track(3, 'Combat Routines III', '⚔️', 'atk', 8, 10, ['cable', 'caps'], 'Written by SD-1. Scrappy is not sure how it feels about that.'),
-  hp4: track(3, 'Chassis Integrity III', '❤️', 'hp', 8, 10, ['cable', 'resin'], 'Station-grade alloy maps.'),
+  atk4: track(3, 'Combat Routines IV', '⚔️', 'atk', 15, 10, ['cable', 'caps'], 'Written by SD-1. Scrappy is not sure how it feels about that.'),
+  hp4: track(3, 'Chassis Integrity IV', '❤️', 'hp', 15, 10, ['cable', 'resin'], 'Station-grade alloy maps.'),
   key4: { ring: 3, kind: 'key', name: 'Hunter Protocol', icon: '🔑', mats: ['cable'], n: 10, text: 'For the big ones. Swap any time.',
     opts: [{ name: 'Boss Hunter', icon: '👑', perks: { bossDmg: 25 } }, { name: 'Long Fuse', icon: '⏱️', perks: { bossTime: 8 } }] },
 };
@@ -688,20 +721,20 @@ for (const k in FIRMWARE) FIRMWARE[k].id = k;
 export const PATCHES = Object.keys(FIRMWARE).filter(k => FW_RINGS[FIRMWARE[k].ring] && FIRMWARE[k].mats.every(m => MAT[m]));
 export const patchMax = id => FIRMWARE[id].max || 1;
 // Level l of a patch costs scrap (a few kills of the ring's boss, rising per level: the big Chapter 2 sink
-// now that the buildings are maxed) and a little material (stat tracks FW_MAT + l of each; one-offs a
-// fixed amount).
+// now that the buildings are maxed) and a little material (stat tracks FW_MAT + ⌈l/2⌉ of each, so a
+// maxed track is 40 of each: Firmware tiers ask for whole rings; one-offs a fixed amount).
 export const FW_SCRAP = { stat: 1.5, key: 3, qol: 2, hazard: 3 };
 export const FW_GROW = 1.2;
-export const FW_MAT = 2;
+export const FW_MAT = 1;
 export function patchCost(id, l) {
   const P = FIRMWARE[id], z = FW_RINGS[P.ring].zone;
-  const n = P.kind === 'stat' ? FW_MAT + l : P.n;
+  const n = P.kind === 'stat' ? FW_MAT + Math.ceil(l / 2) : P.n;
   return { scrap: FW_SCRAP[P.kind] * killScrap((z + 1) * 10, true) * Math.pow(FW_GROW, l - 1), mats: P.mats.map(mat => ({ mat, n })) };
 }
 // What a patch does at level l, in words.
 export function patchEffect(id, l = 1) {
   const P = FIRMWARE[id];
-  if (P.kind === 'stat') return `+${P.per * l}% ${STAT_INFO[P.stat].icon} ${STAT_INFO[P.stat].name}`;
+  if (P.kind === 'stat') return `+${Math.round(trackPct(P, l))}% ${STAT_INFO[P.stat].icon} ${STAT_INFO[P.stat].name}`;
   if (P.kind === 'hazard') return `Protects against the hazard in ${ZONES[P.zone].icon} ${ZONES[P.zone].name}`;
   if (P.offline) return `Offline salvaging lasts <b>${(OFFLINE_CAP + P.offline) / 3600} h</b> instead of ${OFFLINE_CAP / 3600} h`;
   if (P.loadouts) return `<b>+${P.loadouts}</b> gear set`;
@@ -711,20 +744,23 @@ export const keyOptText = o => [
   ...Object.entries(o.bonus || {}).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}`),
   ...Object.entries(o.perks || {}).map(([k, v]) => PERKS[k].text(v)),
 ].join(' · ');
-// Stat → bonus from the patches installed (like achBonus), and the keystones' perks.
+// Stat → bonus from the patches installed (like achBonus), and the keystones' perks. On FW_COMPOUND
+// stats the tracks and keystone bonuses multiply (b is the total in %, so ×(1 + b/100)).
 export function fwBonus(s) {
-  const b = {}, perks = {}, fw = s.fw;
+  const b = {}, perks = {}, fw = s.fw, m = {};
   if (!fw) return { b, perks };
+  const add = (k, pct) => { if (FW_COMPOUND.includes(k)) m[k] = (m[k] || 1) * (1 + pct / 100); else b[k] = (b[k] || 0) + pct; };
   for (const id of PATCHES) {
     const P = FIRMWARE[id], l = fw.lv[id] || 0;
     if (!l) continue;
-    if (P.kind === 'stat') b[P.stat] = (b[P.stat] || 0) + P.per * l;
+    if (P.kind === 'stat') add(P.stat, trackPct(P, l));
     if (P.kind === 'key') {
       const o = P.opts[fw.key[id] || 0];
-      for (const k in o.bonus || {}) b[k] = (b[k] || 0) + o.bonus[k];
+      for (const k in o.bonus || {}) add(k, o.bonus[k]);
       for (const k in o.perks || {}) perks[k] = (perks[k] || 0) + o.perks[k];
     }
   }
+  for (const k in m) b[k] = (m[k] - 1) * 100;
   return { b, perks };
 }
 export const offlineCap = s => OFFLINE_CAP + PATCHES.filter(id => FIRMWARE[id].offline && s.fw && s.fw.lv[id]).reduce((a, id) => a + FIRMWARE[id].offline, 0);
@@ -732,7 +768,8 @@ export const loadoutSlots = s => LOADOUT_BASE + PATCHES.filter(id => FIRMWARE[id
 export const hasPatch = (s, id) => !!(s.fw && s.fw.lv[id]);
 
 // ---- Hazards (plan C2.3): zones 8–10 each have one small, visible mechanic ----
-// Without the zone's hazard patch the drone is weaker there; the patch removes the penalty (Grounding
+// Without the zone's hazard patch the drone is weaker there, and the zone's boss can't be hurt at all
+// (a hard gate: no amount of gear gets past it); the patch removes the penalty (Grounding
 // also turns it into a bonus). Only the patch protects. The hazard lives in sim.js tick() (and
 // fightEstimate, for offline farming and the sim); its state is runtime only (rt.hz) and clears when a
 // fight ends.
@@ -1190,7 +1227,7 @@ function hazardTip(h, safe) {
   }[h.id];
   const rule = h.id === 'vacuum' ? ` And fire needs air: 🔥 Thermal hits weaker up here, sealed or not.` : '';
   if (safe) return `${h.icon} <b>${Z.name}</b> has a hazard: <b>${h.name}</b>. ${what} Good thing ${where} is installed: Scrappy is <b>protected</b>${h.bonus ? `, and ${h.bonus.replace(/^Grounded: /, '')}` : ''}. The chip under Scrappy's health bar shows the hazard.${rule}`;
-  return `${h.icon} <b>${Z.name}</b> fights back: <b>${h.name}</b>! ${what} The chip under Scrappy's health bar shows how bad it is. Install ${where} to protect Scrappy${h.bonus ? ` (it even turns arcs into charged hits)` : ''}.${rule}`;
+  return `${h.icon} <b>${Z.name}</b> fights back: <b>${h.name}</b>! ${what} The chip under Scrappy's health bar shows how bad it is. And it <b>shields ${Z.boss.name}</b> completely: no hit gets through until ${where} is installed${h.bonus ? ` (it even turns arcs into charged hits)` : ''}.${rule}`;
 }
 
 // ---- Story logs (plan 3.6) ----

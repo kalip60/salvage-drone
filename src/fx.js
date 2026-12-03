@@ -323,7 +323,9 @@ function fxPlayerHit(type, dmg, tag) {
     if (landed) return;
     landed = true;
     restartClass($('enemyUnit'), 'hurt');
-    fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' || tag === 'arc' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
+    // A hazard-shielded boss (no patch) takes nothing: say so instead of a 0.
+    if (dmg <= 0) fxNumber('🛡️ SHIELDED', 'enemyUnit', 'resist');
+    else fxNumber((tag === 'crit' ? 'CRIT ' : tag === 'chain' || tag === 'arc' ? '⚡ ' : '') + fmt(dmg), 'enemyUnit', tag || '');
     if (tag === 'crit') { restartClass($('scene'), 'shake'); fxSparks(p.x, p.y, color, 10, 60); }
     if (tier >= 4) fxRing(p, rc, (70 + tier * 8) * k);
     if (tier >= 5) { fxRing(p, '#fff', 110 * k, 460, 70); fxFlash(p, rc, 60 * k, 220); }

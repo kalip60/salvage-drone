@@ -5,7 +5,8 @@
 //   progression  Z01 / S07   Start when a stage is first reached, Fail on each death or boss escape
 //                            before its first clear, Complete on the first clear
 //   dimension 01 the frontier zone (Z01…), so every dashboard can be split by how far the player is
-//   dimension 02 where the game is hosted: itch (itch.io's iframe) · github (GitHub Pages) · local (?gadebug) · other
+//   dimension 02 where the game is hosted: itch (itch.io's iframe) · local (?gadebug) · other
+//                (github is still declared for older data, but GitHub Pages no longer sends anything)
 //   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped (step)      value = play seconds
 //                Objective:04 · Achievement:<id> · Story:<id> · Outpost:<building>:L2
 //                Boss:Z03:FirstKill (drone level) · Boss:Z03:Mastery (tier) · Elite:Z02:FirstKill
@@ -26,7 +27,8 @@
 //
 // The player can turn it off in ⚙️ Settings (state.stats); that sends Settings:StatsOff, then nothing.
 // Off at boot = the SDK is never started.
-// Never started when played locally (localhost, LAN IPs, file://), so dev play doesn't pollute the stats.
+// Never started when played locally (localhost, LAN IPs, file://), so dev play doesn't pollute the stats,
+// nor on GitHub Pages (*.github.io), so only the itch.io build (and other hosts) count.
 // ?gadebug in the URL logs every event to the console (and, locally, does send them, for testing).
 
 import { state } from './state.js';
@@ -63,7 +65,7 @@ const DEBUG = /[?&]gadebug\b/.test(loc.search || '');
 const slug = s => String(s).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 32) || 'x';
 
 export function initAnalytics() {
-  if (ready || !GA() || state.stats === false || (LOCAL && !DEBUG)) return;
+  if (ready || !GA() || state.stats === false || (LOCAL && !DEBUG) || site() === 'github') return;
   try {
     const ga = GA();
     if (DEBUG) ga.setEnabledInfoLog(true);

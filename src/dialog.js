@@ -23,6 +23,8 @@ function open({ title, text, ok = 'OK', cancel = 'Cancel', danger = false, input
   $('dialogTitle').hidden = !title;
   $('dialogText').textContent = text || '';
   $('dialogText').hidden = !text;
+  // Long text (e.g. a list of 200 part names) gets a wider box so it stays short enough to reach the buttons.
+  box.querySelector('.dialog-box').classList.toggle('wide', (text || '').length > 240);
   const field = $('dialogInput');
   field.hidden = !input;
   if (input) {

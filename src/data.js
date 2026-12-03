@@ -56,6 +56,9 @@ export const CHANGELOG = [
         '✨ A new part\'s shine now sweeps across it for 3 seconds before it settles into the still gleam.',
         '🌀 Boss parts\' gold rays spin for 3 seconds when they drop (and while you hover them), then hold still. A big hold of boss parts no longer lags the game.',
       ] },
+      { name: 'Fixes', items: [
+        '♻️ Salvaging a big pile of ✦ signature parts no longer pushes the confirm button off screen: the box is wider and the list scrolls.',
+      ] },
     ] },
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes',
     sections: [

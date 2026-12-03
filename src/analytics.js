@@ -13,12 +13,14 @@
 //                Weak, Resisted or Neutral) · Boss:Z01:Win:Weak (seconds used), until the first kill
 //                Drone:Level (every 5th level) · Happening:<id> (score) · Session:Offline (s credited)
 //                Use:<action> (times used this session: fuse, reforge, retune, salvage, plant…)
+//                Settings:StatsOff (play seconds): the last event before the player turns stats off
 //   resource     scrap earned / spent by source and sink, batched every 5 minutes and at session end
 //   error        uncaught errors (message + where), a few per page load
 //   sessions     automatic; a session ends after the tab has been hidden for a minute, so a quick
 //                tab switch doesn't split it and a forgotten background tab isn't counted as play
 //
-// The player can turn it off in ⚙️ Settings (state.stats). Off at boot = the SDK is never started.
+// The player can turn it off in ⚙️ Settings (state.stats); that sends Settings:StatsOff, then nothing.
+// Off at boot = the SDK is never started.
 // Never started when played locally (localhost, LAN IPs, file://), so dev play doesn't pollute the stats.
 // ?gadebug in the URL logs every event to the console (and, locally, does send them, for testing).
 
@@ -79,11 +81,22 @@ export function initAnalytics() {
   addEventListener('unhandledrejection', ev => reportError(String(ev.reason?.message || ev.reason)));
 }
 
-// Settings toggle.
+// Settings toggle. Turning it off sends one last Settings:StatsOff (play seconds) and ends the session,
+// which pushes the queue out at once (the SDK sends nothing while submission is off); then nothing more.
+// Turning it back on starts a fresh session.
 export function setStatsEnabled(enabled) {
+  if (!enabled && ready && state.stats !== false) {
+    flush();
+    design('Settings:StatsOff', play());
+    send(ga => ga.endSession());
+    live = false;
+  }
   state.stats = enabled;
   if (enabled && !ready) initAnalytics();
-  else if (ready) try { GA().setEnabledEventSubmission(enabled); } catch (e) { /* ignore */ }
+  else if (ready) try {
+    GA().setEnabledEventSubmission(enabled);
+    if (enabled && !live && !document.hidden) { frontier(); GA().startSession(); live = true; }
+  } catch (e) { /* ignore */ }
 }
 
 // ---- Sessions: end after a minute hidden, resume (or start a new one) when shown again ----

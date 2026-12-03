@@ -17,6 +17,7 @@ export const CHANGELOG = [
     '🌹 Vault Rose graft: Max HP bonus lowered from +50% to +25% at full strength (hybrids with the rose scale down with it).',
     '♻️ Auto-salvage now uses the same filter as the Salvage button: pick any rarities, ordinary parts, and ✦ signature parts (Keep, Spares, or All). Your old setting carries over.',
     '📋 New changelog entries get a NEW! badge, and the changelog opens by itself the first time you play after an update.',
+    '📦 Fixed lag with a big cargo hold full of new parts: a new part\'s shine now sweeps in once and stays as a still gleam, and the green ▲ only bobs while you hover the part.',
   ] },
 ];
 

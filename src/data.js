@@ -1,7 +1,7 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
 // Game version shown in the sidebar and the changelog. Bump it when a release ships.
-export const VERSION = '0.51';
+export const VERSION = '0.6';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Optional headline',
 //   changes: ['One line per change', ...] }. The changelog modal (render.js changelogModal) reads this.
@@ -11,6 +11,20 @@ export const autoSalvageOn = f => typeof f === 'number' ? f > 0
   : !!f && f.rar.length > 0 && (f.plain || f.sig !== 'keep');
 
 export const CHANGELOG = [
+  { version: '0.6', date: '2026-12-03', title: 'Chapter 2', changes: [
+    '🗺️ Chapter 2 is here: beating The Meltdown brings the Comms Tower back online and opens five new zones: Highway Graveyard, Frozen Data Vault, Overgrown Citadel, Storm Array and the Orbital Elevator. Each has three new enemies, an elite, a boss with two signature parts, its own scrap roller, a background and a story log. Skyhook Sentinel waits at the top as the finale.',
+    '🧭 The zone bar shows which chapter you\'re in, with a I / II tab to switch between them.',
+    '🚜 New: the Expedition Bay. Send the Crawler on timed runs (Short 10 min, Medium 1 h, Long 4 h) to zones you\'ve beaten to haul back their material. Upgrade its Treads, Plating, Scanner and Cargo modules, and pack tools: Drill, Cutter, Sample Jars and Signal Booster. Runs keep going while you\'re offline.',
+    '📡 Signal contacts: the Signal Booster finds traders who swap scrap, spare parts, sap or seeds for materials. Cutter caches hold a Prototype part, with a 10% chance of Precursor.',
+    '💎 Bosses and elites of a cleared Chapter 2 zone sometimes drop that zone\'s material.',
+    '💾 New: Firmware. Beating The Archivist unlocks Scrappy\'s upgrade rings: 20 patches over 4 rings (v1.0 to v4.0, one per Chapter 2 boss). Stat tracks, pick-one keystones you can swap for free, Long-Range Uplink (12 h of offline progress) and Spare Rack (a 4th gear set). Open it from the sidebar or by tapping Scrappy on the equipment screen.',
+    '🎵 Every Chapter 2 zone and boss has its own song: road twang on the highway, glass bells in the Data Vault, marimba in the Citadel, a rain-and-thunder pulse at the Storm Array, climbing arpeggios up the Elevator, and five boss themes.',
+    '🏆 17 new achievements: Chapter 2 elites, 100k kills, levels 75 and 100, a new Expeditions category, a new Firmware category, and one hidden one.',
+    '🎯 New objectives guide you through the Crawler, the Bay modules, trades and Firmware.',
+    '👋 A short tour shows you around the Expedition Bay the first time it opens (existing saves past The Meltdown get it too). The thank-you for playing now comes at the Chapter 2 finale.',
+    '⚖️ Chapter 2 takes about 3 h 20 min. The farm hint now points to a boss from the chapter you\'re stuck in.',
+    '📋 The changelog window is wider and scrolls inside when it gets long.',
+  ] },
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes', changes: [
     '🏗️ Outpost buildings now upgrade instantly: pay the scrap and the new level is ready, no build timer. Anything still under construction finishes as soon as you load the game.',
     '✦ Boss signature parts now keep their rarity colour on the border, with a thin gold ring around it, so you can see at a glance how rare a signature part is. Their tooltip shows a gold ✦ SIGNATURE tag.',

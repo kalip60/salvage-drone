@@ -14,13 +14,14 @@ import { startSession } from './track.js';
 import { initAnalytics, setStatsEnabled, gaReached } from './analytics.js';
 import './fx.js';
 import { calm } from './feelings.js';
+import { showWiki } from './wiki.js';
 import './rollers.js';
 import './happenings.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -151,7 +152,8 @@ document.addEventListener('click', ev => {
     case 'openLoot': lootModal(); return;
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;
-    case 'openWiki': wikiModal(); return;
+    case 'openWiki': closeMenu(); hideTip(); $('modal').hidden = true; showWiki(); return;
+    case 'wikiTab': showWiki(el.dataset.t); return;
     case 'openChangelog': changelogModal(); return;
     case 'openOutpost': closeMenu(); hideTip(); $('modal').hidden = true; showOutpost(el.dataset.id, el.dataset.id ? 'workshop' : 'map'); return;
     case 'openExplore': showExplore(); return;

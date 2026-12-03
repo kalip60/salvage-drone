@@ -36,6 +36,7 @@ export const CHANGELOG = [
         '👆 Open it from the sidebar, or tap Scrappy on the equipment screen.',
       ] },
       { name: 'Also new', items: [
+        '📖 **The Wiki** is now its own page, with screenshots and a tab for each part of the game: basics, parts, matchups, bosses, the Outpost, the greenhouse, Expeditions and Firmware. Tabs for things you haven\'t unlocked yet stay locked.',
         '🎵 **Music:** every Chapter 2 zone and boss has its own song, from road twang on the highway to glass bells in the Data Vault and a countdown for the finale.',
         '🏆 **17 achievements:** Chapter 2 elites, 100k kills, levels 75 and 100, new Expeditions and Firmware categories, and one hidden one.',
         '🎯 **Objectives** guide you through the Crawler, the Bay modules, trades and Firmware.',

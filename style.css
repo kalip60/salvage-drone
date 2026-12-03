@@ -978,7 +978,45 @@ button.doll-drone.fw-tap:hover { filter: drop-shadow(0 0 10px #5ee7ff66); }
 @keyframes dialogIn { from { transform: scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dialog-box { animation: none; } }
 
-/* ===== Wiki (damage matchups) ===== */
+/* ===== Wiki page (src/wiki.js): tabs, screenshots, sections; the matchup table below ===== */
+.wk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.wk-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  font: 700 13px var(--body); color: var(--muted); background: var(--panel-2); border: 1px solid var(--edge);
+}
+.wk-tab:hover { color: var(--text); border-color: var(--edge-hi); }
+.wk-tab.on { color: #ffd27a; border-color: var(--amber); background: #ffb02014; }
+.wk-tab.locked { opacity: .6; }
+.wk-tab:focus-visible { outline: 2px solid #ffb020aa; outline-offset: 1px; }
+.wk-page { max-width: 760px; line-height: 1.5; }
+.wk-page p { margin: 6px 0; }
+.wk-shot { margin: 0 0 16px; }
+.wk-shot a { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--edge-hi); background: #0b0e11; }
+.wk-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.wk-shot a:hover { border-color: var(--amber); }
+.wk-shot figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.wk-sec { margin: 0 0 18px; }
+.wk-sec h3 { margin: 0 0 6px; font: 15px var(--head); color: #ffd27a; letter-spacing: .3px; }
+.wk-list { margin: 6px 0; padding-left: 20px; }
+.wk-list li { margin: 4px 0; }
+.wk-t { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.wk-t th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--edge); }
+.wk-t td { padding: 5px 8px; border-bottom: 1px solid #ffffff0a; vertical-align: top; }
+.wk-locked { padding: 28px 18px; text-align: center; color: var(--muted); background: var(--panel-2); border: 1px dashed var(--edge-hi); border-radius: 10px; }
+.wk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wk-chip { padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--edge); font-size: 13px; }
+.wk-bosses { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.wk-boss { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--edge); font-size: 13px; }
+.wk-boss.fresh { border-style: dashed; }
+.wk-bhead { display: flex; align-items: center; gap: 10px; }
+.wk-bhead .muted { font-size: 12px; }
+.wk-bicon { font-size: 26px; }
+.wk-bmatch { margin-top: 6px; }
+.wk-gate { margin-top: 4px; font-size: 12px; color: #ffd27a; }
+.wk-sigs { margin-top: 6px; display: grid; gap: 2px; }
+.wk-sig { font-size: 12px; color: #ffd27a; }
+.wk-sig .muted { margin-left: 4px; }
+@media (max-width: 560px) { .wk-tab { padding: 6px 9px; font-size: 12px; } .wk-t { font-size: 12px; } .wk-t td, .wk-t th { padding: 4px 5px; } }
 .wk-note { font-size: 12px; margin: 0 0 10px; }
 .wk-weak-t { color: #6bff9a; } .wk-res-t { color: #ff8a6a; }
 .wk-wrap { overflow-x: auto; }

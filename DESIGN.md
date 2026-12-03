@@ -115,9 +115,15 @@ vault under the reactor.
 
 ## Wiki
 
-📖 Wiki in the sidebar opens a damage-matchup table: every enemy, elite and boss of each zone
-you've reached, one column per damage type, with ×1.5 on its weakness and ×0.6 on its resistance.
-The equipped arm's column is highlighted. Zones not reached yet show as unscanned.
+📖 Wiki in the sidebar opens its own page in the centre column (like Achievements; the drone keeps
+fighting), in tabs: Basics, Parts, Matchups, Bosses, Outpost, Greenhouse, Expeditions, Firmware, Extras.
+Each tab has a screenshot of the real screen (`img/wiki/*.webp`, made by `npm run wiki:shots` from
+`tools/wiki/`; Chapter 1 screens are shot with Chapter 2 off) and short sections whose numbers come from
+data.js. Tabs for systems not open yet show only what unlocks them; Expeditions and Firmware hide while
+Chapter 2 ships dark. Matchups is the damage table: every enemy, elite and boss of each zone you've
+reached, one column per damage type, ×1.5 on its weakness and ×0.6 on its resistance, the equipped arm's
+column highlighted, zones not reached shown as unscanned. Bosses lists reached bosses with their gates
+and signature parts. Content lives in `src/wiki.js`.
 
 ## Loadouts
 

@@ -9,6 +9,7 @@
     "itch": "node tools/itch/build.mjs",
     "itch:serve": "node tools/itch/build.mjs --serve",
     "itch:cover": "node tools/itch/build.mjs --cover",
-    "itch:shots": "node tools/itch/shots.mjs"
+    "itch:shots": "node tools/itch/shots.mjs",
+    "wiki:shots": "node tools/wiki/shots.mjs"
   }
 }

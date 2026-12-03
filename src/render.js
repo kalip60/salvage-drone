@@ -110,6 +110,16 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
   </div>`;
 }
 
+// Parts scrolled out of the cargo box get .far, which stops their animations (style.css): a big hold
+// would otherwise run a shine, a ▲ nudge and signature rays on every tile, every frame.
+let farIO = null;
+function watchFar(grid) {
+  if (typeof IntersectionObserver !== 'function') return;
+  if (!farIO) farIO = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('far', !e.isIntersecting)), { root: grid, rootMargin: '80px 0px' });
+  farIO.disconnect();
+  for (const t of grid.children) if (!t.classList.contains('empty')) farIO.observe(t);
+}
+
 function renderCargo() {
   const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const inSet = loadoutIds();
@@ -122,7 +132,8 @@ function renderCargo() {
     html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : ''), badges);
   }
   for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
-  setHTML($('cargoGrid'), html);
+  const grid = $('cargoGrid');
+  if (grid._html !== html) { setHTML(grid, html); watchFar(grid); }
   ui.newIds.clear();
   $('cargoCount').textContent = `${state.inv.length} / ${cargoMax(state)}`;
 }

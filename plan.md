@@ -1176,9 +1176,11 @@ caravan, a mail-sorter bot, a weather-station AI…).
   spare sap, and a way to get a material you're short on.
 - One or two contacts to start; more turn up through the Crawler's Signal Booster.
 
+**Combat drops** *(decided 2026-12-03)*: bosses and elites of a cleared zone **rarely** drop its
+material, like seeds do. It's a small trickle so active players are never fully blocked by a timer; the
+Crawler stays the main source.
+
 **Open:**
-- Do bosses and elites of a cleared zone also drop its material sometimes (like seeds), so active
-  players are never blocked by a timer? *(suggested: yes, a small trickle)*
 - Bay module and tool numbers, run lengths and yields: tune with the sim (the bot needs a simple
   Crawler policy).
 

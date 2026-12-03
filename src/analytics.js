@@ -51,10 +51,10 @@ export function initAnalytics() {
     ga.configureAvailableCustomDimensions01(ZONES.map((_, z) => zoneId(z)));
     ga.configureAvailableResourceCurrencies(['scrap']);
     ga.configureAvailableResourceItemTypes([...SOURCES, ...SINKS]);
+    ga.setCustomDimension01(frontierZone());   // before initialize, so the session-start event carries it too
     ga.initialize(GAME_KEY, SECRET_KEY);   // starts the first session
     ready = live = true;
   } catch (e) { return; }
-  frontier();
   baseline();
   document.addEventListener('visibilitychange', onVisibility);
   addEventListener('pagehide', flush);
@@ -78,7 +78,7 @@ function onVisibility() {
     hideTimer = setTimeout(() => { flush(); send(ga => ga.endSession()); live = false; }, HIDDEN_END);
   } else {
     clearTimeout(hideTimer);
-    if (!live) { send(ga => ga.startSession()); live = true; frontier(); }
+    if (!live) { frontier(); send(ga => ga.startSession()); live = true; }
   }
 }
 
@@ -89,7 +89,8 @@ export const gaCleared = lvl => progress('Complete', lvl);
 export const gaFailed = lvl => progress('Fail', lvl);
 export const gaBossFirstKill = zone => design(`Boss:${zoneId(zone)}:FirstKill`, state.level);
 export const gaOffline = secs => { if (secs > 0) design('Session:Offline', Math.round(secs)); };
-function frontier() { send(ga => ga.setCustomDimension01(zoneId(Math.min(zoneOf(state.maxLvl), ZONES.length - 1)))); }
+const frontierZone = () => zoneId(Math.min(zoneOf(state.maxLvl), ZONES.length - 1));
+function frontier() { send(ga => ga.setCustomDimension01(frontierZone())); }
 
 // ---- Milestones and feature use, from the game's event bus ----
 const uses = {};

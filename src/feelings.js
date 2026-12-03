@@ -9,7 +9,7 @@
 
 import {
   FEELINGS, FEEL_SIG_LINES, FEEL_SLOT_LINES, FEEL_STORY, FEEL_SMALL, FEEL_BIG, FEEL_COOLDOWN, FEEL_IDLE,
-  RARITIES, itemScore,
+  RARITIES, itemScore, zoneOf,
 } from './data.js';
 import { state } from './state.js';
 import { on, emit } from './events.js';
@@ -158,7 +158,8 @@ on('loadout', () => { if (batch) batch.loadout = true; });
 // Farming a beaten boss repeats every few seconds, so only frontier fights get the boss moments.
 const farming = e => state.farm === e.lvl;
 on('spawn', e => { if (e.boss && !farming(e)) feel('alarm'); });
-on('kill', e => { if (e.boss && !farming(e)) feel('proud'); });
+// Only the first kill of each boss gets the cheer; mastery has already counted this kill.
+on('kill', e => { if (e.boss && state.mastery[zoneOf(e.lvl)] === 1) feel('proud'); });
 on('escape', e => { if (!farming(e)) feel('grumble'); });
 on('death', () => { if (asleep) calm(); });
 on('revive', () => feel('reboot', { delay: 700 }));

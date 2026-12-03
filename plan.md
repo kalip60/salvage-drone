@@ -1142,7 +1142,43 @@ Buildings are maxed (level 5) before Chapter 2, so scrap goes to upgrades (80%) 
 opening for the Upgrade Tree: Chapter 2's growth should come from it, and the hazards should become its
 gates. Retune after the tree (target: Chapter 2 in 3–4 h, like Chapter 1).
 
-### C2.1 Expeditions
+### C2.1 Expeditions ✅ (shipped dark with Chapter 2; no save bump)
+**Shipped:** `state.exped` (filled in by `migrate()` → `cleanExped`), data in `data.js` (MATERIALS,
+MODULES, TOOLS, CONTACTS, RUN_LENGTHS), logic in `sim.js` (Expeditions section), the Bay screen in
+`render.js` (`bayHTML`), the Crawler sprite and the open Bay in `outpost.js`.
+- **Opens** with The Meltdown's first kill when Chapter 2 is live (`expedOpen`); the locked plot says
+  "Coming in Chapter 2" otherwise. The first two contacts (Mail-Sorter Bot, Forklift Caravan) come with it.
+- **One material per zone:** Copper, Coolant, Rare Earth, Data Shards, Fuel Cells, Tread Rubber, Cryo Gel,
+  Spore Resin, Capacitors, Carbon Cable.
+- **Runs:** Short 20 min · Medium 2 h · Long 8 h, to any zone whose boss is beaten. **10 material per hour**
+  before modules; Drill +50%. A route needs **Plating ⌊zone/2⌋**: each level short halves the haul and the
+  extras, each level over adds +10%. The haul is rolled when it's back, with the modules it left with.
+  Runs and trades count down online and offline (real time, uncapped); the haul unloads itself.
+- **Modules** (levels 0–5, instant): Treads −8% run time/level · Plating (routes) · Scanner ×1.25 extras/level,
+  a 3rd tool socket at level 3 · Cargo +20% haul/level. Level l costs 5 kills' scrap of boss 5+l and 15·l of
+  one material (Treads/Scanner the even zones', Plating/Cargo the odd ones'), so each level needs a route
+  the Crawler can already run.
+- **Tools** (2 sockets, 3 with Scanner 3; per hour × Scanner): Drill · Cutter 0.25 caches (a Refurbished+
+  part at the zone's boss level) · Sample Jars 0.4 seeds (only zones with a plant; disabled elsewhere) ·
+  Signal Booster 0.15 signals (a new contact, or +25% on the next trade once all four are found).
+- **Contacts:** Mail-Sorter (scrap: 2 kills of the last boss beaten → 20) · Forklift Caravan (5 spare
+  parts, weakest first, never signature/grafted/in a set → 25) · Weather Station (6 sap → 30, 2 h) ·
+  Lighthouse Beacon (2 seeds → 25). Each pays ×1.5 for its favourite materials; one trade per contact
+  at a time; parts/sap/seeds ask first.
+- **Combat drops:** bosses 0.5%, elites 1% of a cleared zone, 2–4 of its material; offline boss farming too.
+- **UI:** the open Bay on the map (door up, Crawler parked, tyre tracks while it's out, ! when idle); the
+  Bay screen: modules on the left, materials, the planner (route / length / tools / expected haul / Plating
+  warning) or the run (the Crawler driving out and back along a dotted route), and the contact cards.
+  Welcome-back lists runs, trades and dropped materials (and shows even when Scrappy couldn't fight).
+  Scrappy's `crawler` mood when it's back. Statistics: runs, trades, contacts.
+- **Sim:** the bot buys every module it can (Plating first) and sends Medium runs (Long before an offline
+  gap) with Drill + Cutter for the material its cheapest next module is shortest of. `--no-exped` turns it off.
+
+**Measured (seeds 1–4, `--ch2`, active):** full run 10h 4m vs 10h 29m without expeditions (seed noise:
+materials buy no power until C2.2). Per run: 3 Crawler runs, 96 materials from the Crawler + 56 dropped,
+6 module levels. At the first try (boss 2%, elite 4%) drops gave 232, more than the Crawler, so they were
+cut to a quarter. Returning: 6 runs, 211 + 26. **The amounts are for C2.2 to tune** against tree costs.
+
 - The **Comms Tower** comes back online after the Chapter 1 finale and unlocks the **Expedition Bay**
   (the locked plot in the Outpost).
 - **Not sub-drones** *(decided 2026-12-03)*: sub-drones are kept for a later companion you gear up that
@@ -1181,8 +1217,8 @@ material, like seeds do. It's a small trickle so active players are never fully 
 Crawler stays the main source.
 
 **Open:**
-- Bay module and tool numbers, run lengths and yields: tune with the sim (the bot needs a simple
-  Crawler policy).
+- Bay module and tool numbers, run lengths and yields: retune with the sim once C2.2 gives materials a
+  use (the bot has a Crawler policy now).
 
 ### C2.2 Scrappy's Upgrade Tree (working name — "Rebuild" / "Core Matrix")
 Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap.

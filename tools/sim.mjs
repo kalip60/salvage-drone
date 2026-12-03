@@ -2,7 +2,7 @@
 // Headless balance simulator. Runs the real game simulation (src/sim.js) with a bot player.
 //
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
-//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro]
+//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro] [--no-exped]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
@@ -44,7 +44,7 @@ import {
   BAL, setMastery, TICK, SLOTS, ZONES, RARITIES, MAX_LVL, WALL_FAILS, zoneOf, stageOf, upgradeCost, itemScore,
   outpostOpen, reforgeCap, reforgeCost, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
   troughNB, plantProgress, rescaleStats, killScrap, ROLLER_FIRST, ROLLER_EVERY, ROLLER_TIME, ROLLER_GOLD,
-  EVENT_FIRST, EVENT_EVERY, EVENT_WARN, eventOf, RUSH,
+  EVENT_FIRST, EVENT_EVERY, EVENT_WARN, eventOf, RUSH, expedOpen, routeFactor, moduleCost, MODULES, MODULE_MAX, MAT,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -62,6 +62,7 @@ const REPORT_MIN = +(args.report || 60);
 const RETRY = +(args.retry || 600);      // --retry s: while farming at a gate, retry it after this long anyway
 const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
+const EXPED = !args['no-exped'];       // --no-exped: the bot never sends the Crawler (pre-C2.1 behaviour)
 const TAPS = args.taps != null ? +args.taps : null;
 const RUSHES = TAPS != null && !args['no-rush'];
 if (args.rushpay != null) RUSH.pay = +args.rushpay;
@@ -98,6 +99,9 @@ on('kill', e => { if (run && e.boss && e.lvl === MAX_LVL) run.finished = true; }
 on('escape', () => { if (run) run.escapes++; });
 on('kill', e => { if (run) run.income.kills += killScrap(e.lvl, e.boss) * BAL.scrapGain * (1 + sim.calcStats().scrap / 100); });
 on('loot', it => { if (run && it.sig) run.sigs++; });
+// Expeditions (plan C2.1): materials by source.
+on('crawlerBack', r => { if (run) { run.mats.crawler += r.n; run.crawlerRuns++; } });
+on('mat', (id, n) => { if (run) run.mats.drops += n; });
 // How each part came in (item level, damage type), so the power breakdown can undo re-forge and retune.
 const noteOrigin = it => { if (run && it && !run.origin[it.id]) run.origin[it.id] = { lvl: it.lvl, dmg: it.dmg }; };
 on('loot', noteOrigin);
@@ -346,6 +350,21 @@ function spendStep(t, frontier) {
   }
 }
 
+// Expeditions (plan C2.1): buy every module it can afford (Plating first), then send the Crawler for the
+// material the cheapest next module is shortest of, on a route it can run at full haul (else the
+// furthest such route). Drill + Cutter. `len`: 'mid' while online, 'long' before going offline.
+function expedStep(len = 'mid') {
+  if (!EXPED || !expedOpen(state)) return;
+  const e = state.exped;
+  for (const m of ['plating', 'cargo', 'treads', 'scanner']) while (sim.upgradeModule(m)) run.modules++;
+  if (e.run) return;
+  const full = ZONES.map((_, z) => z).filter(z => sim.routeOpen(z) && routeFactor(z, e.mods.plating) >= 1);
+  if (!full.length) return;
+  const wants = Object.keys(MODULES).filter(m => e.mods[m] < MODULE_MAX).map(m => moduleCost(m, e.mods[m] + 1))
+    .filter(c => full.includes(MAT[c.mat].zone)).sort((a, b) => (e.mats[a.mat] || 0) / a.n - (e.mats[b.mat] || 0) / b.n);
+  sim.sendCrawler(wants.length ? MAT[wants[0].mat].zone : full[full.length - 1], len, ['drill', 'cutter']);
+}
+
 function botCheck(t) {
   gateStep(t);
   state.autoSalvage = { rar: [0], plain: true, sig: 'keep' }; // auto-salvage Junk
@@ -377,6 +396,7 @@ function botCheck(t) {
 
   outpostStep();
   greenhouseStep(bossLvl);
+  expedStep();
 
   if (BOT.smartUp) { spendStep(t, frontier); } else for (;;) {
     // Casual: upgrades cheapest first while one costs ≤ its share of scrap.
@@ -457,7 +477,7 @@ function simulate(policyName, seed = SEED) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, income: { kills: 0, rollers: 0, rush: 0 }, killLog: [], rush: [], rollers: 0, rollerParts: 0, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, modules: 0, crawlerRuns: 0, mats: { crawler: 0, drops: 0 }, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, income: { kills: 0, rollers: 0, rush: 0 }, killLog: [], rush: [], rollers: 0, rollerParts: 0, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -505,6 +525,7 @@ function simulate(policyName, seed = SEED) {
     // Offline gap for the "returning" player.
     if (pol.cycle !== Infinity && t % pol.cycle >= pol.online) {
       const gap = Math.min(pol.cycle - (t % pol.cycle), end - t);
+      expedStep('long');
       state.lastSave = 0;
       sim.offlineProgress(gap * 1000);
       t += gap;
@@ -530,7 +551,7 @@ function simulate(policyName, seed = SEED) {
   const eq = Object.values(state.equipped).filter(Boolean);
   const drone = { level: state.level, up: Math.round(eq.reduce((n, it) => n + it.up, 0) / (eq.length || 1)), sigs: eq.filter(it => it.sig).length };
   return { policy: botNames.length > 1 ? `${botName}/${policyName}` : policyName, t, ...run, fused: state.workshop.fused, donors: state.workshop.donors || 0,
-    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone, ach: state.ach.got.length };
+    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone, ach: state.ach.got.length, mods: { ...state.exped.mods } };
 }
 
 // ---------------- Report ----------------
@@ -622,6 +643,7 @@ if (args.seeds) {
     for (const r of rs) for (const x of r.graftLog) gl[x] = (gl[x] || 0) + 1;
     if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
     if (TAPS != null) console.log(tapsLine(rs));
+    if (EXPED && rs.some(r => r.crawlerRuns)) console.log(`  expeditions per run: ${med(rs.map(r => r.crawlerRuns))} Crawler runs · materials ${med(rs.map(r => r.mats.crawler))} from the Crawler + ${med(rs.map(r => r.mats.drops))} dropped · ${med(rs.map(r => r.modules))} module levels (${Object.keys(MODULES).map(m => `${m[0].toUpperCase()}${med(rs.map(r => r.mods[m]))}`).join(' ')})`);
     console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
     (medRun[p] ||= {})[bn] = med(rs.map(r => (r.finished ? r.t : HOURS * 3600)));
     (notDone[p] ||= {})[bn] = rs.length - done.length;

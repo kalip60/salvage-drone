@@ -499,6 +499,87 @@ export const PACKS = {
   pollen: { name: 'Pollen pack', icon: '🌼', kills: 30, text: `+${POLLEN_PACK * 100}% cross odds when it's harvested` },
 };
 export const packCost = (k, s) => PACKS[k].kills * killScrap(s.maxLvl);
+
+// ---- Expeditions (plan C2.1): the Crawler and Signal contacts ----
+// The Comms Tower comes back online with the Chapter 1 finale and opens the Expedition Bay. It ships dark
+// with Chapter 2. The Crawler is a tracked salvage hauler (not a fighter, no gear): send it on timed runs
+// to a cleared zone for that zone's material. Signal contacts trade spare things for materials. Materials
+// pay for the Crawler's modules now and the Upgrade Tree later (C2.2). Bosses and elites of a cleared zone
+// rarely drop their zone's material too.
+export const EXPED_ZONE = CHAPTERS[0].zones[1];   // The Meltdown
+export const expedOpen = s => CH2_LIVE && (s.mastery[EXPED_ZONE] || 0) > 0;
+// One material per zone, in zone order.
+export const MATERIALS = [
+  { id: 'copper', name: 'Copper', icon: '🪙' },
+  { id: 'coolant', name: 'Coolant', icon: '🧴' },
+  { id: 'rareEarth', name: 'Rare Earth', icon: '🧲' },
+  { id: 'shards', name: 'Data Shards', icon: '💾' },
+  { id: 'cells', name: 'Fuel Cells', icon: '🔋' },
+  { id: 'rubber', name: 'Tread Rubber', icon: '🛞' },
+  { id: 'cryo', name: 'Cryo Gel', icon: '❄️' },
+  { id: 'resin', name: 'Spore Resin', icon: '🍄' },
+  { id: 'caps', name: 'Capacitors', icon: '🔌' },
+  { id: 'cable', name: 'Carbon Cable', icon: '🪢' },
+].slice(0, ZONES.length);
+export const MAT = Object.fromEntries(MATERIALS.map((m, z) => [m.id, { ...m, zone: z }]));
+// Run lengths: short for active play, long to fit the 8 h offline cap. Treads shorten the real time.
+export const RUN_LENGTHS = [
+  { id: 'short', name: 'Short', t: 20 * 60 },
+  { id: 'mid', name: 'Medium', t: 2 * 3600 },
+  { id: 'long', name: 'Long', t: 8 * 3600 },
+];
+export const runLength = id => RUN_LENGTHS.find(r => r.id === id);
+export const HAUL_RATE = 10;                        // material per hour of run, before modules and tools
+export const routePlating = z => Math.floor(z / 2); // Plating a route needs; each level short halves the haul
+export const PLATING_SPARE = 0.1;                   // +10% haul per Plating level above what the route needs
+export const routeFactor = (z, plating) => {
+  const d = routePlating(z) - plating;
+  return d > 0 ? Math.pow(0.5, d) : 1 + PLATING_SPARE * -d;
+};
+export const MODULE_MAX = 5;
+export const treadsTime = l => 1 - 0.08 * l;        // run time ×
+export const cargoMult = l => 1 + 0.2 * l;          // haul ×
+export const scannerMult = l => 1 + 0.25 * l;       // tool extras ×
+export const THIRD_SOCKET = 3;                      // Scanner level that adds a third tool socket
+export const toolSockets = mods => (mods.scanner >= THIRD_SOCKET ? 3 : 2);
+export const MODULES = {
+  treads: { name: 'Treads', icon: '⛓️', perk: l => `Runs take <b>−${Math.round((1 - treadsTime(l)) * 100)}%</b> time` },
+  plating: { name: 'Plating', icon: '🛡️', perk: l => `Handles routes up to <b>${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].icon} ${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].name}</b> at full haul` },
+  scanner: { name: 'Scanner', icon: '📡', perk: l => `Tool extras <b>×${scannerMult(l).toFixed(2)}</b>${l >= THIRD_SOCKET ? ' · <b>3</b> tool sockets' : ` <span class="muted">(3 sockets at level ${THIRD_SOCKET})</span>`}` },
+  cargo: { name: 'Cargo', icon: '📦', perk: l => `Haul <b>+${Math.round((cargoMult(l) - 1) * 100)}%</b>` },
+};
+// Level l of a module costs scrap and one material. Treads and Scanner take the even zones' materials,
+// Plating and Cargo the odd ones', so each level needs a zone the Crawler can already reach.
+export const moduleCost = (m, l) => {
+  const z = Math.min(ZONES.length - 1, m === 'plating' || m === 'cargo' ? 2 * l - 1 : 2 * l - 2);
+  return { scrap: 5 * killScrap((EXPED_ZONE + l) * 10, true), mat: MATERIALS[z].id, n: 15 * l };
+};
+// Tools: the choice on every run. Rates are per hour of run, times the Scanner.
+export const DRILL_BONUS = 0.5;
+export const TOOLS = {
+  drill: { name: 'Drill', icon: '⚒️', text: `+${DRILL_BONUS * 100}% of the zone's material` },
+  cutter: { name: 'Cutter', icon: '🪚', rate: 0.25, text: 'Opens sealed caches: a Refurbished+ part from the zone' },
+  jars: { name: 'Sample Jars', icon: '🫙', rate: 0.4, text: "Collects the zone's seeds" },
+  booster: { name: 'Signal Booster', icon: '📶', rate: 0.15, text: 'Picks up a new Signal contact, or a better rate on the next trade' },
+};
+// Signal contacts: send a trade, get materials back after a while. Each wants something different and
+// pays more for its favourite materials. The Signal Booster finds the ones not at the start.
+export const FAV_BONUS = 1.5, BOOST_BONUS = 1.25;
+export const CONTACTS = {
+  sorter: { name: 'Mail-Sorter Bot', icon: '📮', wants: 'scrap', fav: [3, 6], gives: 20, time: 3600,
+    text: 'Still sorting mail for a city with nobody in it. Takes scrap for postage.' },
+  forklift: { name: 'Forklift Caravan', icon: '🛻', wants: 'parts', n: 5, fav: [0, 1, 2], gives: 25, time: 3600,
+    text: 'Three forklifts in a convoy, hoarding anything with a bolt in it. Takes your spare parts.' },
+  weather: { name: 'Weather Station', icon: '🌦️', wants: 'sap', n: 6, fav: [6, 8], gives: 30, time: 2 * 3600,
+    text: 'A station AI that misses growing things. Takes sap.' },
+  lighthouse: { name: 'Lighthouse Beacon', icon: '🗼', wants: 'seeds', n: 2, fav: [5, 9], gives: 25, time: 3600,
+    text: 'A beacon on the old harbour wall, planting a garden on its gallery. Takes seeds.' },
+};
+export const START_CONTACTS = ['sorter', 'forklift'];
+export const tradeScrap = s => 2 * killScrap(Math.max(10, Math.floor((s.maxLvl - 1) / 10) * 10), true);   // 2 kills of the last boss beaten
+// Bosses and elites of a cleared zone rarely drop its material.
+export const MAT_DROP = { elite: 0.01, boss: 0.005 };
+export const MAT_DROP_N = [2, 4];
 // The cross odds of this plant's harvest at Hydroponics level l.
 export const crossOdds = (t, l) => mutChance(l) + (t && t.pollen ? POLLEN_PACK : 0);
 
@@ -967,6 +1048,8 @@ export const FEELINGS = {
   nailedIt:  { emote: 'hop', voice: 'fanfare', ms: 1800, big: true, lines: ['Nailed it!', 'Smash-tastic!', 'Clean sweep!'] },
   // Achievements
   trophy:    { emote: 'wiggle', voice: 'fanfare', ms: 1600, big: true, lines: ['Achievement!', 'Look what I did!', 'Put that on my chassis.', 'Ooh, a trophy!'] },
+  // Expeditions (plan C2.1): the Crawler is home
+  crawler:   { emote: 'nod', voice: 'up', ms: 1600, big: true, lines: ['Crawler\'s back!', 'Welcome home, big guy.', 'What did you find?', 'Unload it!'] },
 };
 // Signature parts each have their own line (used instead of the mood's pool).
 export const FEEL_SIG_LINES = {

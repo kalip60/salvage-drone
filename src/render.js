@@ -11,6 +11,7 @@ import {
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
+  CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
 } from './data.js';
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
@@ -18,9 +19,10 @@ import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
   ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
+  routeOpen, routeTime, runPreview, canUpgradeModule, tradePrice, tradeGives,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
-import { outpostMapSVG, buildingSVG } from './outpost.js';
+import { outpostMapSVG, buildingSVG, crawlerSVG } from './outpost.js';
 import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
@@ -719,6 +721,8 @@ export function statsModal() {
     ...EVENTS.filter(e => e.id in state.happenings.best).map(e => [`${e.icon} ${e.name} best`, e.best(state.happenings.best[e.id])]),
     ...(hydroOpen(state) ? [['Plants harvested', fmt(state.hydro.harvests)], ['Hybrids crossed', fmt(state.hydro.hybrids || 0)],
       ['Seed book', `${state.hydro.found.length} / ${Object.keys(SEEDS).length}`], ['Grafts', fmt(state.workshop.grafts || 0)], ['Nutrient packs used', fmt(state.hydro.packs || 0)]] : []),
+    ...(expedOpen(state) ? [['Crawler runs', fmt(state.exped.runs)], ['Trades', fmt(state.exped.traded)],
+      ['Signal contacts', `${state.exped.contacts.length} / ${Object.keys(CONTACTS).length}`]] : []),
     ['Parts retuned', fmt(state.workshop.retunes)],
     ['Parts re-forged', fmt(state.workshop.reforges)],
     ['Parts fused', fmt(state.workshop.fused)],
@@ -911,10 +915,12 @@ export function lootModal(lvl = state.lvl) {
 // drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and
 // re-forge), Recycler (plan 4.2, fusing) and Cargo Depot (more cargo slots), each under its building
 // card (plan 4.3).
-// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot' | 'hydro'.
+// ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot' | 'hydro' | 'bay'.
 const OP_PEEK = {
   hydro: ['🌱 Hydroponics', `Locked. Grow the last plants on Earth in here — beat ${ZONES[1].boss.icon} <b>${ZONES[1].boss.name}</b> to open it.`],
-  bay: ['🚚 Expedition Bay', 'Coming later: send scavenger sub-drones out on timed runs.'],
+  bay: ['🚚 Expedition Bay', CH2_LIVE
+    ? `Locked. The Comms Tower comes back online when ${ZONES[EXPED_ZONE].boss.icon} <b>${ZONES[EXPED_ZONE].boss.name}</b> falls: then send the Crawler out for materials.`
+    : 'Coming in Chapter 2: send the Crawler out on timed runs for materials.'],
 };
 // `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
 export function showOutpost(id, bld) {
@@ -976,7 +982,10 @@ function opInfo() {
     seen[b] = p.lv;
     if (ui.opBurst && ui.opBurst.b === b && now < ui.opBurst.until) p.burst = true;
   }
-  return { workshop, recycler, depot, dock: { name: 'Drone Dock' }, hydro, bay: { name: 'Expedition Bay', locked: true } };
+  // Expedition Bay (plan C2.1): ! while the Crawler is home and idle; tyre tracks while it's out.
+  const ex = state.exped, open = expedOpen(state);
+  const bay = { name: 'Expedition Bay', locked: !open, away: !!(open && ex.run), alert: open && !ex.run ? '!' : '' };
+  return { workshop, recycler, depot, dock: { name: 'Drone Dock' }, hydro, bay };
 }
 // The Recycler's picked parts (cargo ids); main.js edits it through these.
 export const fuseSelection = () => (ui.fuseSel = ui.fuseSel || []);
@@ -1006,6 +1015,14 @@ function refreshOutpost() {
       ? busy.map(k => `<button class="op-hud op-crew" data-action="opOpen" data-b="${k}" title="Open the ${BUILDINGS[k].name}">🏗️ ${BUILDINGS[k].name} → level ${state.outpost[k] + 1}
           <span class="op-crew-bar"><span class="fill" data-build-fill="${k}"></span></span><b data-build-left="${k}"></b></button>`).join('')
       : `<div class="op-hud op-crew idle">🏗️ Crew idle</div>`);
+  } else if (b === 'bay') {
+    ui.opKey = null;
+    setHTML($('ribbon'), '<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>🚚</span>Expedition Bay');
+    const keep = ui.opScreenEnter ? 0 : view.querySelector('.op-main')?.scrollTop || 0;
+    setHTML(view, bayHTML(ui.opScreenEnter));
+    const main = view.querySelector('.op-main');
+    if (main && keep) main.scrollTop = keep;
+    ui.opScreenEnter = false;
   } else if (b === 'hydro') {
     ui.opKey = null;
     setHTML($('ribbon'), '<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>🌱</span>Hydroponics');
@@ -1032,6 +1049,7 @@ function refreshOutpost() {
     const k = el.dataset.buildFill, t = bds[k];
     if (t !== undefined) el.style.width = (100 - Math.max(0, t) / BUILD_TIME[state.outpost[k] + 1] * 100) + '%';
   }
+  if (b === 'bay') bayTimers(view);
 }
 // ---- Hydroponics greenhouse (plan 5.1): the scene is built once per visit; the plots, the shelf and
 // Scrappy's spot are swapped only when they change, and bars and countdowns are set in place, so the
@@ -1201,6 +1219,145 @@ function ghStoreHTML() {
     <div class="ws-label">Sap</div>${list(h.sap, 'Harvest a ripe plant for its sap.', ' sap')}
     ${Object.keys(h.sap).length ? `<p class="muted ws-note">🌿 Graft it at the 🛠️ Workshop: ${GRAFT_SAP} sap of one plant puts its perk into a part.</p>` : ''}
   </div>`;
+}
+// ---- Expedition Bay (plan C2.1): the Crawler's planner (or its run), its modules, Signal contacts ----
+// The HTML only changes when something it shows changes; countdowns, bars and the Crawler's spot on the
+// route are set in place by bayTimers(), so a <select> or a button under the cursor stays put.
+const matChip = (id, n, cls = '') => { const M = MATERIALS.find(m => m.id === id); return `<span class="bay-mat${cls}" title="${M.name}">${M.icon} <b>${fmt(n)}</b> ${M.name}</span>`; };
+const openRoutes = () => ZONES.map((_, z) => z).filter(routeOpen);
+// The plan on the planner: the last run's (or the best full-haul route), kept in ui while you pick.
+export function bayPlan() {
+  const ex = state.exped, routes = openRoutes(), mods = ex.mods;
+  if (!ui.bayPlan) {
+    const l = ex.last, best = [...routes].reverse().find(z => routePlating(z) <= mods.plating) ?? routes[0];
+    ui.bayPlan = l ? { ...l, tools: [...l.tools] } : { z: best, len: 'mid', tools: ['drill'] };
+  }
+  const p = ui.bayPlan;
+  if (!routes.includes(p.z)) p.z = routes[routes.length - 1];
+  p.tools = p.tools.slice(0, toolSockets(mods));
+  return p;
+}
+function bayHTML(enter) {
+  const ex = state.exped, mods = ex.mods;
+  // Materials: every cleared zone's, even at 0, so you can see what there is to find.
+  const mats = MATERIALS.map((m, z) => (routeOpen(z) || ex.mats[m.id] ? matChip(m.id, ex.mats[m.id] || 0, ex.mats[m.id] ? '' : ' none') : '')).join('');
+  const modules = Object.entries(MODULES).map(([k, M]) => {
+    const l = mods[k];
+    let act;
+    if (l >= MODULE_MAX) act = '<div class="muted ws-note">Fully upgraded.</div>';
+    else {
+      const c = moduleCost(k, l + 1), mat = MATERIALS.find(m => m.id === c.mat), have = ex.mats[c.mat] || 0;
+      act = `<div class="muted bay-next">Level ${l + 1}: ${M.perk(l + 1)}</div>
+        <button class="mini wide" data-action="bayMod" data-m="${k}" ${canUpgradeModule(k) ? '' : 'disabled'}>⬆️ 🔩${fmt(c.scrap)} · <span class="${have < c.n ? 'bay-short' : ''}">${mat.icon} ${c.n}</span></button>`;
+    }
+    return `<div class="bay-mod"><div class="bay-mod-head"><b>${M.icon} ${M.name}</b><span class="bay-lv">LV ${l}</span></div>
+      ${l ? `<div class="bay-perk">${M.perk(l)}</div>` : ''}${act}</div>`;
+  }).join('');
+  return `<div class="op-screen bay-screen${enter ? ' op-enter' : ''}">
+    <div class="op-side">
+      <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
+      <div class="op-stage">${buildingSVG('bay', false, 0, { away: !!ex.run })}</div>
+      <div class="op-bld"><div class="op-bld-head"><b>🧰 Crawler modules</b><span class="muted">scrap + materials</span></div>${modules}</div>
+    </div>
+    <div class="op-main panel">
+      <p class="ws-scrap">🔩 <b id="wsScrap"></b> scrap</p>
+      <div class="bay-mats">${mats}</div>
+      <h3 class="bay-h">🚚 The Crawler</h3>
+      ${ex.run ? bayRunHTML() : bayPlannerHTML()}
+      <h3 class="bay-h">📡 Signal contacts</h3>
+      ${bayContactsHTML()}
+    </div>
+  </div>`;
+}
+// What a run is expected to bring back, as text.
+function previewText(p, z) {
+  const M = MATERIALS[z], bits = [`<b>~${fmt(Math.round(p.n))} ${M.icon} ${M.name}</b>`];
+  if (p.caches) bits.push(`${p.caches.toFixed(1)} sealed caches`);
+  if (p.seeds) bits.push(`${p.seeds.toFixed(1)} seeds`);
+  if (p.signals) bits.push(p.signals < 1 ? `${Math.round(p.signals * 100)}% chance of a signal` : `${p.signals.toFixed(1)} signals`);
+  return bits.join(' · ');
+}
+function bayPlannerHTML() {
+  const ex = state.exped, mods = ex.mods, plan = bayPlan(), sockets = toolSockets(mods);
+  const routes = openRoutes().map(z => {
+    const Z = ZONES[z], M = MATERIALS[z], need = routePlating(z), short = need > mods.plating;
+    return `<button class="bay-route-btn${plan.z === z ? ' on' : ''}" data-action="bayZone" data-z="${z}" title="${escapeAttr(`${Z.name}: ${M.name}. Needs Plating ${need}.`)}">
+      <span class="bay-rz">${Z.icon} ${Z.name}</span><span class="bay-rm">${M.icon} ${M.name}</span>
+      <span class="bay-rp${short ? ' short' : ''}">🛡️ ${need}</span></button>`;
+  }).join('');
+  const lens = RUN_LENGTHS.map(r => `<button class="mini${plan.len === r.id ? ' on' : ''}" data-action="bayLen" data-len="${r.id}">${r.name} · ${fmtTime(routeTime(r.id))}</button>`).join('');
+  const tools = Object.entries(TOOLS).map(([k, T]) => {
+    const on = plan.tools.includes(k), noSeed = k === 'jars' && !seedOfZoneSafe(plan.z), full = !on && plan.tools.length >= sockets;
+    const why = noSeed ? ' (no known plants grow here)' : '';
+    return `<button class="bay-tool${on ? ' on' : ''}" data-action="bayTool" data-t="${k}" ${full || (noSeed && !on) ? 'disabled' : ''} title="${escapeAttr(T.text + why)}">
+      <b>${T.icon} ${T.name}</b><span>${T.text}${why}</span></button>`;
+  }).join('');
+  const p = runPreview(plan.z, plan.len, plan.tools), need = routePlating(plan.z);
+  const warn = p.factor < 1 ? `<p class="bay-warn">⚠️ Plating ${mods.plating}/${need}: this route is too hard, so the Crawler brings back only ${Math.round(p.factor * 100)}% (extras too). Upgrade 🛡️ Plating.</p>` : '';
+  return `<div class="ws-label">Route <span class="muted">· beaten zones; 🛡️ = Plating needed for a full haul</span></div><div class="bay-routes">${routes}</div>
+    <div class="ws-label">Length</div><div class="bay-row">${lens}</div>
+    <div class="ws-label">Tools <span class="muted">· ${plan.tools.length}/${sockets} sockets</span></div><div class="bay-tools">${tools}</div>
+    <p class="bay-preview">Expected: ${previewText(p, plan.z)}</p>${warn}
+    <button class="primary wide" data-action="baySend">🚚 Send the Crawler to ${ZONES[plan.z].icon} ${ZONES[plan.z].name} (${fmtTime(routeTime(plan.len))})</button>`;
+}
+const seedOfZoneSafe = z => BASE_SEEDS.find(k => SEEDS[k].zone === z);
+function bayRunHTML() {
+  const r = state.exped.run, Z = ZONES[r.z], p = runPreview(r.z, r.len, r.tools, r.mods);
+  const tools = r.tools.length ? r.tools.map(t => `${TOOLS[t].icon} ${TOOLS[t].name}`).join(' · ') : 'no tools';
+  return `<div class="bay-run">
+      <div class="bay-trip"><span class="bay-end">🏚️ Outpost</span>
+        <div class="bay-track"><div class="bay-crawler" id="bayCrawler">${crawlerSVG(true)}</div></div>
+        <span class="bay-end">${Z.icon} ${Z.name}</span></div>
+      <p><b id="bayLeg"></b> · back in <b data-run-left></b></p>
+      <div class="op-progress"><div class="bar"><div class="fill" data-run-fill></div></div></div>
+      <p class="muted">${tools} · expected ${previewText(p, r.z)}</p>
+    </div>`;
+}
+function bayContactsHTML() {
+  const ex = state.exped, routes = openRoutes();
+  const cards = ex.contacts.map(c => {
+    const C = CONTACTS[c], t = ex.trades[c], favs = C.fav.filter(z => z < ZONES.length).map(z => MATERIALS[z].icon).join(' ');
+    let body;
+    if (t) {
+      const M = MATERIALS[t.z];
+      body = `<div class="op-progress"><span>Delivering <b>${t.n} ${M.icon} ${M.name}</b> — <b data-trade-left="${c}"></b> left</span>
+        <div class="bar"><div class="fill" data-trade-fill="${c}"></div></div></div>`;
+    } else {
+      const pick = routes.includes(ex.pick[c]) ? ex.pick[c] : (C.fav.find(z => routes.includes(z)) ?? routes[routes.length - 1]);
+      const price = tradePrice(c), opts = routes.map(z => `<option value="${z}"${z === pick ? ' selected' : ''}>${MATERIALS[z].icon} ${MATERIALS[z].name}${C.fav.includes(z) ? ' ★' : ''}</option>`).join('');
+      const have = C.wants === 'scrap' ? '' : ` <span class="muted">(you have ${fmt(price.have)})</span>`;
+      body = `<div class="bay-deal"><span>Pay <b class="${price.ok ? '' : 'bay-short'}">${price.text}</b>${have}</span>
+        <span>→ <select data-trade-pick="${c}">${opts}</select> <b>×${tradeGives(c, pick)}</b> in ${fmtTime(C.time)}</span>
+        <button class="mini" data-action="bayTrade" data-c="${c}" data-z="${pick}" ${price.ok ? '' : 'disabled'}>📡 Trade</button></div>`;
+    }
+    return `<div class="bay-contact"><div class="bay-c-head"><b>${C.icon} ${C.name}</b>${favs ? `<span class="muted" title="Pays ×${FAV_BONUS} for these">★ ×${FAV_BONUS}: ${favs}</span>` : ''}</div>
+      <div class="muted bay-c-text">${C.text}</div>${body}</div>`;
+  }).join('');
+  const left = Object.keys(CONTACTS).length - ex.contacts.length;
+  return `${ex.boost ? `<p class="bay-boost">📶 Strong signal: your next trade pays <b>+${Math.round((BOOST_BONUS - 1) * 100)}%</b>.</p>` : ''}
+    <div class="bay-contacts">${cards}</div>
+    ${left ? `<p class="muted ws-note">📶 ${left} more on the air. Take the Signal Booster on a run to pick them up.</p>` : ''}`;
+}
+// Countdowns, bars and the Crawler's spot: out to the zone for the first half, home for the second.
+function bayTimers(view) {
+  const ex = state.exped, r = ex.run;
+  if (r) {
+    const p = Math.min(1, Math.max(0, 1 - r.left / r.time)), home = p > 0.5, pos = home ? 2 - 2 * p : 2 * p;
+    const cr = $('bayCrawler');
+    if (cr) { cr.style.left = (pos * 100).toFixed(2) + '%'; cr.classList.toggle('home', home); }
+    const leg = $('bayLeg');
+    if (leg) leg.textContent = home ? `Heading home from ${ZONES[r.z].name}` : `On the way to ${ZONES[r.z].name}`;
+    for (const el of view.querySelectorAll('[data-run-left]')) el.textContent = fmtTime(Math.max(0, Math.ceil(r.left)));
+    for (const el of view.querySelectorAll('[data-run-fill]')) el.style.width = (p * 100).toFixed(1) + '%';
+  }
+  for (const el of view.querySelectorAll('[data-trade-left]')) {
+    const t = ex.trades[el.dataset.tradeLeft];
+    if (t) el.textContent = fmtTime(Math.max(0, Math.ceil(t.left)));
+  }
+  for (const el of view.querySelectorAll('[data-trade-fill]')) {
+    const c = el.dataset.tradeFill, t = ex.trades[c];
+    if (t) el.style.width = (100 - Math.max(0, t.left) / CONTACTS[c].time * 100) + '%';
+  }
 }
 // A building's screen: its picture and card on the left, its tools on the right.
 function opScreenHTML(b, enter) {

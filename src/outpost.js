@@ -181,14 +181,54 @@ SPR.hydro = (building, look, lv, p = {}) => {
   return s + `<rect x="-14" y="-24" width="28" height="22" rx="3" fill="#1a2a18" stroke="${OL}" stroke-width="2.5"/><rect x="-10" y="-20" width="20" height="14" rx="2" fill="#8ff0a2" opacity=".55" class="op-flicker"/>` + pool(0, 6, 34, .3);
 };
 
-SPR.bay = () => {
+// The Crawler (plan C2.1): a big, slow, tracked salvage hauler, seen from the side and facing +x. The
+// front edge of its treads is y = 0. `beacon`: the amber light on the cab spins (it's on a run).
+export function crawlerSprite(beacon = false) {
+  let s = `<ellipse cx="0" cy="2" rx="62" ry="7" fill="#1e0f19" opacity=".45"/>`;
+  // cargo bed: crates and a scrap pile behind the cab
+  s += `<rect x="-50" y="-58" width="60" height="26" rx="3" fill="${C.rustT}" stroke="${OL}" stroke-width="3"/>`;
+  s += at(-36, -58, box(-10, 20, 10, 10, C.wood, C.woodF, 3)) + at(-14, -58, box(-9, 18, 14, 8, C.steelT, C.steelF, 3));
+  s += `<path d="M-6 -58 l6 -10 l6 4 l4 -6 l4 12 Z" fill="#5d544b" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>`;
+  s += rivets([[-45, -50], [5, -50], [-45, -38], [5, -38]]);
+  // cab with a lit window, an antenna and a beacon
+  s += `<path d="M10 -32 V-62 Q10 -68 16 -68 H38 Q46 -68 50 -58 L56 -40 V-32 Z" fill="${C.steelT}" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`;
+  s += `<path d="M18 -62 H37 Q42 -62 44 -56 L48 -46 H18 Z" fill="#1b3a44" stroke="${OL}" stroke-width="2.5"/><path d="M21 -59 H34 L37 -50 H21 Z" fill="#7de8ff" opacity=".55"/>`;
+  s += `<path d="M14 -66 L8 -88" stroke="${OL}" stroke-width="2.5"/><circle cx="8" cy="-89" r="2.5" fill="#ff4d4d"/>`;
+  s += `<rect x="24" y="-74" width="10" height="7" rx="2" fill="${C.amber}" stroke="${OL}" stroke-width="2"/>`;
+  if (beacon) s += `<g transform="translate(29 -71)"><g class="op-spin"><path d="M0 0 L22 -6 L22 6 Z" fill="#ffd27a" opacity=".55"/></g></g>`;
+  s += `<rect x="52" y="-44" width="9" height="6" rx="2" fill="#fff3c4" stroke="${OL}" stroke-width="2"/>`;
+  // treads: a long rounded belt with road wheels
+  s += `<rect x="-58" y="-34" width="120" height="34" rx="16" fill="#20252b" stroke="${OL}" stroke-width="3.5"/>`;
+  s += `<rect x="-54" y="-30" width="112" height="26" rx="12" fill="none" stroke="#3a424c" stroke-width="2" stroke-dasharray="5 4"/>`;
+  for (const x of [-42, -18, 6, 30, 46]) s += `<circle cx="${x}" cy="-17" r="${x === 46 || x === -42 ? 10 : 8}" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5"/><circle cx="${x}" cy="-17" r="3" fill="${OL}"/>`;
+  s += `<path d="M-50 -31 H52" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>`;
+  return s;
+}
+// The Crawler on its own, for the Bay's route strip.
+export const crawlerSVG = beacon => `<svg viewBox="-66 -96 132 102" aria-hidden="true">${DEFS}${crawlerSprite(beacon)}</svg>`;
+
+// Expedition Bay: locked, a dark hangar with a padlock. Open (plan C2.1), its door is up, the bay is lit,
+// and the Crawler is parked in front, or tyre tracks lead off while it's out on a run.
+SPR.bay = (building, look, lv, p = {}) => {
   let s = shadow(-100, 200, 30, 110) + box(-100, 200, 30, 110, C.concT, C.concF);
   s += at(-56, -94, box(-14, 28, 8, 20, C.steelT, C.steelF)) + at(-12, -94, box(-14, 28, 8, 20, C.steelT, C.steelF));
   s += `<rect x="36" y="-122" width="40" height="30" rx="2" fill="${C.darkT}" stroke="${OL}" stroke-width="2.5"/><path d="M36 -107 H76" stroke="${OL}" stroke-opacity=".5" stroke-width="2"/>`;
-  s += `<text x="0" y="-52" text-anchor="middle" font-family="Russo One, sans-serif" font-size="15" letter-spacing="2" fill="#e8ebef" opacity=".25">BAY 01</text>`;
-  s += `<rect x="-62" y="-28" width="124" height="28" fill="#0a0d10" stroke="${OL}" stroke-width="2.5"/><rect x="-62" y="-28" width="124" height="16" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
-  s += `<path d="M-60 -23 H60 M-60 -17 H60" stroke="${OL}" stroke-opacity=".35" stroke-width="1.5"/><circle cx="-34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/><circle cx="34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/>`;
-  return s + padlock(0, -10, .9);
+  s += `<text x="0" y="-52" text-anchor="middle" font-family="Russo One, sans-serif" font-size="15" letter-spacing="2" fill="#e8ebef" opacity="${p.locked ? .25 : .55}">BAY 01</text>`;
+  if (p.locked) {
+    s += `<rect x="-62" y="-28" width="124" height="28" fill="#0a0d10" stroke="${OL}" stroke-width="2.5"/><rect x="-62" y="-28" width="124" height="16" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+    s += `<path d="M-60 -23 H60 M-60 -17 H60" stroke="${OL}" stroke-opacity=".35" stroke-width="1.5"/><circle cx="-34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/><circle cx="34" cy="-4" r="6" fill="#20252b" stroke="${OL}" stroke-width="2"/>`;
+    return s + padlock(0, -10, .9);
+  }
+  // the comms dish on the roof is live again
+  s += at(56, -96, `<ellipse cx="0" cy="-10" rx="14" ry="10" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/><circle cx="0" cy="-10" r="3" fill="${OL}"/><circle cx="0" cy="-26" r="3" fill="#5fe07a" class="op-blink"/><path d="M0 -10 V-24" stroke="${OL}" stroke-width="2"/>`);
+  // door rolled up: a lit hangar inside, the door's bottom edge under the lintel
+  s += `<rect x="-62" y="-28" width="124" height="28" fill="#2a2016" stroke="${OL}" stroke-width="2.5"/><rect x="-62" y="-30" width="124" height="6" fill="${C.steelT}" stroke="${OL}" stroke-width="2.5"/>`;
+  s += `<rect x="-58" y="-23" width="116" height="22" fill="url(#opWin)" opacity=".5" class="op-flicker"/>`;
+  s += `<path d="M-50 -4 H50" stroke="#c99634" stroke-width="3" stroke-dasharray="10 8" opacity=".8"/>` + pool(0, 14, 50, .32);
+  if (p.away) {
+    s += `<path d="M-30 4 C-34 40 -10 70 -40 110 M22 4 C18 40 42 70 12 110" fill="none" stroke="#1e0f19" stroke-opacity=".45" stroke-width="10" stroke-dasharray="4 5"/>`;
+  } else s += `<g transform="translate(4 40) scale(.82)">${crawlerSprite()}</g>`;
+  return s;
 };
 
 // Cargo Depot: a corrugated storage shed with a roll-up door. Crates pile up beside it as it levels.
@@ -239,7 +279,7 @@ export const PLOTS = [
   { id: 'dock', x: 600, y: 470, hit: [-100, -180, 225, 185] },
   { id: 'depot', x: 600, y: 170, badge: [74, -124], hit: [-118, -132, 236, 146], crane: [760, 132, false] },
   { id: 'hydro', x: 355, y: 612, badge: [86, -128], hit: [-94, -152, 188, 160], crane: [225, 560, true] },
-  { id: 'bay', x: 850, y: 614, hit: [-102, -144, 205, 152] },
+  { id: 'bay', x: 850, y: 614, hit: [-102, -144, 205, 200], alertAt: [86, -128] },
 ];
 
 let ground = null;   // the static backdrop (city, yard, wall) never changes, so build it once
@@ -354,7 +394,7 @@ export function outpostMapSVG(info, look, calm) {
 }
 
 // One building on its own, for the top of its screen.
-const VIEW = { workshop: '-130 -160 290 200', recycler: '-170 -180 320 210', depot: '-135 -150 280 190' };
-export function buildingSVG(id, building, lv) {
-  return `<svg class="op-svg" viewBox="${VIEW[id]}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${DEFS}${SPR[id](building, null, lv)}</svg>`;
+const VIEW = { workshop: '-130 -160 290 200', recycler: '-170 -180 320 210', depot: '-135 -150 280 190', bay: '-125 -150 250 220' };
+export function buildingSVG(id, building, lv, p) {
+  return `<svg class="op-svg" viewBox="${VIEW[id]}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${DEFS}${SPR[id](building, null, lv, p)}</svg>`;
 }

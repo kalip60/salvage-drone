@@ -166,6 +166,7 @@ on('rollerSmash', ({ golden }) => { if (golden) feel('jackpot'); });
 on('eventStart', () => feel('incoming'));
 on('eventEnd', (ev, { good }) => { if (good) feel('nailedIt', { delay: 400 }); });
 on('achievement', () => feel('trophy', { delay: 1200 }));
+on('crawlerBack', () => feel('crawler', { delay: 600 }));
 on('story', id => { if (FEEL_STORY.includes(id)) setTimeout(() => feel('puzzled'), 2800); });
 
 // Idle a long time: Scrappy dozes off (lid closed, "z z z"). Any input wakes it; tapping Scrappy

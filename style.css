@@ -1841,3 +1841,45 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
   .si-label, .si-label[data-short]::after { font-size: 9.5px; letter-spacing: 0; }
   .si-label[data-short] { font-size: 0; }
 }
+
+/* ---- Expedition Bay (plan C2.1) ---- */
+.bay-mats { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.bay-mat { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #ffffff0a; border: 1px solid var(--edge); white-space: nowrap; }
+.bay-mat b { color: var(--text); font-variant-numeric: tabular-nums; }
+.bay-mat.none { opacity: .55; }
+.bay-h { font-family: var(--head); font-size: 15px; margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--edge); }
+.bay-routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 6px; }
+.bay-route-btn { display: grid; grid-template-columns: 1fr auto; gap: 1px 6px; text-align: left; padding: 6px 8px; font-size: 12px; }
+.bay-rz { font-weight: 700; }
+.bay-rm { grid-column: 1; color: var(--muted); }
+.bay-rp { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 11px; color: #8ff0a2; }
+.bay-rp.short { color: #ff8a6a; }
+.bay-route-btn.on, .bay-row button.on, .bay-tool.on { border-color: var(--amber); background: #ffb02026; box-shadow: inset 0 0 0 1px #ffb02066; }
+.bay-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.bay-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.bay-tool { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 6px 8px; font-size: 12px; }
+.bay-tool span { color: var(--muted); font-size: 11px; line-height: 1.3; }
+.bay-preview { margin: 10px 0 6px; font-size: 13px; }
+.bay-warn { margin: 0 0 8px; padding: 6px 9px; border-radius: 6px; font-size: 12px; background: #c4521f22; border: 1px solid #c4521f66; }
+.bay-short { color: #ff8a6a; }
+.bay-boost { margin: 0 0 8px; font-size: 12px; color: #9fd0ff; }
+.bay-run p { margin: 6px 0; }
+.bay-trip { display: flex; align-items: flex-end; gap: 8px; font-size: 12px; }
+.bay-end { flex: none; padding-bottom: 4px; font-weight: 700; }
+.bay-track { position: relative; flex: 1; height: 58px; margin: 0 30px; background: linear-gradient(90deg, #8a6a48 50%, transparent 0) 0 calc(100% - 6px) / 14px 3px repeat-x; }
+.bay-crawler { position: absolute; bottom: 0; left: 0; width: 66px; transform: translateX(-50%); transition: left .4s linear; }
+.bay-crawler svg { display: block; width: 100%; height: auto; }
+.bay-crawler.home svg { transform: scaleX(-1); }
+.bay-screen .op-bld { font-size: 12px; }
+.bay-mod { padding: 7px 0; border-top: 1px solid var(--edge); }
+.bay-mod:first-of-type { border-top: none; }
+.bay-mod-head { display: flex; justify-content: space-between; align-items: baseline; }
+.bay-lv { font: 11px var(--head); color: #8ff0a2; }
+.bay-perk { margin: 2px 0; }
+.bay-next { margin: 3px 0 4px; font-size: 11px; }
+.bay-contacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.bay-contact { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: #ffffff06; font-size: 12px; }
+.bay-c-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.bay-c-text { margin: 3px 0 6px; line-height: 1.35; }
+.bay-deal { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.bay-deal select { font-size: 12px; padding: 2px 4px; }

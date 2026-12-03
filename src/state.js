@@ -2,7 +2,7 @@
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
-  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES } from './data.js';
+  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES, MAT, MODULE_MAX, TOOLS, CONTACTS, runLength } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -22,6 +22,13 @@ export const newLoadouts = () =>
 export const newLife = () => ({ crits: 0, bestHit: 0, scrap: 0, bestR: -1, flawless: 0 });
 
 export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false, eliteSeeds: [] });
+
+// Expeditions (plan C2.1): materials by MATERIALS id, Crawler module levels, the run out now
+// ({ z, len, tools, left, time, mods } or null), the last plan (the Bay's planner starts from it), contacts
+// found, trades in progress by contact ({ z, n, left }), each contact's picked material zone, and
+// whether the next trade gets the Signal Booster's better rate.
+export const newExped = () => ({ mats: {}, mods: { treads: 0, plating: 0, scanner: 0, cargo: 0 }, run: null, last: null,
+  contacts: [], trades: {}, pick: {}, boost: false, runs: 0, traded: 0 });
 
 export function newState() {
   return {
@@ -54,6 +61,7 @@ export function newState() {
     builds: {},                   // constructions in progress: building key → seconds left
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     hydro: newHydro(),            // Hydroponics (plan 5): troughs [{ sp, age } | null], seeds and sap by species
+    exped: newExped(),            // Expeditions (plan C2.1); saves from before them start empty, no version bump
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -238,6 +246,7 @@ export function migrate(data) {
   }
   // A graft must name a species (signature parts have a socket too since plan 6.6).
   for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && it.graft && !SEEDS[it.graft]) delete it.graft;
+  s.exped = cleanExped(data.exped);
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
@@ -274,6 +283,29 @@ export function migrate(data) {
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   s.stats = s.stats !== false;
   return s;
+}
+
+// Expeditions: known ids and zones only, whole non-negative counts. A run or trade to a zone past this
+// build's last one (a save from a build with more zones) is dropped; materials are kept.
+function cleanExped(e) {
+  const d = newExped(), okZ = v => Number.isInteger(v) && v >= 0 && v < ZONES.length, num = v => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+  if (!e || typeof e !== 'object') return d;
+  for (const [k, n] of Object.entries(e.mats || {})) if (MAT[k] && num(n) >= 1) d.mats[k] = Math.floor(num(n));
+  for (const m in d.mods) d.mods[m] = Math.min(MODULE_MAX, Math.floor(num(e.mods && e.mods[m])));
+  const tools = a => (Array.isArray(a) ? [...new Set(a.filter(t => TOOLS[t]))].slice(0, 3) : []);
+  const r = e.run;
+  if (r && okZ(r.z) && runLength(r.len) && Number.isFinite(+r.left) && num(r.time))
+    d.run = { z: r.z, len: r.len, tools: tools(r.tools), left: +r.left, time: +r.time, mods: Object.assign({ ...d.mods }, r.mods) };
+  const l = e.last;
+  if (l && okZ(l.z) && runLength(l.len)) d.last = { z: l.z, len: l.len, tools: tools(l.tools) };
+  d.contacts = Array.isArray(e.contacts) ? [...new Set(e.contacts.filter(c => CONTACTS[c]))] : [];
+  for (const [c, t] of Object.entries(e.trades || {}))
+    if (d.contacts.includes(c) && t && okZ(t.z) && num(t.n) && Number.isFinite(+t.left)) d.trades[c] = { z: t.z, n: Math.floor(num(t.n)), left: +t.left };
+  for (const [c, v] of Object.entries(e.pick || {})) if (CONTACTS[c] && okZ(v)) d.pick[c] = v;
+  d.boost = !!e.boost;
+  d.runs = Math.floor(num(e.runs));
+  d.traded = Math.floor(num(e.traded));
+  return d;
 }
 
 // Chapters (plan C2.0). The number of zones depends on the build (Chapter 2 ships dark), so this runs on

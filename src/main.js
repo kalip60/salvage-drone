@@ -1,13 +1,13 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS, CHANGELOG, CHAPTERS, ZONES } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS, CHANGELOG, CHAPTERS, ZONES, MATERIALS, CONTACTS, toolSockets } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
-  plantSeed, harvest, digUp, feed, graft, ownedPart,
+  plantSeed, harvest, digUp, feed, graft, ownedPart, sendCrawler, upgradeModule, startTrade,
 } from './sim.js';
 import { emit, on } from './events.js';
 import { startSession } from './track.js';
@@ -20,7 +20,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -159,6 +159,26 @@ document.addEventListener('click', ev => {
     case 'opBack': showOutpost(null, 'map'); return;
     case 'opPeekMenu': opPeek(el.dataset.b, ev.clientX + 4, ev.clientY + 4); return;
     case 'opBuild': startBuild(el.dataset.b); break;
+    // Expedition Bay (plan C2.1)
+    case 'bayZone': bayPlan().z = +el.dataset.z; break;
+    case 'bayLen': bayPlan().len = el.dataset.len; break;
+    case 'bayTool': {
+      const p = bayPlan(), t = el.dataset.t;
+      if (p.tools.includes(t)) p.tools = p.tools.filter(x => x !== t);
+      else if (p.tools.length < toolSockets(state.exped.mods)) p.tools.push(t);
+      break;
+    }
+    case 'baySend': { const p = bayPlan(); sendCrawler(p.z, p.len, p.tools); break; }
+    case 'bayMod': upgradeModule(el.dataset.m); break;
+    case 'bayTrade': {
+      const c = el.dataset.c, C = CONTACTS[c], z = +el.dataset.z, M = MATERIALS[z];
+      // Parts, sap and seeds are worth a look before they go; scrap is just scrap.
+      guarded(C.wants !== 'scrap' && {
+        title: `Trade with the ${C.name}?`, ok: 'Trade',
+        text: `It takes ${C.n} ${{ parts: 'spare parts (your weakest cargo parts that aren\'t signature, grafted or in a set)', sap: 'sap, from your biggest jars first', seeds: 'seeds, from your biggest piles first' }[C.wants]} for ${M.icon} ${M.name}.`,
+      }, () => startTrade(c, z));
+      return;
+    }
     case 'ghSel': selectTrough(+el.dataset.i); break;
     case 'ghBook': bookModal(); return;
     case 'ghPlant': plantSeed(+el.dataset.i, el.dataset.sp); break;
@@ -277,6 +297,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
   if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
+  if (ev.target.dataset.tradePick != null) { state.exped.pick[ev.target.dataset.tradePick] = +ev.target.value; renderPanels(); }
   if (ev.target.id === 'fxToggle') { state.fx = ev.target.checked; calm(); }
   if (ev.target.id === 'feelSel') { state.feelings = ev.target.value; calm(); }
   if (ev.target.id === 'motionSel') {
@@ -324,15 +345,18 @@ window.resetGame = resetGame;
 function showOfflineSummary(r) {
   const best = r.bestKept;
   showModal(`<h2>🛰️ While you were away</h2>
-    <p class="muted">Scrappy kept ${r.boss ? `farming ${r.boss.icon} <b>${escapeHTML(r.boss.name)}</b>` : 'scavenging'} for ${fmtTime(r.elapsed)}.</p>
+    ${r.quiet ? '<p class="muted">The Outpost kept busy while you were gone.</p>' : `<p class="muted">Scrappy kept ${r.boss ? `farming ${r.boss.icon} <b>${escapeHTML(r.boss.name)}</b>` : 'scavenging'} for ${fmtTime(r.elapsed)}.</p>
     ${r.farmFailed ? '<p class="muted" style="font-size:12px">⚠️ The farmed boss was too tough to beat in time, so Scrappy farmed the stage before it.</p>' : ''}
     <div class="kv"><span>🎯 Machines destroyed</span><b>${fmt(r.kills)}</b></div>
     <div class="kv"><span>🔩 Scrap collected</span><b>+${fmt(r.scrap)}</b></div>
     <div class="kv"><span>⬆️ Levels gained</span><b>+${r.levels}</b></div>
-    <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>
+    <div class="kv"><span>📦 Parts found</span><b>${fmt(r.found)} (${fmt(r.kept)} kept)</b></div>`}
     ${r.fused ? `<div class="kv"><span>♻️ Auto-fused</span><b>${fmt(r.fused)}×</b></div>` : ''}
     ${r.hydro && r.hydro.ripe ? `<div class="kv"><span>🌱 Greenhouse</span><b>${r.hydro.ripe} plant${r.hydro.ripe > 1 ? 's' : ''} ready to harvest</b></div>` : ''}
     ${r.seeds ? `<div class="kv"><span>🌱 Seeds found</span><b>${SEEDS[r.seeds.sp].icon} ${SEEDS[r.seeds.sp].name} ×${r.seeds.n}</b></div>` : ''}
+    ${r.exped ? r.exped.runs.map(x => `<div class="kv"><span>🚚 Crawler back from ${ZONES[x.z].icon} ${escapeHTML(ZONES[x.z].name)}</span><b>+${x.n} ${MATERIALS[x.z].icon} ${MATERIALS[x.z].name}${x.parts.length ? ` · ${x.parts.length} cache${x.parts.length > 1 ? 's' : ''}` : ''}${x.seeds ? ` · ${x.seeds} seed${x.seeds > 1 ? 's' : ''}` : ''}</b></div>`).join('')
+      + r.exped.trades.map(t => `<div class="kv"><span>📡 ${CONTACTS[t.c].icon} ${CONTACTS[t.c].name}</span><b>+${t.n} ${MATERIALS[t.z].icon} ${MATERIALS[t.z].name}</b></div>`).join('') : ''}
+    ${r.mats ? `<div class="kv"><span>🧰 Materials dropped</span><b>+${r.mats.n} ${MATERIALS.find(m => m.id === r.mats.mat).icon} ${MATERIALS.find(m => m.id === r.mats.mat).name}</b></div>` : ''}
     ${r.built ? `<div class="kv"><span>🏗️ Construction done</span><b>${r.built.map(d => `${BUILDINGS[d.b].icon} ${BUILDINGS[d.b].name} level ${d.l}`).join(', ')}</b></div>` : ''}
     ${r.sigs && r.sigs.length ? `<div class="kv"><span>✦ Signature parts</span><b>${r.sigs.map(it => `<span style="color:${RARITIES[it.r].color}">${escapeHTML(it.name)}</span>`).join(', ')}</b></div>` : ''}
     ${r.mastery && r.mastery.to > r.mastery.from ? `<div class="kv"><span>🏅 Boss mastery</span><b>${MASTERY_NAMES[r.mastery.from]} → ${MASTERY_NAMES[r.mastery.to]}</b></div>` : ''}

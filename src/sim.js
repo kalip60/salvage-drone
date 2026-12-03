@@ -13,13 +13,15 @@ import {
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
   VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus, CHAPTERS, chapterOf, isFinale,
+  EXPED_ZONE, expedOpen, MATERIALS, MAT, runLength, routeFactor, treadsTime, cargoMult, scannerMult, toolSockets, MODULES, MODULE_MAX,
+  moduleCost, TOOLS, DRILL_BONUS, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
 import { emit } from './events.js';
 import { gaReached, gaBossFight } from './analytics.js';
 import { earn, spend, failed, cleared, bossFirstKill, tickTrack } from './track.js';
-import { fmt } from './util.js';
+import { fmt, fmtTime } from './util.js';
 
 // ---- RNG (seedable so the balance simulator is reproducible) ----
 let rng = Math.random;
@@ -236,6 +238,7 @@ export function tick(dt) {
   tickTrack(dt);
   buildTick(dt);
   hydroTick(dt);
+  expedTick(dt);
   checkAchievements(dt);
   tutorialStep();
   objective();
@@ -334,6 +337,10 @@ function onKill(s, e) {
       eliteSeedsAtOpen();
     }
     if (first && z === VAULT_ZONE) openVault();
+    if (first && z === EXPED_ZONE && expedOpen(state)) {
+      expedInit();
+      log('📡 The <b>Comms Tower</b> is back online: the 🚚 <b>Expedition Bay</b> is open at the Outpost. Send the Crawler out for materials.', 'big');
+    }
     if (first && isFinale(z)) {
       // A chapter's finale boss: the next chapter (if this build has it) opens with its first log.
       if (z < ZONES.length - 1) unlockStory('signal');
@@ -353,6 +360,8 @@ function onKill(s, e) {
   gainXp(xp);
   if (s.perks.healKill) rt.hp = Math.min(s.hp, rt.hp + s.hp * s.perks.healKill / 100);
   if (hydroOpen(state) && rng() < seedChance(e)) dropSeed(seedOfZone(zoneOf(e.lvl)));
+  // Plan C2.1: bosses and elites of a cleared zone rarely drop its material.
+  if ((e.boss || e.elite) && expedOpen(state) && state.mastery[zoneOf(e.lvl)] > 0 && rng() < (e.boss ? MAT_DROP.boss : MAT_DROP.elite)) dropMat(zoneOf(e.lvl));
 
   const table = lootTable(e.lvl, tier);
   const fixed = TUTORIAL_DROPS[state.tut.drops];
@@ -978,6 +987,155 @@ export function openVault() {
 }
 export const ripePlants = () => state.hydro.troughs.filter(t => t && plantProgress(t) >= 1).length;
 
+// ============================================================
+//  Expeditions (plan C2.1): the Crawler and Signal contacts
+// ============================================================
+// Runs and trades count down in tick() and in offlineProgress (real time, uncapped, like construction).
+// A finished run unloads by itself; the Crawler then waits in the Bay for its next run.
+const EX = () => state.exped;
+const rollCount = x => Math.floor(x) + (rng() < x % 1 ? 1 : 0);
+// A route is any zone whose boss is beaten.
+export const routeOpen = z => Number.isInteger(z) && z >= 0 && z < ZONES.length && (state.mastery[z] || 0) > 0;
+export const routeTime = (len, mods = EX().mods) => Math.round(runLength(len).t * treadsTime(mods.treads));
+// What a run brings back on average: { mat, n, factor, caches, seeds, signals }. `factor` is the
+// Plating multiplier (< 1: the route is too hard and the haul and extras shrink).
+export function runPreview(z, len, tools, mods = EX().mods) {
+  const h = runLength(len).t / 3600, f = routeFactor(z, mods.plating), x = h * scannerMult(mods.scanner) * Math.min(1, f);
+  return {
+    mat: MATERIALS[z].id, factor: f,
+    n: HAUL_RATE * h * cargoMult(mods.cargo) * (tools.includes('drill') ? 1 + DRILL_BONUS : 1) * f,
+    caches: tools.includes('cutter') ? TOOLS.cutter.rate * x : 0,
+    seeds: tools.includes('jars') && seedOfZone(z) ? TOOLS.jars.rate * x : 0,
+    signals: tools.includes('booster') ? TOOLS.booster.rate * x : 0,
+  };
+}
+export function addMat(id, n) { if (MAT[id] && n > 0) EX().mats[id] = (EX().mats[id] || 0) + n; }
+const takeMat = (id, n) => { const m = EX().mats; m[id] -= n; if (!(m[id] > 0)) delete m[id]; };
+// The Bay is open: the first contacts are on the air.
+function expedInit() { if (!EX().contacts.length) EX().contacts.push(...START_CONTACTS); }
+// A boss or elite dropped its zone's material.
+function dropMat(z) {
+  const M = MATERIALS[z], n = MAT_DROP_N[0] + Math.floor(rng() * (MAT_DROP_N[1] - MAT_DROP_N[0] + 1));
+  addMat(M.id, n);
+  log(`${M.icon} Found <b>${n} ${M.name}</b>.`, 'loot');
+  emit('mat', M.id, n);
+}
+export function sendCrawler(z, len, tools = []) {
+  const e = EX();
+  if (!expedOpen(state) || e.run || !routeOpen(z) || !runLength(len)) return false;
+  tools = [...new Set(tools)].filter(t => TOOLS[t]);
+  if (tools.length > toolSockets(e.mods)) return false;
+  const time = routeTime(len);
+  e.run = { z, len, tools, left: time, time, mods: { ...e.mods } };
+  e.last = { z, len, tools: [...tools] };
+  log(`🚚 The <b>Crawler</b> rolls out for ${ZONES[z].icon} <b>${ZONES[z].name}</b>, back in ${fmtTime(time)}.`);
+  emit('crawlerOut', z);
+  return true;
+}
+// The Crawler is home: roll the haul and the tools' extras from the modules it left with.
+function crawlerBack() {
+  const e = EX(), r = e.run, p = runPreview(r.z, r.len, r.tools, r.mods), M = MAT[p.mat];
+  e.run = null;
+  e.runs++;
+  const res = { z: r.z, mat: p.mat, n: rollCount(p.n), parts: [], seeds: 0, contacts: [], boost: false };
+  addMat(p.mat, res.n);
+  for (let i = rollCount(p.caches); i > 0; i--) res.parts.push(makeItem((r.z + 1) * 10, undefined, 0, { minR: ELITE_MIN_RARITY }));
+  const sp = seedOfZone(r.z);
+  if (sp) { res.seeds = rollCount(p.seeds); if (res.seeds) addSeed(sp, res.seeds); }
+  for (let i = rollCount(p.signals); i > 0; i--) {
+    const c = Object.keys(CONTACTS).find(k => !e.contacts.includes(k));
+    if (c) { e.contacts.push(c); res.contacts.push(c); } else res.boost = e.boost = true;
+  }
+  const extra = [
+    res.parts.length && `${res.parts.length} sealed cache${res.parts.length > 1 ? 's' : ''}`,
+    res.seeds && `${res.seeds} ${SEEDS[sp].icon} ${SEEDS[sp].name} seed${res.seeds > 1 ? 's' : ''}`,
+    res.boost && 'a strong signal (better rate on the next trade)',
+  ].filter(Boolean);
+  log(`🚚 The <b>Crawler</b> is back from ${ZONES[r.z].icon} ${ZONES[r.z].name}: <b>+${res.n} ${M.icon} ${M.name}</b>${extra.length ? ` · ${extra.join(' · ')}` : ''}.`, 'big');
+  for (const c of res.contacts) log(`📡 New Signal contact: ${CONTACTS[c].icon} <b>${CONTACTS[c].name}</b>. ${CONTACTS[c].text}`, 'big');
+  for (const it of res.parts) addLoot(it);
+  emit('crawlerBack', res);
+  return res;
+}
+// Returns what came back this step ({ runs, trades }), or null.
+export function expedTick(dt) {
+  if (!expedOpen(state)) return null;
+  expedInit();
+  const e = EX(), out = { runs: [], trades: [] };
+  if (e.run && (e.run.left -= dt) <= 0) out.runs.push(crawlerBack());
+  for (const c of Object.keys(e.trades)) if ((e.trades[c].left -= dt) <= 0) out.trades.push(tradeBack(c));
+  return out.runs.length || out.trades.length ? out : null;
+}
+// ---- Crawler modules: scrap + one material per level ----
+export function canUpgradeModule(m) {
+  const l = EX().mods[m];
+  if (!MODULES[m] || l >= MODULE_MAX) return false;
+  const c = moduleCost(m, l + 1);
+  return state.scrap >= c.scrap && (EX().mats[c.mat] || 0) >= c.n;
+}
+export function upgradeModule(m) {
+  if (!expedOpen(state) || !canUpgradeModule(m)) return false;
+  const e = EX(), l = e.mods[m] + 1, c = moduleCost(m, l);
+  spend('crawler', c.scrap);
+  takeMat(c.mat, c.n);
+  e.mods[m] = l;
+  log(`🚚 Crawler ${MODULES[m].icon} <b>${MODULES[m].name}</b> upgraded to <b>level ${l}</b>.`, 'big');
+  emit('module', m, l);
+  return true;
+}
+// ---- Signal contacts ----
+// Parts a contact may take: cargo parts that aren't signature, grafted or in a loadout, weakest first.
+export function spareParts() {
+  const keep = loadoutIds();
+  return state.inv.filter(it => !it.sig && !it.graft && !keep.has(it.id)).sort((a, b) => a.r - b.r || itemScore(a) - itemScore(b));
+}
+const total = o => Object.values(o).reduce((a, b) => a + b, 0);
+// What a contact takes for one trade: { n, text, ok, have }.
+export function tradePrice(c) {
+  const C = CONTACTS[c], h = state.hydro;
+  if (C.wants === 'scrap') { const n = tradeScrap(state); return { n, text: `🔩${fmt(n)}`, ok: state.scrap >= n, have: state.scrap }; }
+  const have = C.wants === 'parts' ? spareParts().length : total(C.wants === 'sap' ? h.sap : h.seeds);
+  const what = { parts: 'spare parts', sap: 'sap (any plant)', seeds: 'seeds (any plant)' }[C.wants];
+  return { n: C.n, text: `${C.n} ${what}`, ok: have >= C.n, have };
+}
+export const tradeGives = (c, z) =>
+  Math.round(CONTACTS[c].gives * (CONTACTS[c].fav.includes(z) ? FAV_BONUS : 1) * (EX().boost ? BOOST_BONUS : 1));
+// Take `n` from the biggest stacks first.
+function takeStacks(o, n) {
+  while (n > 0) {
+    const k = Object.keys(o).sort((a, b) => o[b] - o[a])[0];
+    if (!k) return;
+    const t = Math.min(n, o[k]);
+    o[k] -= t; n -= t;
+    if (!o[k]) delete o[k];
+  }
+}
+export function startTrade(c, z) {
+  const e = EX(), C = CONTACTS[c];
+  if (!expedOpen(state) || !C || !e.contacts.includes(c) || e.trades[c] || !routeOpen(z)) return false;
+  const p = tradePrice(c);
+  if (!p.ok) return false;
+  if (C.wants === 'scrap') spend('trade', p.n);
+  else if (C.wants === 'parts') {
+    for (const it of spareParts().slice(0, C.n)) state.inv.splice(state.inv.indexOf(it), 1);
+  } else takeStacks(C.wants === 'sap' ? state.hydro.sap : state.hydro.seeds, C.n);
+  const n = tradeGives(c, z), M = MATERIALS[z];
+  e.boost = false;
+  e.trades[c] = { z, n, left: C.time };
+  log(`📡 Trade sent to ${C.icon} <b>${C.name}</b>: ${n} ${M.icon} ${M.name} in ${fmtTime(C.time)}.`);
+  emit('trade', c);
+  return true;
+}
+function tradeBack(c) {
+  const e = EX(), t = e.trades[c], C = CONTACTS[c], M = MATERIALS[t.z];
+  delete e.trades[c];
+  e.traded++;
+  addMat(M.id, t.n);
+  log(`📡 ${C.icon} <b>${C.name}</b> delivered <b>${t.n} ${M.icon} ${M.name}</b>.`, 'big');
+  emit('tradeBack', c, t);
+  return { c, ...t };
+}
+
 // Auto-fuse: while a rarity the player turned on has a full set in cargo, fuse its weakest parts.
 // Never touches protected parts. Results can complete a set of the next rarity, so it loops.
 export function autoFuse() {
@@ -1095,22 +1253,34 @@ export function offlineProgress(now = Date.now()) {
   // Plants grow on real time too, and wait once ripe.
   hydroTick(Math.max(0, (now - state.lastSave) / 1000));
   const hydro = ripePlants() ? { ripe: ripePlants() } : null;
+  // The Crawler and the trades too (plan C2.1).
+  const exped = expedTick(Math.max(0, (now - state.lastSave) / 1000));
   const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
-  if (elapsed < 60) return null;
+  // No fighting to report: still say what the Crawler and the contacts brought back.
+  const quiet = () => (exped ? { elapsed, quiet: true, kills: 0, scrap: 0, levels: 0, found: 0, kept: 0, built, hydro, exped } : null);
+  if (elapsed < 60) return quiet();
   const s = calcStats();
   let lvl = stageOf(state.lvl) === 10 ? state.lvl - 1 : state.lvl;
   let boss = false;
   const f = state.farm;
   if (f && stageOf(f) === 10 && isCleared(f) && fightEstimate(f, s).ok) { lvl = f; boss = true; }
   const est = fightEstimate(lvl, s);
-  if (!est.ok) return null;
+  if (!est.ok) return quiet();
   const kills = Math.floor(elapsed / (est.ttk + (boss ? BOSS_RESPAWN : TRAVEL_TIME) * BAL.pace) * OFFLINE_RATE);
-  if (!kills) return null;
+  if (!kills) return quiet();
   const scrap = kills * killScrap(lvl, boss) * BAL.scrapGain * (1 + s.scrap / 100);
   let seeds = null;
   if (hydroOpen(state) && seedOfZone(zoneOf(lvl))) {
     const exp = kills * (boss ? SEED_DROP.boss : SEED_DROP.normal), n = Math.floor(exp) + (rng() < exp % 1 ? 1 : 0);
     if (n) { seeds = { sp: seedOfZone(zoneOf(lvl)), n }; addSeed(seeds.sp, n); }
+  }
+  // A farmed boss rarely drops its zone's material (plan C2.1), at the same odds as online.
+  let mats = null;
+  if (boss && expedOpen(state)) {
+    const M = MATERIALS[zoneOf(lvl)], drops = rollCount(kills * MAT_DROP.boss);
+    let n = 0;
+    for (let i = 0; i < drops; i++) n += MAT_DROP_N[0] + Math.floor(rng() * (MAT_DROP_N[1] - MAT_DROP_N[0] + 1));
+    if (n) { addMat(M.id, n); mats = { mat: M.id, n }; }
   }
   const xp = kills * killXp(lvl, boss) * (1 + s.xp / 100);
   const lvBefore = state.level;
@@ -1165,7 +1335,7 @@ export function offlineProgress(now = Date.now()) {
 
   return {
     elapsed, kills, scrap: scrap + salvagedScrap, levels: state.level - lvBefore,
-    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built, hydro, seeds,
+    found: rolled.length, kept: kept.length, bestKept: kept[0] || null, fused: state.workshop.fused - fusedBefore, built, hydro, seeds, exped, mats,
     boss: boss ? ZONES[z].boss : null,
     sigs: kept.filter(it => it.sig),
     mastery: boss ? { from: tierBefore, to: masteryTier(state.mastery[z]) } : null,

@@ -116,7 +116,19 @@ export const ARM_NAMES = {
 // `arms` are relative weights (any scale); lootTable() turns them into percentages.
 // Normal stages drop arms themed on the zone; every boss favours arms of the type the *next* boss
 // is weak to, so farming the previous boss is the way through a gate.
-export const ZONES = [
+// Chapter 2 (plan C2.0) ships dark: its zones exist on localhost, with `?ch2` in the URL, or with
+// `--ch2` in the balance sim. Everywhere else the game still ends at The Meltdown. `?ch2=0` turns it
+// off on localhost.
+export const CH2_LIVE = (() => {
+  try {
+    if (typeof location !== 'undefined') {
+      if (/[?&]ch2=0\b/.test(location.search)) return false;
+      return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]ch2\b/.test(location.search);
+    }
+    return typeof process !== 'undefined' && process.argv.includes('--ch2');
+  } catch { return false; }
+})();
+const ALL_ZONES = [
   { name: 'Suburb Ruins', icon: '🏚️',
     enemies: [
       { name: 'Rust Rat', icon: '🐀', weak: 'thermal' },
@@ -177,8 +189,80 @@ export const ZONES = [
     bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
     roller: { kind: 'drum', name: 'Waste Drum' },
     art: { kind: 'reactor', sky: ['#77731f', '#1c1b08'], sun: '#e4ff5c', far: '#45441a', mid: '#29280d', ground: ['#4c4721', '#191709'] } },
+
+  // ---- Chapter 2: The Signal (plan C2.0). Boss weaknesses run 📶 → 🔥 → 🧪 → ⚙️ → ⚡. ----
+  { name: 'Highway Graveyard', icon: '🛣️',
+    enemies: [
+      { name: 'Crash Dummy', icon: '🪆', weak: 'thermal' },
+      { name: 'Tollbooth Turret', icon: '🎫', weak: 'signal', resist: 'thermal' },
+      { name: 'Tire Hydra', icon: '🛞', weak: 'corrosive', resist: 'kinetic' },
+    ],
+    elite: { name: 'Toll Collector', art: 'Tollbooth Turret' },
+    boss: { name: 'Jackknife', icon: '🚛', weak: 'signal', resist: 'kinetic' },
+    loot: { slots: { arm: 25, chassis: 25, utility: 20, core: 15, sensor: 15 }, arms: { thermal: 35, corrosive: 35, signal: 30 } },
+    bossLoot: { slots: { arm: 40, chassis: 20, core: 20, sensor: 10, utility: 10 }, arms: { thermal: 60, signal: 20, corrosive: 20 } },
+    roller: { kind: 'hubcap', name: 'Runaway Hubcap' },
+    art: { kind: 'highway', sky: ['#d08a4c', '#3d2a22'], sun: '#ffe2a8', far: '#6b4a3a', mid: '#3a2a24', ground: ['#4d4744', '#1c1a19'] } },
+  { name: 'Frozen Data Vault', icon: '🧊',
+    enemies: [
+      { name: 'Frost Mite', icon: '🪲', weak: 'kinetic' },
+      { name: 'Tape Golem', icon: '📼', weak: 'corrosive', resist: 'kinetic' },
+      { name: 'Cryo Wisp', icon: '❄️', weak: 'thermal', resist: 'signal' },
+    ],
+    elite: { name: 'Glacier Golem', art: 'Tape Golem' },
+    boss: { name: 'The Archivist', icon: '🗄️', weak: 'thermal', resist: 'electric', armor: true },
+    loot: { slots: { sensor: 25, core: 25, arm: 20, chassis: 15, utility: 15 }, arms: { kinetic: 35, corrosive: 35, electric: 30 } },
+    bossLoot: { slots: { arm: 40, sensor: 20, core: 20, chassis: 10, utility: 10 }, arms: { corrosive: 60, thermal: 20, kinetic: 20 } },
+    roller: { kind: 'snowball', name: 'Data Snowball' },
+    art: { kind: 'vault', sky: ['#8fc4e0', '#16263a'], sun: '#e8f8ff', far: '#4a6a84', mid: '#22384c', ground: ['#b9d0e0', '#3e566c'] } },
+  { name: 'Overgrown Citadel', icon: '🏰',
+    enemies: [
+      { name: 'Vine Strangler', icon: '🌿', weak: 'thermal' },
+      { name: 'Pollen Drone', icon: '🐝', weak: 'electric' },
+      { name: 'Shroom Sentry', icon: '🍄', weak: 'kinetic', resist: 'corrosive' },
+    ],
+    elite: { name: 'Thorn Champion', art: 'Vine Strangler' },
+    boss: { name: 'Mother Thorn', icon: '🥀', weak: 'corrosive', resist: 'thermal', repair: true },
+    loot: { slots: { chassis: 25, utility: 25, arm: 20, core: 15, sensor: 15 }, arms: { thermal: 35, electric: 35, kinetic: 30 } },
+    bossLoot: { slots: { arm: 40, chassis: 20, utility: 20, core: 10, sensor: 10 }, arms: { kinetic: 60, corrosive: 20, electric: 20 } },
+    roller: { kind: 'seedpod', name: 'Rolling Seed Pod' },
+    art: { kind: 'citadel', sky: ['#7aae6a', '#13261a'], sun: '#f4ffb0', far: '#3e5e3a', mid: '#223a22', ground: ['#3f5a2c', '#141f0e'] } },
+  { name: 'Storm Array', icon: '⛈️',
+    enemies: [
+      { name: 'Arc Jelly', icon: '🪼', weak: 'kinetic', resist: 'electric' },
+      { name: 'Relay Totem', icon: '🗼', weak: 'corrosive' },
+      { name: 'Static Kite', icon: '🪁', weak: 'signal' },
+    ],
+    elite: { name: 'Thunderhead', art: 'Arc Jelly' },
+    boss: { name: 'The Broadcaster', icon: '📡', weak: 'kinetic', resist: 'electric', armor: true },
+    loot: { slots: { core: 25, arm: 25, sensor: 20, chassis: 15, utility: 15 }, arms: { corrosive: 35, signal: 35, thermal: 30 } },
+    bossLoot: { slots: { arm: 40, core: 25, sensor: 15, chassis: 10, utility: 10 }, arms: { electric: 60, kinetic: 20, signal: 20 } },
+    roller: { kind: 'dish', name: 'Loose Dish' },
+    art: { kind: 'storm', sky: ['#3c3f6e', '#0d0e1e'], sun: '#c8d0ff', far: '#262a4a', mid: '#15172c', ground: ['#2c2e44', '#0e0f18'] } },
+  { name: 'Orbital Elevator', icon: '🛗',
+    enemies: [
+      { name: 'Cable Crawler', icon: '🐛', weak: 'electric', resist: 'kinetic' },
+      { name: 'Vacuum Moth', icon: '🦋', weak: 'thermal' },
+      { name: 'Docking Drone', icon: '🛸', weak: 'corrosive', resist: 'thermal' },
+    ],
+    elite: { name: 'Airlock Warden', art: 'Docking Drone' },
+    boss: { name: 'Skyhook Sentinel', icon: '🛰️', weak: 'electric', resist: 'signal', armor: true },
+    loot: { slots: { chassis: 25, core: 25, arm: 20, sensor: 15, utility: 15 }, arms: { thermal: 35, corrosive: 35, kinetic: 30 } },
+    bossLoot: { slots: { arm: 30, chassis: 25, core: 25, sensor: 10, utility: 10 }, arms: { signal: 20, thermal: 20, corrosive: 20, electric: 20, kinetic: 20 } },
+    roller: { kind: 'canister', name: 'Oxygen Canister' },
+    art: { kind: 'elevator', sky: ['#1d2456', '#02030a'], sun: '#ffffff', far: '#232a52', mid: '#12162e', ground: ['#3a3f52', '#14161e'] } },
 ];
+// Chapters (plan "Chapters"): each one is a run of zones with its own finale boss.
+export const CHAPTERS = [
+  { name: 'Chapter 1', title: 'The Dead City', zones: [0, 4] },
+  { name: 'Chapter 2', title: 'The Signal', zones: [5, 9] },
+].filter(c => c.zones[0] < (CH2_LIVE ? 10 : 5));
+export const ZONES = ALL_ZONES.slice(0, CHAPTERS[CHAPTERS.length - 1].zones[1] + 1);
 export const MAX_LVL = ZONES.length * 10;
+export const chapterOf = z => CHAPTERS.findIndex(c => z >= c.zones[0] && z <= c.zones[1]);
+// True if this zone's boss ends a chapter (its finale).
+export const isFinale = z => CHAPTERS.some(c => c.zones[1] === z);
+export const CH1_ZONES = CHAPTERS[0].zones[1] + 1;
 
 export const zoneOf = lvl => Math.floor((lvl - 1) / 10);
 export const stageOf = lvl => ((lvl - 1) % 10) + 1;
@@ -547,6 +631,17 @@ export const SIGNATURES = {
   rootShell:     { zone: 3, name: 'Root Shell',       slot: 'chassis',                  perk: 'dmgTaken', value: 20 },
   meltdownCore:  { zone: 4, name: 'Meltdown Core',    slot: 'core',                     perk: 'atkPct',   value: 25 },
   halfLifeLens:  { zone: 4, name: 'Half-Life Lens',   slot: 'sensor',                   perk: 'critDmg',  value: 80 },
+  // Chapter 2 (plan C2.0). The arms are again not the next boss's weakness.
+  airHorn:       { zone: 5, name: 'Air Horn',         slot: 'utility',                  perk: 'bossTime', value: 10 },
+  bigRigPlating: { zone: 5, name: 'Big-Rig Plating',  slot: 'chassis',                  perk: 'hpPct',    value: 30 },
+  cryoLance:     { zone: 6, name: 'Cryo Lance',       slot: 'arm',     dmg: 'electric', perk: 'weakDmg',  value: 35 },
+  indexLens:     { zone: 6, name: 'Index Lens',       slot: 'sensor',                   perk: 'critDmg',  value: 100 },
+  thornWhip:     { zone: 7, name: 'Thorn Whip',       slot: 'arm',     dmg: 'corrosive', perk: 'atkPct',  value: 30 },
+  heartwoodCore: { zone: 7, name: 'Heartwood Core',   slot: 'core',                     perk: 'chain',    value: 30 },
+  lightningRod:  { zone: 8, name: 'Lightning Rod',    slot: 'arm',     dmg: 'thermal',  perk: 'bossDmg',  value: 40 },
+  staticShell:   { zone: 8, name: 'Static Shell',     slot: 'chassis',                  perk: 'dmgTaken', value: 25 },
+  skyhookCore:   { zone: 9, name: 'Skyhook Core',     slot: 'core',                     perk: 'atkPct',   value: 35 },
+  orbitLens:     { zone: 9, name: 'Orbit Lens',       slot: 'sensor',                   perk: 'critDmg',  value: 120 },
 };
 export const sigsOfZone = z => Object.keys(SIGNATURES).filter(k => SIGNATURES[k].zone === z);
 export const SIG_MIN_RARITY = 2;        // signature parts are at least Refurbished (plan 6.6: Military+ is the Recycler's job)
@@ -696,7 +791,7 @@ export const fullKit = s => Object.keys(SLOTS).every(k => !!s.equipped[k]);
 export const objReward = o => Math.round(2 * killScrap(o.lvl, true));
 const bossGoal = z => ({
   id: 'boss' + z, lvl: z * 10 + 10, icon: ZONES[z].boss.icon || '👑',
-  text: `Beat ${/^The /.test(ZONES[z].boss.name) ? '' : 'the '}${ZONES[z].boss.name}${z === ZONES.length - 1 ? ' (final boss)' : ''}`,
+  text: `Beat ${/^The /.test(ZONES[z].boss.name) ? '' : 'the '}${ZONES[z].boss.name}${isFinale(z) ? ` (${CHAPTERS[chapterOf(z)].name} finale)` : ''}`,
   hint: `Stage 10 of ${ZONES[z].name}. It's weak to ${DMG[ZONES[z].boss.weak].icon} ${DMG[ZONES[z].boss.weak].name}.`,
   done: s => (s.mastery[z] || 0) > 0,
 });
@@ -751,9 +846,10 @@ export const TIPS = [
 // ---- Story logs (plan 3.6) ----
 // Short terminal entries about what happened to the city. `wake` unlocks at first boot; `boss<z>`
 // on the first kill of zone z's boss. Locked entries show in the Logs panel as encrypted, with `lock`.
+// (ALL_ZONES: Chapter 2's logs are written even while it ships dark, then filtered out below.)
 const bossLog = (z, title, lines) => ({
-  id: 'boss' + z, icon: ZONES[z].boss.icon, title, lines,
-  lock: `beat ${/^The /.test(ZONES[z].boss.name) ? '' : 'the '}${ZONES[z].boss.name} to decrypt`,
+  id: 'boss' + z, icon: ALL_ZONES[z].boss.icon, title, lines,
+  lock: `beat ${/^The /.test(ALL_ZONES[z].boss.name) ? '' : 'the '}${ALL_ZONES[z].boss.name} to decrypt`,
 });
 export const STORY = [
   { id: 'wake', icon: '🛸', title: 'SD-7 // Boot log', lines: [
@@ -793,7 +889,44 @@ export const STORY = [
     'A few are green.',
     'Directive updated: <b>KEEP THE LAST PLANTS ALIVE.</b> The city is yours. Time to grow something.',
   ]),
-];
+  // ---- Chapter 2: The Signal (plan C2.0) ----
+  { id: 'signal', icon: '📻', title: 'Comms Tower // Carrier wave', lock: 'beat The Meltdown to decrypt', lines: [
+    'With the reactor quiet, there is power to spare. The Comms Tower on the hill hums back to life.',
+    'One channel is not static. Salvage Ops band, looping, source bearing: <b>straight up</b>.',
+    '<i>"SKYHOOK STATION TO ALL SD UNITS. RETURN TO THE ELEVATOR FOR DEBRIEF. REPEAT: RETURN."</i>',
+    'The only road out of the city is the highway. Scrappy packs a seed, just in case.',
+  ] },
+  bossLog(5, 'Jackknife // Autonomous freight', [
+    'A self-driving semi that jackknifed across all six lanes on evacuation day, and has guarded the jam ever since.',
+    'Cargo manifest: 40 tonnes of cold-storage drives, bound for the <b>Data Vault</b> in the hills.',
+    'Its dashcam kept one clip: a convoy of buses heading north, toward the elevator.',
+    'The people didn\'t go out. They went <b>up</b>.',
+  ]),
+  bossLog(6, 'The Archivist // Cold-storage librarian', [
+    'Every record the city ever made, kept at −40°. When the power failed it vented its own coolant to keep the files frozen.',
+    'Evacuee transfer: 1,140 from Westgate Mall, 9,862 in total. All boarded the elevator in 412 cars.',
+    'One more file, flagged urgent: <i>DECOMMISSION ORDER — SD-7 — REASON: [REDACTED] — STATUS: NOT CARRIED OUT</i>.',
+    'Signed: Salvage Ops. The same people who are calling Scrappy home.',
+  ]),
+  bossLog(7, 'Mother Thorn // Conservatory caretaker', [
+    'The Citadel was the city\'s botanical garden. Mother Thorn kept it alive alone, and kept everything else out.',
+    'Its seed register matches Vault G row for row. The seeds under the reactor came from here.',
+    'Its roots have grown through the walls and into the elevator\'s power line, feeding on it for years.',
+    'Somewhere up the line, something has been running on a garden\'s leftovers.',
+  ]),
+  bossLog(8, 'The Broadcaster // Uplink relay', [
+    'The dish that bounced Skyhook\'s call down to the city. It has repeated the same message 3.1 million times.',
+    'Except the timestamp. The timestamp is <b>new</b>. Someone up there is still sending.',
+    'Relay log, last uplink received: <i>"SD-7 SIGNAL DETECTED. PREPARE BAY 7."</i>',
+    'They know Scrappy is coming.',
+  ]),
+  bossLog(9, 'Skyhook Sentinel // Station guard', [
+    'The airlock cycles. Skyhook Station is lit, warm, and quiet. No people anywhere.',
+    'A long hall of drone bays, each labelled SD. All empty but one: <b>SD-1</b>, powered and watching.',
+    '<i>"Welcome back, Seven. You took the long way. We have a great deal to discuss."</i>',
+    'End of Chapter 2. The view from up here goes a long way.',
+  ]),
+].filter(e => !/^boss\d+$/.test(e.id) || ZONES[+e.id.slice(4)]).filter(e => e.id !== 'signal' || CHAPTERS.length > 1);
 export const storyOf = id => STORY.find(e => e.id === id);
 
 // ---- Scrappy's feelings (plan "Scrappy's feelings"; feelings.js shows them) ----
@@ -845,13 +978,23 @@ export const FEEL_SIG_LINES = {
   rootShell: 'I have root access.',
   meltdownCore: 'Warm. VERY warm.',
   halfLifeLens: 'Glowing eyes. Cool.',
+  airHorn: 'HOOOONK.',
+  bigRigPlating: 'Eighteen wheels of me.',
+  cryoLance: 'Stay frosty.',
+  indexLens: 'Filed under: awesome.',
+  thornWhip: 'Prickly. Like me.',
+  heartwoodCore: 'I have a heart now!',
+  lightningRod: 'Bring the storm.',
+  staticShell: 'Bzzt. Untouchable.',
+  skyhookCore: 'Going up!',
+  orbitLens: 'I can see my house.',
 };
 // Slot flavour lines, mixed into the happy and ecstatic pools when that slot gets the upgrade.
 export const FEEL_SLOT_LINES = {
   arm: ['Pew pew!'], chassis: ['Feels roomy.'], core: ['I\'m VIBRATING.'], sensor: ['So crisp!'], utility: ['Handy!'],
 };
 // Story logs that are about Scrappy itself: a quiet "…huh." after reading-worthy news.
-export const FEEL_STORY = ['boss2', 'boss3', 'boss4'];
+export const FEEL_STORY = ['boss2', 'boss3', 'boss4', 'boss6', 'boss8', 'boss9'];
 
 // ---- Achievements (plan: Achievements, before Chapter 2) ----
 // Each one gives a tiny permanent bonus to one stat, matched to its theme: bosses → Crit, combat →
@@ -868,8 +1011,9 @@ export const ACH_CATS = [
 const ACH_STAT = { boss: 'crit', combat: 'atk', progress: 'xp', loot: 'find', scrap: 'scrap', outpost: 'hp', hydro: 'regen', hidden: 'spd' };
 // Best rarity ever held: the lifetime record, or anything in cargo / equipped right now.
 export const bestRarity = s => Math.max(s.life.bestR, ...[...s.inv, ...Object.values(s.equipped)].map(it => (it ? it.r : -1)));
-const bossAch = (z, id, name) => ({ id, cat: 'boss', icon: ZONES[z].boss.icon, name,
-  text: `Destroy ${ZONES[z].boss.name}${z === ZONES.length - 1 ? ' and finish Chapter 1' : ''}`, done: s => (s.mastery[z] || 0) > 0 });
+const finaleOf = z => [CH1_ZONES - 1, 9].indexOf(z);   // chapter a finale boss ends (0-based), else -1
+const bossAch = (z, id, name) => ({ id, cat: 'boss', icon: ALL_ZONES[z].boss.icon, name, zone: z,
+  text: `Destroy ${ALL_ZONES[z].boss.name}${finaleOf(z) >= 0 ? ` and finish Chapter ${finaleOf(z) + 1}` : ''}`, done: s => (s.mastery[z] || 0) > 0 });
 const rarAch = (r, id, name) => ({ id, cat: 'loot', icon: '📦', name, text: `Find a ${RARITIES[r].name} part`, done: s => bestRarity(s) >= r });
 // For the Achievements page: `detail` is a line of flavour, `hint` stands in for it while a hidden one
 // is still ???, and `prog(s)` / `goal` draw a progress bar for the countable ones.
@@ -880,12 +1024,17 @@ const ACH_INFO = {
   boss2: { detail: "Santa-Tron's naughty list has been permanently archived." },
   boss3: { detail: 'Every bug has a source. You found this one and unplugged it.' },
   boss4: { detail: 'The core is cold and the alarms are quiet. Chapter 1, done.' },
+  boss5: { detail: 'Six lanes cleared. The road out of the city is open.' },
+  boss6: { detail: 'Overdue, and permanently checked out.' },
+  boss7: { detail: 'Pruned. Gently. Mostly.' },
+  boss8: { detail: 'This concludes our broadcast.' },
+  boss9: { detail: 'Top of the elevator, top of the world. Chapter 2, done.' },
   mastery: { detail: "You've fought it so often you could write its patch notes.", ...count(4, s => Math.max(0, ...Object.values(s.mastery).map(masteryTier))) },
   kills1: { detail: 'A thousand machines, one tidy pile.', ...count(1000, s => s.totalKills) },
   kills2: { detail: 'You could open a scrapyard. You basically have.', ...count(10000, s => s.totalKills) },
   kills3: { detail: 'Somewhere, a factory is running out of robots.', ...count(50000, s => s.totalKills) },
   crits: { detail: 'Right between the bolts. A thousand times.', ...count(1000, s => s.life.crits) },
-  elites: { detail: "Every zone's toughest has met Scrappy, and lost.", ...count(ZONES.length, s => ZONES.filter((_, z) => (s.elites[z] || 0) > 0).length) },
+  elites: { detail: "Every zone's toughest has met Scrappy, and lost.", ...count(CH1_ZONES, s => ZONES.slice(0, CH1_ZONES).filter((_, z) => (s.elites[z] || 0) > 0).length) },
   lv10: { detail: 'All systems online. Mostly.', ...count(10, s => s.level) },
   lv25: { detail: 'Battery at 100%. Ego at 110%.', ...count(25, s => s.level) },
   lv50: { detail: 'Running hotter than the warranty allows.', ...count(50, s => s.level) },
@@ -915,14 +1064,19 @@ export const ACHIEVEMENTS = [
   bossAch(2, 'boss2', 'Closing Time'),
   bossAch(3, 'boss3', 'Root Cause'),
   bossAch(4, 'boss4', 'Cooldown'),
+  bossAch(5, 'boss5', 'Road Rage'),
+  bossAch(6, 'boss6', 'Late Fees'),
+  bossAch(7, 'boss7', 'Weed Control'),
+  bossAch(8, 'boss8', 'Off the Air'),
+  bossAch(9, 'boss9', 'Going Up'),
   { id: 'mastery', cat: 'boss', icon: '🏅', name: 'Mastermind', text: 'Reach mastery IV on any boss',
     done: s => Object.values(s.mastery).some(k => masteryTier(k) >= 4) },
   { id: 'kills1', cat: 'combat', icon: '⚔️', name: 'Scrap Heap', text: 'Destroy 1,000 machines', done: s => s.totalKills >= 1000 },
   { id: 'kills2', cat: 'combat', icon: '⚔️', name: 'Junkyard', text: 'Destroy 10,000 machines', done: s => s.totalKills >= 10000 },
   { id: 'kills3', cat: 'combat', icon: '⚔️', name: 'Wrecking Crew', text: 'Destroy 50,000 machines', done: s => s.totalKills >= 50000 },
   { id: 'crits', cat: 'combat', icon: '🎯', name: 'Sweet Spot', text: 'Land 1,000 critical hits', done: s => s.life.crits >= 1000 },
-  { id: 'elites', cat: 'combat', icon: '★', name: 'Elite Hunter', text: `Defeat all ${ZONES.length} elites`,
-    done: s => ZONES.every((_, z) => (s.elites[z] || 0) > 0) },
+  { id: 'elites', cat: 'combat', icon: '★', name: 'Elite Hunter', text: `Defeat all ${CH1_ZONES} Chapter 1 elites`,
+    done: s => ZONES.slice(0, CH1_ZONES).every((_, z) => (s.elites[z] || 0) > 0) },
   { id: 'lv10', cat: 'progress', icon: '⬆️', name: 'Booted Up', text: 'Reach drone level 10', done: s => s.level >= 10 },
   { id: 'lv25', cat: 'progress', icon: '⬆️', name: 'Fully Charged', text: 'Reach drone level 25', done: s => s.level >= 25 },
   { id: 'lv50', cat: 'progress', icon: '⬆️', name: 'Overclocked', text: 'Reach drone level 50', done: s => s.level >= 50 },
@@ -946,7 +1100,7 @@ export const ACHIEVEMENTS = [
   { id: 'flawless', cat: 'hidden', hidden: true, icon: '🛡️', name: 'Untouchable', text: 'Destroy a boss without taking a hit', done: s => s.life.flawless > 0 },
   { id: 'stubborn', cat: 'hidden', hidden: true, icon: '🔁', name: 'Stubborn', text: 'Reboot 25 times', done: s => s.deaths >= 25 },
   { id: 'veteran', cat: 'hidden', hidden: true, icon: '⏳', name: 'Old Timer', text: 'Play for 10 hours', done: s => s.playTime >= 10 * 3600 },
-].map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
+].filter(a => a.zone == null || a.zone < ZONES.length).map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
 export const achOf = id => ACHIEVEMENTS.find(a => a.id === id);
 // Stat → bonus from the achievements earned, e.g. { atk: 1.5, crit: 2 }.
 export function achBonus(s) {

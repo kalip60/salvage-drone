@@ -454,6 +454,327 @@ const MOBS = {
       <circle class="m-drip" cx="90" cy="112" r="3" fill="#ffd400" style="--i:1"/>`;
     },
   },
+
+  // ================= Chapter 2: The Signal (plan C2.0) =================
+  // ---------------- Highway Graveyard ----------------
+  'Crash Dummy': {
+    idle: 'sway', eye: '#ffb020',
+    draw: u => {
+      const target = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="#ffd400" stroke="${K}" stroke-width="1.5"/><path d="M${x - 6} ${y} A6 6 0 0 0 ${x} ${y + 6} L${x} ${y}Z M${x + 6} ${y} A6 6 0 0 0 ${x} ${y - 6} L${x} ${y}Z" fill="${K}"/>`;
+      return `<defs>${lg(u + 'b', '#ffe27a', '#e0a21f', '#8a5a10')}</defs>
+      <rect class="m-leg-b" ${O(70, 82)} x="64" y="80" width="12" height="24" rx="4" fill="#c58a18" stroke="${K}" stroke-width="3"/>
+      <rect class="m-leg-a" ${O(52, 82)} x="46" y="80" width="12" height="24" rx="4" fill="url(#${u}b)" stroke="${K}" stroke-width="3"/>
+      <g class="m-arm" ${O(78, 50)}>${limb('M78 50 L94 72', 10, '#c58a18')}</g>
+      <rect x="42" y="42" width="40" height="42" rx="10" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      ${target(62, 62)}
+      <path d="M44 58 H80" stroke="${K}" stroke-opacity=".35" stroke-width="2"/>
+      <g class="m-arm" ${O(46, 50)}>${limb('M46 50 L26 66', 10, '#e0a21f')}</g>
+      <g class="m-head" ${O(60, 40)}><circle cx="58" cy="26" r="16" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+        <path d="M42 26 H74 M58 10 V42" stroke="${K}" stroke-opacity=".5" stroke-width="2"/>
+        ${eye(u, 50, 24, 4, '#ffb020')}</g>
+      <path d="M48 46 Q58 42 72 46" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    },
+  },
+  'Tollbooth Turret': {
+    idle: 'none', eye: '#ff4d4d',
+    draw: u => `<defs>${lg(u + 'b', '#d8dee6', '#8a96a4', '#3a424c')}</defs>
+      <g class="m-arm" ${O(40, 66)}><rect x="2" y="62" width="40" height="8" rx="3" fill="#f2f2f2" stroke="${K}" stroke-width="3"/>
+        <path d="M8 62 v8 M18 62 v8 M28 62 v8" stroke="#e0322a" stroke-width="5"/></g>
+      <rect x="40" y="38" width="56" height="66" rx="4" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <path d="M36 38 L68 22 L100 38Z" fill="#e0322a" stroke="${K}" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="48" y="46" width="40" height="22" rx="3" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      ${eye(u, 60, 57, 4.5, '#ff4d4d')}
+      <rect class="m-glow" x="72" y="54" width="12" height="6" rx="1" fill="#ffd35e"/>
+      <rect x="50" y="76" width="18" height="4" rx="1" fill="${K}"/>
+      <path class="m-tag" d="M54 80 h10 v10 h-10Z" fill="#f3e6c4" stroke="${K}" stroke-width="1.5"/>
+      <g ${O(68, 30)}><rect x="20" y="24" width="30" height="8" rx="3" fill="#3a424c" stroke="${K}" stroke-width="3"/><circle cx="20" cy="28" r="3" fill="${K}"/></g>
+      <path d="M46 42 Q68 36 90 42" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" fill="none"/>`,
+  },
+  'Tire Hydra': {
+    idle: 'sway', eye: '#ff8fe0',
+    draw: u => {
+      const tire = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#22262c" stroke="${K}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r * .45}" fill="#7d8896" stroke="${K}" stroke-width="2"/>`;
+      const head = (i, x, y) => `<g class="m-seg" style="--i:${i}">${limb(`M70 86 Q${(70 + x) / 2} ${y + 20} ${x} ${y}`, 8, '#3a424c')}${tire(x, y, 12)}${eye(u, x - 3, y - 1, 3, '#ff8fe0')}</g>`;
+      return `${head(2, 90, 34)}${head(1, 64, 26)}${head(0, 34, 40)}
+      ${tire(56, 94, 14)}${tire(84, 94, 14)}${tire(70, 80, 14)}
+      <path d="M30 40 l-8 4 l8 2" fill="#f2efe6" stroke="${K}" stroke-width="1.5"/>`;
+    },
+  },
+  // ---------------- Frozen Data Vault ----------------
+  'Frost Mite': {
+    idle: 'scuttle', eye: '#5ec8ff',
+    draw: u => {
+      const leg = (cls, x, k) => `<g class="${cls}" ${O(x, 82)}>${limb(`M${x} 82 L${x + k * 10} 92 L${x + k * 14} 104`, 5, '#8fb6d0')}</g>`;
+      return `<defs>${lg(u + 'b', '#e8f8ff', '#8fc4e0', '#3a6a8a')}</defs>
+      ${leg('m-leg-a', 44, -1)}${leg('m-leg-b', 62, -1)}${leg('m-leg-a', 80, 1)}
+      <ellipse cx="66" cy="74" rx="34" ry="20" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <path d="M66 54 V94" stroke="${K}" stroke-opacity=".4" stroke-width="2.5"/>
+      <path d="M50 58 l4 -10 l4 10 M70 56 l4 -12 l4 12 M86 62 l4 -9 l3 9" fill="#e8f8ff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>
+      ${leg('m-leg-b', 50, -1)}${leg('m-leg-a', 70, 1)}
+      <circle cx="32" cy="76" r="12" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <g class="m-jaw" ${O(22, 82)}><path d="M24 80 L10 86 L20 90Z" fill="#3a6a8a" stroke="${K}" stroke-width="2"/></g>
+      ${eye(u, 28, 72, 3.5, '#5ec8ff')}
+      <path d="M48 62 Q62 56 80 60" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" fill="none"/>`;
+    },
+  },
+  'Tape Golem': {
+    idle: 'shamble', eye: '#ffb020',
+    draw: u => {
+      const tape = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#${u}b)" stroke="${K}" stroke-width="3"/><circle cx="${x + w * .3}" cy="${y + h / 2}" r="${h * .22}" fill="#2e1d14" stroke="${K}" stroke-width="1.5"/><circle cx="${x + w * .7}" cy="${y + h / 2}" r="${h * .22}" fill="#2e1d14" stroke="${K}" stroke-width="1.5"/>`;
+      return `<defs>${lg(u + 'b', '#5d6773', '#3a424c', '#1c2026')}</defs>
+      <g class="m-leg-b" ${O(76, 84)}>${tape(68, 84, 20, 20)}</g>
+      <g class="m-leg-a" ${O(48, 84)}>${tape(40, 84, 20, 20)}</g>
+      ${tape(34, 46, 58, 40)}
+      <path d="M40 46 Q46 38 52 46 M70 46 Q76 36 84 46" stroke="#6b4228" stroke-width="2" fill="none"/>
+      <g class="m-arm" ${O(88, 54)}>${tape(86, 50, 22, 18)}</g>
+      <g class="m-arm" ${O(38, 54)}>${tape(14, 52, 24, 18)}</g>
+      ${tape(42, 18, 40, 28)}
+      ${eye(u, 54, 32, 4, '#ffb020')}${eye(u, 70, 32, 4, '#ffb020')}
+      <path d="M36 44 l6 -6 M88 44 l-4 -6 M56 18 l2 -6" stroke="#d6ecfa" stroke-width="3" stroke-linecap="round"/>`;
+    },
+  },
+  'Cryo Wisp': {
+    idle: 'hover', eye: '#e8f8ff', floaty: true,
+    draw: u => {
+      let flake = '';
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, x = 60 + Math.cos(a) * 30, y = 54 + Math.sin(a) * 30;
+        const xm = 60 + Math.cos(a) * 18, ym = 54 + Math.sin(a) * 18;
+        flake += `<path d="M60 54 L${x.toFixed(1)} ${y.toFixed(1)} M${xm.toFixed(1)} ${ym.toFixed(1)} L${(xm + Math.cos(a + .8) * 9).toFixed(1)} ${(ym + Math.sin(a + .8) * 9).toFixed(1)} M${xm.toFixed(1)} ${ym.toFixed(1)} L${(xm + Math.cos(a - .8) * 9).toFixed(1)} ${(ym + Math.sin(a - .8) * 9).toFixed(1)}" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`
+          + `<path d="M60 54 L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#bfe8ff" stroke-width="2.5" stroke-linecap="round"/>`;
+      }
+      return `<defs>${rg(u + 'c', '#ffffff', '#bfe8ff', '#4a8ab0')}</defs>
+      <circle cx="60" cy="54" r="40" fill="#bfe8ff" opacity=".12"/>
+      <g class="m-orbit" ${O(60, 54)}>${flake}</g>
+      <circle cx="60" cy="54" r="14" fill="url(#${u}c)" stroke="${K}" stroke-width="4"/>
+      ${eye(u, 56, 52, 4, '#e8f8ff')}
+      <circle class="m-drip" cx="52" cy="92" r="2" fill="#e8f8ff" style="--i:0"/><circle class="m-drip" cx="68" cy="94" r="1.6" fill="#e8f8ff" style="--i:1"/>`;
+    },
+  },
+  // ---------------- Overgrown Citadel ----------------
+  'Vine Strangler': {
+    idle: 'sway', eye: '#ff4d4d',
+    draw: u => `<defs>${lg(u + 'b', '#8fe06a', '#3e9e4e', '#1e4a2b')}${lg(u + 'p', '#c88a5a', '#8a5a30')}</defs>
+      <path d="M44 88 L48 106 L84 106 L88 88Z" fill="url(#${u}p)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="40" y="82" width="52" height="9" rx="3" fill="#a5683a" stroke="${K}" stroke-width="3"/>
+      <g class="m-tail" ${O(80, 84)}>${limb('M80 84 C96 70 104 54 96 40', 7, '#3e9e4e')}<ellipse cx="98" cy="54" rx="7" ry="4" fill="#5fe07a" stroke="${K}" stroke-width="2"/></g>
+      ${limb('M62 84 C58 66 66 52 54 40', 9, '#3e9e4e')}
+      <ellipse cx="64" cy="64" rx="8" ry="4" fill="#5fe07a" stroke="${K}" stroke-width="2" transform="rotate(-30 64 64)"/>
+      <g class="m-jaw" ${O(50, 44)}><path d="M54 44 Q34 56 18 46 Q30 40 54 44Z" fill="url(#${u}b)" stroke="${K}" stroke-width="3"/>${teeth(24, 47, 3, 8, -4)}</g>
+      <path d="M54 40 Q34 24 16 38 Q34 42 54 40Z" fill="url(#${u}b)" stroke="${K}" stroke-width="3"/>
+      ${teeth(22, 39, 3, 8, 4)}
+      <circle cx="44" cy="22" r="1" fill="none"/>
+      ${eye(u, 44, 33, 3.5, '#ff4d4d')}`,
+  },
+  'Pollen Drone': {
+    idle: 'hover', eye: '#ffd400', floaty: true,
+    draw: u => `<defs>${lg(u + 'b', '#ffe27a', '#e0a21f', '#7a4a08')}</defs>
+      <ellipse class="m-rotor" cx="64" cy="30" rx="24" ry="6" fill="#dfe6ee" fill-opacity=".55" stroke="${K}" stroke-width="1.5"/>
+      <ellipse class="m-rotor" cx="82" cy="34" rx="18" ry="5" fill="#dfe6ee" fill-opacity=".45" stroke="${K}" stroke-width="1.5" style="animation-delay:-.05s"/>
+      <ellipse cx="70" cy="58" rx="30" ry="20" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <path d="M62 39 Q58 58 62 77 M78 39 Q74 58 78 77" stroke="${K}" stroke-width="6" fill="none"/>
+      <path d="M98 58 L112 62 L98 66Z" fill="#3a424c" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="40" cy="54" r="15" fill="#3a424c" stroke="${K}" stroke-width="4"/>
+      ${eye(u, 34, 52, 5, '#ffd400')}
+      <path d="M36 40 L30 28 M44 40 L46 27" stroke="${K}" stroke-width="2.5"/><circle cx="30" cy="27" r="2.5" fill="#ffd400"/><circle cx="46" cy="26" r="2.5" fill="#ffd400"/>
+      <circle class="m-bubble" cx="60" cy="88" r="2.5" fill="#ffe27a" style="--i:0"/><circle class="m-bubble" cx="76" cy="90" r="2" fill="#ffe27a" style="--i:1"/>`,
+  },
+  'Shroom Sentry': {
+    idle: 'squish', eye: '#e4ff5c',
+    draw: u => `<defs>${lg(u + 'c', '#ff8a7a', '#c0261c', '#5e0d08')}${lg(u + 's', '#f3e6c4', '#b8a888')}</defs>
+      <rect class="m-leg-a" ${O(50, 90)} x="44" y="88" width="10" height="16" rx="3" fill="#3a424c" stroke="${K}" stroke-width="3"/>
+      <rect class="m-leg-b" ${O(74, 90)} x="68" y="88" width="10" height="16" rx="3" fill="#3a424c" stroke="${K}" stroke-width="3"/>
+      <rect x="44" y="54" width="34" height="38" rx="10" fill="url(#${u}s)" stroke="${K}" stroke-width="4"/>
+      <rect x="50" y="62" width="22" height="12" rx="3" fill="#0a1013" stroke="${K}" stroke-width="2"/>
+      ${eye(u, 58, 68, 3.5, '#e4ff5c')}
+      <path d="M34 66 L46 68" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M34 66 L46 68" stroke="#7d8896" stroke-width="3" stroke-linecap="round"/>
+      <path d="M18 56 Q22 18 62 16 Q102 18 106 56 Q62 64 18 56Z" fill="url(#${u}c)" stroke="${K}" stroke-width="4"/>
+      <circle cx="44" cy="34" r="6" fill="#f2f2f2" stroke="${K}" stroke-width="2"/><circle cx="72" cy="28" r="5" fill="#f2f2f2" stroke="${K}" stroke-width="2"/><circle cx="90" cy="44" r="4" fill="#f2f2f2" stroke="${K}" stroke-width="2"/>
+      <circle class="m-puff" cx="30" cy="22" r="4" fill="#d8ff5e" opacity=".6" style="--i:0"/><circle class="m-puff" cx="90" cy="16" r="4" fill="#d8ff5e" opacity=".6" style="--i:1"/>`,
+  },
+  // ---------------- Storm Array ----------------
+  'Arc Jelly': {
+    idle: 'hover', eye: '#c8d0ff', floaty: true,
+    draw: u => `<defs>${rg(u + 'b', '#f0e8ff', '#a98aff', '#4a2a90')}</defs>
+      <path d="M38 64 q-4 14 2 26 M50 66 q4 16 -2 30 M62 66 q-4 14 2 32 M74 66 q4 14 -2 28 M86 64 q-2 12 4 24" stroke="${K}" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M38 64 q-4 14 2 26 M50 66 q4 16 -2 30 M62 66 q-4 14 2 32 M74 66 q4 14 -2 28 M86 64 q-2 12 4 24" stroke="#c8b0ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path class="m-arc" d="M44 96 l6 -6 l-2 8 l8 -4" stroke="#fff6a0" stroke-width="2" fill="none"/>
+      <path class="m-arc" d="M72 98 l6 -8 l0 8 l8 -6" stroke="#fff6a0" stroke-width="2" fill="none" style="animation-delay:-.3s"/>
+      <path d="M28 66 Q28 24 62 22 Q96 24 96 66 Q80 72 62 68 Q44 72 28 66Z" fill="url(#${u}b)" fill-opacity=".85" stroke="${K}" stroke-width="4"/>
+      <path class="m-glow" d="M48 50 Q62 40 76 50" stroke="#fff6a0" stroke-width="3" fill="none"/>
+      ${eye(u, 48, 52, 4, '#c8d0ff')}${eye(u, 64, 50, 3.5, '#c8d0ff')}
+      <path d="M38 36 Q50 26 64 26" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  },
+  'Relay Totem': {
+    idle: 'none', eye: '#6bffa8',
+    draw: u => `<defs>${lg(u + 'b', '#7d8896', '#3a424c', '#1c2026')}</defs>
+      <path d="M60 4 V28" stroke="${K}" stroke-width="4"/><circle class="m-glow" cx="60" cy="4" r="4" fill="#ff4d4d" stroke="${K}" stroke-width="1.5"/>
+      <path d="M48 16 Q60 8 72 16 M44 10 Q60 0 76 10" stroke="#c8d0ff" stroke-opacity=".6" stroke-width="2" fill="none"/>
+      <rect x="40" y="76" width="40" height="28" rx="3" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <rect x="44" y="52" width="32" height="26" rx="3" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <rect x="48" y="28" width="24" height="26" rx="3" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      ${eye(u, 56, 40, 3.5, '#6bffa8')}${eye(u, 66, 40, 3, '#6bffa8')}
+      ${[0, 1, 2, 3].map(i => `<rect class="m-blinky" x="${48 + i * 7}" y="62" width="5" height="4" fill="${i % 2 ? '#ffb020' : '#6bffa8'}" style="--i:${i}"/>`).join('')}
+      ${[0, 1, 2, 3, 4].map(i => `<rect class="m-blinky" x="${44 + i * 7}" y="86" width="5" height="4" fill="${i === 3 ? '#ff4d4d' : '#6bffa8'}" style="--i:${i + 2}"/>`).join('')}
+      <g class="m-arm" ${O(42, 60)}>${limb('M44 60 L24 52', 6, '#5d6773')}<path d="M24 46 A8 8 0 0 0 24 58" fill="#a9b2d8" stroke="${K}" stroke-width="2"/></g>`,
+  },
+  'Static Kite': {
+    idle: 'sway', eye: '#ffd400', floaty: true,
+    draw: u => `<defs>${lg(u + 'b', '#ff9cc8', '#d77bff', '#5a2a90')}</defs>
+      <g class="m-tail" ${O(66, 84)}>${limb('M66 84 Q80 92 74 102 Q68 110 84 112', 4, '#c8d0ff')}
+        <path d="M74 96 l6 -3 l-2 6Z M78 108 l6 -2 l-3 5Z" fill="#ffd400" stroke="${K}" stroke-width="1.2"/></g>
+      <path d="M66 10 L96 46 L66 84 L36 46Z" fill="url(#${u}b)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M66 10 V84 M36 46 H96" stroke="${K}" stroke-opacity=".5" stroke-width="2.5"/>
+      <path class="m-arc" d="M22 30 l8 6 l-4 4 l8 6" stroke="#fff6a0" stroke-width="2" fill="none"/>
+      <path class="m-arc" d="M108 34 l-6 8 l5 3 l-7 8" stroke="#fff6a0" stroke-width="2" fill="none" style="animation-delay:-.4s"/>
+      <circle cx="58" cy="44" r="9" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      ${eye(u, 57, 44, 4.5, '#ffd400')}
+      <path d="M48 26 L62 16" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`,
+  },
+  // ---------------- Orbital Elevator ----------------
+  'Cable Crawler': {
+    idle: 'none', eye: '#ff4d4d',
+    draw: u => {
+      const segs = [[104, 90, 8], [92, 86, 10], [79, 82, 11], [66, 80, 12], [53, 80, 13]];
+      const body = segs.map(([x, y, r], i) => `<g class="m-seg" style="--i:${segs.length - i}">
+        <path d="M${x - 4} ${y + r - 2} L${x - 6} ${y + r + 8} M${x + 4} ${y + r - 2} L${x + 6} ${y + r + 8}" stroke="${K}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="${x}" cy="${y}" r="${r}" fill="url(#${u}b)" stroke="${K}" stroke-width="3"/>
+        <path d="M${x - r * .7} ${y} H${x + r * .7}" stroke="${K}" stroke-opacity=".4" stroke-width="2"/></g>`).join('');
+      return `<defs>${lg(u + 'b', '#d6dde4', '#7e8994', '#3a424c')}</defs>
+      <path d="M0 102 H120" stroke="${K}" stroke-width="6"/><path d="M0 102 H120" stroke="#ffd35e" stroke-width="2" stroke-dasharray="6 4"/>
+      ${body}
+      <g class="m-seg" style="--i:0"><circle cx="36" cy="78" r="15" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+        <g class="m-jaw" ${O(24, 84)}><path d="M26 82 L12 88 L24 92Z" fill="#3a424c" stroke="${K}" stroke-width="2"/></g>
+        <path d="M30 64 L26 54 M40 64 L44 54" stroke="${K}" stroke-width="2.5"/><circle class="m-glow" cx="26" cy="53" r="2.5" fill="#5ec8ff"/><circle class="m-glow" cx="44" cy="53" r="2.5" fill="#5ec8ff"/>
+        ${eye(u, 30, 76, 4.5, '#ff4d4d')}</g>`;
+    },
+  },
+  'Vacuum Moth': {
+    idle: 'hover', eye: '#5ec8ff', floaty: true,
+    draw: u => {
+      const panel = (d) => `<path d="${d}" fill="#1d3a7a" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>`;
+      return `<defs>${lg(u + 'b', '#d6dde4', '#7e8994', '#3a424c')}</defs>
+      <g class="m-arm" ${O(64, 50)}>${panel('M64 50 L100 14 L114 40 Z')}<path d="M80 34 L104 22 M86 42 L110 32" stroke="#5ec8ff" stroke-opacity=".5" stroke-width="1.5"/></g>
+      <g class="m-arm" ${O(64, 58)} style="animation-delay:-.2s">${panel('M64 58 L104 76 L90 96 Z')}<path d="M80 70 L98 80" stroke="#5ec8ff" stroke-opacity=".5" stroke-width="1.5"/></g>
+      <ellipse cx="58" cy="56" rx="24" ry="11" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <path d="M50 46 V66 M62 46 V66" stroke="${K}" stroke-opacity=".35" stroke-width="2"/>
+      <circle cx="32" cy="54" r="11" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      ${eye(u, 28, 53, 4.5, '#5ec8ff')}
+      <path d="M28 44 Q22 30 12 30 M36 44 Q38 30 46 26" stroke="${K}" stroke-width="2.5" fill="none"/>
+      <path d="M44 62 L20 74" stroke="${K}" stroke-width="2" opacity=".5"/>`;
+    },
+  },
+  'Docking Drone': {
+    idle: 'hover', eye: '#ffb020', floaty: true,
+    draw: u => `<defs>${rg(u + 'b', '#f4f7fa', '#a9b5c1', '#3a424c')}</defs>
+      <g class="m-arm" ${O(40, 66)}>${limb('M44 64 L24 80', 6, '#5d6773')}<path d="M24 80 L14 74 M24 80 L16 90" stroke="${K}" stroke-width="4" stroke-linecap="round"/></g>
+      <g class="m-arm" ${O(84, 66)} style="animation-delay:-.3s">${limb('M80 66 L96 84', 6, '#5d6773')}<path d="M96 84 L108 80 M96 84 L102 96" stroke="${K}" stroke-width="4" stroke-linecap="round"/></g>
+      <circle cx="62" cy="54" r="28" fill="url(#${u}b)" stroke="${K}" stroke-width="4"/>
+      <path d="M36 54 H88" stroke="${K}" stroke-opacity=".45" stroke-width="2.5"/>
+      <circle cx="52" cy="50" r="12" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      ${eye(u, 52, 50, 6, '#ffb020')}
+      <path d="M62 26 V14" stroke="${K}" stroke-width="3"/><circle class="m-glow" cx="62" cy="12" r="3.5" fill="#ff4d4d" stroke="${K}" stroke-width="1.5"/>
+      <path class="m-puff" d="M70 86 l-4 10 l8 0Z" fill="#5ec8ff" opacity=".6" style="--i:0"/>
+      <path d="M42 36 Q54 28 68 30" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  },
+
+  // ---------------- Chapter 2 bosses ----------------
+  'Jackknife': {
+    boss: true, idle: 'rumble', eye: '#ffd35e',
+    draw: u => `<defs>${lg(u + 'b', '#5ea8ff', '#2a5ea8', '#0e2448')}${lg(u + 't', '#d6dde4', '#8a96a4', '#3a424c')}</defs>
+      <g transform="rotate(-14 110 96)"><rect x="96" y="54" width="72" height="50" rx="4" fill="url(#${u}t)" stroke="${K}" stroke-width="5"/>
+        <path d="M104 64 H160 M104 76 H160 M104 88 H160" stroke="${K}" stroke-opacity=".25" stroke-width="2"/>
+        <text x="132" y="84" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="12" fill="#e0322a" opacity=".85">FREIGHT</text></g>
+      <rect x="84" y="26" width="7" height="40" fill="#3a424c" stroke="${K}" stroke-width="3"/>
+      <circle class="m-puff" cx="87.5" cy="22" r="6" fill="#5d6773" style="--i:0"/><circle class="m-puff" cx="87.5" cy="22" r="6" fill="#5d6773" style="--i:1"/><circle class="m-puff" cx="87.5" cy="22" r="6" fill="#5d6773" style="--i:2"/>
+      <path d="M18 120 L18 76 Q20 62 34 58 L60 52 L96 52 L96 120Z" fill="url(#${u}b)" stroke="${K}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M36 62 L58 58 L60 80 L32 82Z" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      ${eye(u, 44, 70, 5, '#ffd35e')}
+      <rect x="12" y="88" width="34" height="26" rx="3" fill="#cfd6de" stroke="${K}" stroke-width="4"/>
+      <path d="M16 94 H42 M16 101 H42 M16 108 H42" stroke="${K}" stroke-width="2.5"/>
+      <rect class="m-glow" x="10" y="80" width="10" height="7" rx="2" fill="#ffd35e" stroke="${K}" stroke-width="2"/>
+      <path d="M40 58 Q62 52 90 56" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g class="m-spin"><circle cx="38" cy="122" r="13" fill="#22262c" stroke="${K}" stroke-width="4"/><circle cx="38" cy="122" r="5" fill="#a9b5c1"/><path d="M38 111 V133 M27 122 H49" stroke="#4a525c" stroke-width="2.5"/></g>
+      <g class="m-spin"><circle cx="80" cy="122" r="13" fill="#22262c" stroke="${K}" stroke-width="4"/><circle cx="80" cy="122" r="5" fill="#a9b5c1"/><path d="M80 111 V133 M69 122 H91" stroke="#4a525c" stroke-width="2.5"/></g>
+      <g class="m-spin"><circle cx="140" cy="124" r="12" fill="#22262c" stroke="${K}" stroke-width="4"/><circle cx="140" cy="124" r="4.5" fill="#a9b5c1"/></g>`,
+  },
+  'The Archivist': {
+    boss: true, idle: 'shamble', eye: '#5ec8ff',
+    draw: u => `<defs>${lg(u + 'b', '#c8dcea', '#7e98ac', '#2e4256')}</defs>
+      <rect class="m-leg-a" ${O(62, 124)} x="54" y="120" width="18" height="16" rx="3" fill="#2e4256" stroke="${K}" stroke-width="3"/>
+      <rect class="m-leg-b" ${O(102, 124)} x="94" y="120" width="18" height="16" rx="3" fill="#2e4256" stroke="${K}" stroke-width="3"/>
+      <rect x="46" y="20" width="74" height="104" rx="5" fill="url(#${u}b)" stroke="${K}" stroke-width="5"/>
+      ${[0, 1, 2].map(i => `<rect x="54" y="${58 + i * 22}" width="58" height="18" rx="2" fill="#a9bccb" stroke="${K}" stroke-width="3"/><rect x="74" y="${64 + i * 22}" width="18" height="5" rx="2" fill="#3a424c"/><rect class="m-blinky" x="102" y="${63 + i * 22}" width="5" height="5" fill="#5ec8ff" style="--i:${i}"/>`).join('')}
+      <rect x="54" y="28" width="58" height="24" rx="3" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      ${eye(u, 70, 40, 7, '#5ec8ff')}
+      <rect class="m-scan" x="56" y="38" width="54" height="2" fill="#5ec8ff" opacity=".5"/>
+      <path d="M46 22 l6 14 l4 -14 l6 10 l4 -10 l8 16 l6 -16 l6 12 l4 -12 l8 10 l6 -10 l6 14" fill="#e8f8ff" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>
+      <g class="m-arm" ${O(50, 64)}>${limb('M50 64 L26 80', 10, '#7e98ac')}
+        <rect x="6" y="72" width="26" height="18" rx="3" fill="#3a424c" stroke="${K}" stroke-width="3"/><circle cx="14" cy="81" r="4" fill="#2e1d14"/><circle cx="24" cy="81" r="4" fill="#2e1d14"/></g>
+      <path d="M52 26 Q80 18 112 26" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none"/>`,
+  },
+  'Mother Thorn': {
+    boss: true, idle: 'sway', eye: '#ff4d4d',
+    draw: u => {
+      let petals = '';
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI / 2 + i * 2 * Math.PI / 7, x = 70 + Math.cos(a) * 26, y = 50 + Math.sin(a) * 26;
+        petals += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="16" ry="11" transform="rotate(${(a * 180 / Math.PI).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="url(#${u}p)" stroke="${K}" stroke-width="3.5"/>`;
+      }
+      const thorn = (x, y, d) => `<path d="M${x} ${y} l${d * 8} -4 l${-d * 2} 8Z" fill="#c8e07a" stroke="${K}" stroke-width="1.5"/>`;
+      return `<defs>${lg(u + 'p', '#ff7aa0', '#c0264a', '#5e0d22')}${lg(u + 's', '#7fbf3a', '#3e6a1c')}</defs>
+      <g class="m-tail" ${O(110, 120)}>${limb('M100 130 C130 120 150 96 140 70', 9, '#3e6a1c')}${thorn(146, 96, 1)}${thorn(136, 116, 1)}</g>
+      ${limb('M74 136 C70 110 84 92 72 72', 16, '#4f8a2e')}
+      ${thorn(80, 116, 1)}${thorn(68, 100, -1)}${thorn(80, 90, 1)}
+      <path d="M40 136 Q50 116 74 120 Q98 116 108 136Z" fill="#3e6a1c" stroke="${K}" stroke-width="4"/>
+      <ellipse cx="94" cy="98" rx="14" ry="6" fill="#5fe07a" stroke="${K}" stroke-width="2" transform="rotate(-24 94 98)"/>
+      <g class="m-arm" ${O(66, 96)}>${limb('M66 96 C46 96 30 110 16 104', 8, '#4f8a2e')}${thorn(34, 104, -1)}<circle cx="14" cy="104" r="5" fill="#ff7aa0" stroke="${K}" stroke-width="2"/></g>
+      <g class="m-head" ${O(70, 72)}>${petals}
+        <circle cx="70" cy="50" r="17" fill="#2a0a12" stroke="${K}" stroke-width="4"/>
+        <g class="m-jaw" ${O(70, 58)}>${teeth(56, 56, 5, 5.6, 5)}</g>
+        ${eye(u, 64, 46, 4.5, '#ff4d4d')}${eye(u, 77, 46, 4.5, '#ff4d4d')}</g>
+      <circle class="m-puff" cx="40" cy="30" r="3" fill="#d8ff5e" opacity=".7" style="--i:0"/><circle class="m-puff" cx="104" cy="22" r="3" fill="#d8ff5e" opacity=".7" style="--i:1"/>`;
+    },
+  },
+  'The Broadcaster': {
+    boss: true, idle: 'throb', eye: '#c8d0ff',
+    draw: u => `<defs>${rg(u + 'd', '#eef2ff', '#a9b2d8', '#4a5080')}${lg(u + 'm', '#7d8896', '#3a424c')}</defs>
+      <path d="M80 92 L52 136 M80 92 L108 136 M80 92 V136" stroke="${K}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M80 92 L52 136 M80 92 L108 136 M80 92 V136" stroke="#7d8896" stroke-width="4" stroke-linecap="round"/>
+      <rect x="66" y="82" width="28" height="16" rx="3" fill="url(#${u}m)" stroke="${K}" stroke-width="4"/>
+      <g transform="rotate(-18 80 60)">
+        <path d="M24 50 Q80 120 136 50 Q80 78 24 50Z" fill="#4a5080" stroke="${K}" stroke-width="4"/>
+        <ellipse cx="80" cy="50" rx="56" ry="26" fill="url(#${u}d)" stroke="${K}" stroke-width="5"/>
+        <ellipse cx="80" cy="50" rx="38" ry="17" fill="none" stroke="${K}" stroke-opacity=".3" stroke-width="2.5"/>
+        <path d="M80 50 L80 18 M58 40 L80 18 L102 40" stroke="${K}" stroke-width="4" fill="none"/>
+        <circle cx="80" cy="16" r="9" fill="#0a1013" stroke="${K}" stroke-width="3"/>
+      </g>
+      ${eye(u, 70, 21, 5.5, '#c8d0ff')}
+      <path class="m-wave" d="M44 12 Q36 22 44 32 M34 6 Q22 22 34 38" stroke="#c8d0ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path class="m-arc" d="M122 14 l-8 8 l6 2 l-8 10" stroke="#fff6a0" stroke-width="2.5" fill="none"/>
+      <path class="m-arc" d="M20 70 l8 6 l-5 3 l7 7" stroke="#fff6a0" stroke-width="2.5" fill="none" style="animation-delay:-.4s"/>
+      ${[0, 1, 2].map(i => `<rect class="m-blinky" x="${70 + i * 7}" y="88" width="5" height="4" fill="${i === 1 ? '#ff4d4d' : '#6bffa8'}" style="--i:${i}"/>`).join('')}`,
+  },
+  'Skyhook Sentinel': {
+    boss: true, idle: 'hover', eye: '#ffffff', floaty: true,
+    draw: u => {
+      const panel = (x, k) => `<rect x="${x}" y="52" width="38" height="30" rx="2" fill="#1d3a7a" stroke="${K}" stroke-width="3.5"/>`
+        + `<path d="M${x + 13} 52 V82 M${x + 25} 52 V82 M${x} 67 H${x + 38}" stroke="#5ec8ff" stroke-opacity=".5" stroke-width="1.5"/>`
+        + `<path d="M${k ? x : x + 38} 67 H${k ? x - 10 : x + 48}" stroke="${K}" stroke-width="4"/>`;
+      return `<defs>${rg(u + 'b', '#ffffff', '#c9d3dd', '#4a525c')}</defs>
+      <g class="m-arm" ${O(46, 67)}>${panel(0, 0)}</g>
+      <g class="m-arm" ${O(114, 67)} style="animation-delay:-.4s">${panel(122, 1)}</g>
+      <g class="m-orbit" ${O(80, 67)}><ellipse cx="80" cy="67" rx="44" ry="12" fill="none" stroke="#ffd35e" stroke-opacity=".7" stroke-width="2.5" stroke-dasharray="10 6"/></g>
+      <circle cx="80" cy="67" r="32" fill="url(#${u}b)" stroke="${K}" stroke-width="5"/>
+      <path d="M50 58 H110 M50 76 H110" stroke="${K}" stroke-opacity=".3" stroke-width="2.5"/>
+      <circle cx="80" cy="67" r="16" fill="#0a1013" stroke="${K}" stroke-width="4"/>
+      ${eye(u, 76, 66, 8, '#ff4d4d')}
+      <path d="M80 35 V14" stroke="${K}" stroke-width="4"/><circle class="m-glow" cx="80" cy="12" r="5" fill="#ffd35e" stroke="${K}" stroke-width="2"/>
+      <path d="M80 99 V116 M70 116 H90" stroke="${K}" stroke-width="4"/>
+      <path class="m-puff" d="M72 120 l8 14 l8 -14Z" fill="#5ec8ff" opacity=".6" style="--i:0"/>
+      <path d="M58 46 Q70 38 86 38" stroke="#fff" stroke-opacity=".7" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    },
+  },
 };
 
 let n = 0;

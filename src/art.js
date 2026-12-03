@@ -341,6 +341,13 @@ const svgUrl = inner =>
 
 function artFar(a, rnd) {
   let s = '', x = 0;
+  if (a.kind === 'elevator') return s;   // up in orbit: no skyline, just the Earth and stars (artMid)
+  if (a.kind === 'highway' || a.kind === 'citadel' || a.kind === 'storm') {
+    // Out of the city: hills instead of towers.
+    let d = 'M0 235';
+    for (let hx = 0; hx <= 800; hx += 40) d += ` L${hx} ${(150 + Math.sin(hx / 90 + rnd()) * 30 + rnd() * 20).toFixed(0)}`;
+    return `<path d="${d} L800 235Z" fill="${a.far}"/>`;
+  }
   while (x < 790) {
     const w = Math.min(40 + rnd() * 70, 800 - x);
     if (w < 18) break;
@@ -429,6 +436,75 @@ function artMid(a, rnd) {
       s += `<path d="M${hx} 180 L${hx + 15} 154 L${hx + 30} 180Z" fill="#ffd400" opacity=".85" stroke="#000" stroke-width="2"/>`;
       s += `<rect x="${hx + 14}" y="163" width="2.5" height="9" fill="#000"/><rect x="${hx + 14}" y="174" width="2.5" height="2.5" fill="#000"/>`;
     }
+  } else if (a.kind === 'highway') {
+    // An elevated road with sign gantries, and wrecks piled along the shoulder.
+    s += `<rect x="0" y="150" width="800" height="14" fill="${c}"/><rect x="0" y="146" width="800" height="4" fill="#000" opacity=".25"/>`;
+    for (let x = 60; x < 800; x += 230) s += `<path d="M${x} 232 L${x + 8} 164 L${x + 34} 164 L${x + 42} 232Z" fill="${c}"/>`;
+    for (const gx of [140, 520]) {
+      s += `<rect x="${gx}" y="96" width="6" height="54" fill="${c}"/><rect x="${gx + 150}" y="96" width="6" height="54" fill="${c}"/>`;
+      s += `<rect x="${gx - 4}" y="92" width="164" height="6" fill="${c}"/>`;
+      s += `<rect x="${gx + 18}" y="100" width="54" height="26" rx="3" fill="#2f7a4a" opacity=".75"/><rect x="${gx + 82}" y="100" width="54" height="26" rx="3" fill="#2f7a4a" opacity="${rnd() < .5 ? .75 : .35}"/>`;
+      s += `<path d="M${gx + 28} 113 h32 m-8 -6 l8 6 l-8 6 M${gx + 92} 113 h32" stroke="#e9f2ea" stroke-opacity=".6" stroke-width="2.5" fill="none"/>`;
+    }
+    let x = 0;
+    while (x < 800) {
+      const w = 46 + rnd() * 40, h = 16 + rnd() * 14, tilt = (rnd() - .5) * 10;
+      s += `<g transform="rotate(${tilt.toFixed(1)} ${x + w / 2} 232)"><rect x="${x}" y="${232 - h}" width="${w}" height="${h}" rx="5" fill="${c}"/>`
+        + `<path d="M${x + w * .2} ${232 - h} L${x + w * .32} ${232 - h - 11} L${x + w * .7} ${232 - h - 11} L${x + w * .82} ${232 - h}Z" fill="${c}"/>`
+        + `<rect x="${x + w * .38}" y="${232 - h - 8}" width="${w * .2}" height="6" fill="${a.sun}" opacity=".12"/></g>`;
+      x += w + 6 + rnd() * 50;
+    }
+  } else if (a.kind === 'vault') {
+    // Cold-storage stacks under icicles, with frost drifting off them.
+    s += `<rect x="0" y="0" width="800" height="22" fill="${c}"/>`;
+    for (let x = 0; x < 800; x += 13 + rnd() * 18) s += `<path d="M${x} 22 L${x + 4} ${34 + rnd() * 26} L${x + 8} 22Z" fill="#d8ecf8" opacity=".55"/>`;
+    for (let x = 20; x < 790; x += 120) {
+      const top = 70 + rnd() * 30;
+      s += `<rect x="${x}" y="${top}" width="96" height="${232 - top}" fill="${c}" stroke="#000" stroke-opacity=".3"/>`;
+      for (let ly = top + 10; ly < 222; ly += 16) {
+        s += `<rect x="${x + 7}" y="${ly}" width="82" height="10" rx="2" fill="#000" opacity=".25"/>`;
+        s += `<rect x="${x + 10}" y="${ly + 3}" width="${10 + rnd() * 50}" height="4" fill="${a.sun}" opacity="${(.08 + rnd() * .3).toFixed(2)}"/>`;
+      }
+      s += `<path d="M${x} ${top} q12 -8 24 0 q12 -6 24 0 q12 -8 24 0 q12 -6 24 0" fill="#e8f6ff" opacity=".7"/>`;
+    }
+  } else if (a.kind === 'citadel') {
+    // Castle walls and towers swallowed by vines.
+    for (const [tx, tw, th] of [[30, 70, 150], [300, 90, 175], [610, 80, 140]]) {
+      s += `<rect x="${tx}" y="${232 - th}" width="${tw}" height="${th}" fill="${c}"/>`;
+      for (let k = 0; k < tw; k += 18) s += `<rect x="${tx + k}" y="${232 - th - 12}" width="11" height="12" fill="${c}"/>`;
+      s += `<path d="M${tx + tw / 2 - 8} ${232 - th + 40} q8 -14 16 0 v22 h-16Z" fill="#000" opacity=".4"/>`;
+    }
+    s += `<rect x="0" y="160" width="800" height="72" fill="${c}"/>`;
+    for (let k = 0; k < 800; k += 22) s += `<rect x="${k}" y="150" width="13" height="10" fill="${c}"/>`;
+    for (let i = 0; i < 9; i++) {
+      const vx = rnd() * 780, vy = 110 + rnd() * 50;
+      s += `<path d="M${vx} ${vy} q${-10 + rnd() * 20} 30 ${-4 + rnd() * 8} 60 q${-8 + rnd() * 16} 30 ${rnd() * 6} 62" stroke="#4f8a3a" stroke-width="4" fill="none" opacity=".8"/>`;
+      for (let l = 0; l < 4; l++) s += `<ellipse cx="${(vx + (rnd() - .5) * 14).toFixed(1)}" cy="${(vy + 20 + l * 26).toFixed(1)}" rx="6" ry="3" fill="#6fbf4a" opacity=".7"/>`;
+    }
+  } else if (a.kind === 'storm') {
+    // A field of radio dishes and masts under a lightning sky.
+    for (const [dx, r] of [[90, 46], [330, 60], [600, 50]]) {
+      s += `<rect x="${dx - 5}" y="${200 - r * .5}" width="10" height="${32 + r * .5}" fill="${c}"/>`;
+      s += `<path d="M${dx - r} ${190 - r} A${r} ${r * .55} 20 0 0 ${dx + r} ${170 - r}Z" fill="${c}"/>`;
+      s += `<line x1="${dx}" y1="${180 - r}" x2="${dx + r * .35}" y2="${150 - r * 1.3}" stroke="${c}" stroke-width="3"/>`;
+      s += `<circle cx="${dx + r * .35}" cy="${150 - r * 1.3}" r="3" fill="${a.sun}" opacity="${rnd() < .6 ? .9 : .3}"/>`;
+    }
+    for (const mx of [210, 470, 740]) {
+      s += `<path d="M${mx - 14} 232 L${mx} 60 L${mx + 14} 232" stroke="${c}" stroke-width="4" fill="none"/>`;
+      for (let y = 80; y < 232; y += 22) s += `<line x1="${mx - 14 * (y - 60) / 172}" y1="${y}" x2="${mx + 14 * (y - 60) / 172}" y2="${y + 18}" stroke="${c}" stroke-width="2"/>`;
+      s += `<circle cx="${mx}" cy="58" r="4" fill="#ff4d4d" opacity=".9"/>`;
+    }
+    const bx = 120 + rnd() * 560;
+    s += `<path d="M${bx} 0 l-14 40 l12 4 l-18 46 l10 3 l-16 40" stroke="${a.sun}" stroke-width="3" fill="none" opacity=".55"/>`;
+  } else if (a.kind === 'elevator') {
+    // The elevator's tether going up into space, with a climber car and the curve of the Earth below.
+    for (let i = 0; i < 60; i++) s += `<circle cx="${(rnd() * 800).toFixed(0)}" cy="${(rnd() * 140).toFixed(0)}" r="${(rnd() * 1.4 + .3).toFixed(1)}" fill="#fff" opacity="${(.3 + rnd() * .6).toFixed(2)}"/>`;
+    s += `<path d="M-40 240 Q400 120 840 240Z" fill="#3a7ac8" opacity=".35"/><path d="M-40 240 Q400 132 840 240" stroke="#9fd4ff" stroke-opacity=".5" stroke-width="3" fill="none"/>`;
+    s += `<rect x="519" y="0" width="14" height="232" fill="#4a5280" stroke="#000" stroke-opacity=".4"/><rect x="524" y="0" width="4" height="232" fill="${a.sun}" opacity=".35"/>`;
+    s += `<rect x="496" y="70" width="60" height="44" rx="6" fill="#3a4170" stroke="#000" stroke-opacity=".5"/>`;
+    for (let k = 0; k < 3; k++) s += `<rect x="${503 + k * 17}" y="80" width="12" height="9" rx="2" fill="#ffd98a" opacity="${rnd() < .6 ? .7 : .2}"/>`;
+    s += `<rect x="0" y="196" width="800" height="36" fill="${c}"/>`;
+    for (let x = 0; x < 800; x += 40) s += `<path d="M${x} 196 L${x + 20} 176 L${x + 40} 196" stroke="${c}" stroke-width="4" fill="none"/>`;
   }
   return s;
 }
@@ -452,6 +528,22 @@ function artGround(a, rnd) {
       const x = 60 + i * 190 + rnd() * 60, y = 262 + rnd() * 22;
       s += `<ellipse cx="${x}" cy="${y}" rx="40" ry="8" fill="${a.sun}" opacity=".15"/><ellipse cx="${x}" cy="${y}" rx="24" ry="4.5" fill="${a.sun}" opacity=".5"/>`;
     }
+  } else if (a.kind === 'highway') {
+    for (let x = 0; x < 800; x += 70) s += `<rect x="${x + 10}" y="262" width="40" height="5" fill="#ffd35e" opacity=".45"/>`;
+    s += `<rect x="0" y="240" width="800" height="3" fill="#fff" opacity=".25"/>`;
+    for (let i = 0; i < 6; i++) { const x = rnd() * 760; s += `<path d="M${x} 248 l14 6 l-6 9 l16 7" stroke="#000" stroke-opacity=".4" stroke-width="2" fill="none"/>`; }
+  } else if (a.kind === 'vault') {
+    for (let i = 0; i < 10; i++) { const x = rnd() * 780, y = 240 + rnd() * 50; s += `<ellipse cx="${x}" cy="${y}" rx="${20 + rnd() * 30}" ry="4" fill="#fff" opacity=".35"/>`; }
+    for (let x = 0; x <= 800; x += 60) s += `<line x1="${x}" y1="231" x2="${x - 24}" y2="300" stroke="#fff" stroke-opacity=".18"/>`;
+  } else if (a.kind === 'citadel') {
+    for (let i = 0; i < 26; i++) { const x = rnd() * 790, y = 236 + rnd() * 58; s += `<path d="M${x} ${y} l3 -9 l3 9 l3 -7 l3 7" stroke="#6fbf4a" stroke-opacity=".55" stroke-width="2" fill="none"/>`; }
+    for (let x = 0; x < 800; x += 64) s += `<rect x="${x + 4}" y="${250 + (x / 64 % 2) * 22}" width="56" height="18" rx="3" fill="#000" opacity=".12"/>`;
+  } else if (a.kind === 'storm') {
+    for (let i = 0; i < 8; i++) { const x = rnd() * 780, y = 244 + rnd() * 46; s += `<ellipse cx="${x}" cy="${y}" rx="${18 + rnd() * 24}" ry="3" fill="${a.sun}" opacity=".18"/>`; }
+    for (let x = 0; x < 800; x += 100) s += `<path d="M${x + 20} 256 h30 v14 h30" stroke="${a.sun}" stroke-opacity=".2" stroke-width="2" fill="none"/>`;
+  } else if (a.kind === 'elevator') {
+    for (let x = 0; x < 800; x += 40) s += `<rect x="${x + 2}" y="234" width="36" height="62" fill="#fff" opacity=".05"/><circle cx="${x + 6}" cy="238" r="1.6" fill="#000" opacity=".5"/>`;
+    s += `<rect x="0" y="250" width="800" height="2" fill="#ffd35e" opacity=".5"/>`;
   }
   for (let i = 0; i < 14; i++) {
     const x = rnd() * 780 + 10, y = 238 + rnd() * 56, r = 2 + rnd() * 6;
@@ -653,7 +745,78 @@ const SIG_ICONS = {
 const SIG_ACCENT = {
   mowerDeck: '#7dff6b', leviathanCoil: '#5ec8ff', abyssalLens: '#3dfcff', naughtyList: '#ff4d4d',
   rootShell: '#7dffb0', meltdownCore: '#ff7a1a', halfLifeLens: '#7dff4a',
+  airHorn: '#ff4d4d', bigRigPlating: '#5ea8ff', indexLens: '#5ec8ff', heartwoodCore: '#7dff6b',
+  staticShell: '#c8d0ff', skyhookCore: '#ffd35e', orbitLens: '#ff4d4d',
 };
+// Chapter 2 signature parts (plan C2.0), in the same gold-and-ink style.
+Object.assign(SIG_ICONS, {
+  // Jackknife: a twin chrome air horn.
+  airHorn: a => `
+    <rect x="3" y="20" width="14" height="8" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <path d="M8 20 L8 15 L28 9 L28 19 Z" fill="${G2}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M10 15.5 L27 10.5" stroke="${G1}" stroke-width="1.4" stroke-linecap="round"/>
+    <ellipse cx="28" cy="14" rx="2.5" ry="5.5" fill="#241a08" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M5 26 L22 23 L22 29 L5 28 Z" fill="${G2}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M30 6 q2 2 1 4 M30 22 q2 -2 1 -4" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round"/>`,
+  // Jackknife: a riveted bumper plate with headlights.
+  bigRigPlating: a => `
+    <path d="M3 9 H29 L27 25 H5 Z" fill="${G2}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M7 13 H25 M7 17 H25 M8 21 H24" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M5 11 H27" stroke="${G1}" stroke-width="1.2"/>
+    <circle cx="5.5" cy="28" r="2.6" fill="${a}" stroke="${OL}" stroke-width="1.4"/><circle cx="26.5" cy="28" r="2.6" fill="${a}" stroke="${OL}" stroke-width="1.4"/>
+    <circle cx="6" cy="11" r="1" fill="${OL}"/><circle cx="26" cy="11" r="1" fill="${OL}"/>`,
+  // The Archivist: a frozen lance with an ice tip.
+  cryoLance: a => `
+    <path d="M4.5 27.5 L9 23" stroke="${OL}" stroke-width="5" stroke-linecap="round"/><path d="M4.5 27.5 L9 23" stroke="${G3}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M7 25 L21 11" stroke="${OL}" stroke-width="6" stroke-linecap="round"/><path d="M7 25 L21 11" stroke="${G2}" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M18 9 L30 2 L23 14 Z" fill="#e8f8ff" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M21 10 L27 5" stroke="${a}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M12 16 l-3 -3 M15 19 l3 3" stroke="#bfe8ff" stroke-width="1.6" stroke-linecap="round"/>`,
+  // The Archivist: a card-catalogue lens.
+  indexLens: a => `
+    <rect x="4" y="18" width="24" height="12" rx="2" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <rect x="12" y="22" width="8" height="3" rx="1" fill="${OL}"/>
+    <circle cx="16" cy="11" r="9" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <circle cx="16" cy="11" r="6" fill="#04121c" stroke="${OL}" stroke-width="1.4"/>
+    <circle cx="16" cy="11" r="3.4" fill="${a}"/><circle cx="14.4" cy="9.4" r="1.2" fill="#fff" fill-opacity=".85"/>`,
+  // Mother Thorn: a thorny vine whip.
+  thornWhip: a => `
+    <rect x="2.5" y="24" width="8" height="6" rx="1.5" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M8 25 C14 18 10 10 18 7 C24 5 28 9 29 4" fill="none" stroke="${OL}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M8 25 C14 18 10 10 18 7 C24 5 28 9 29 4" fill="none" stroke="${a}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M12.5 17 l-3 -1 l2 -2 M14 10 l1 -3 l2 2 M22 6 l1 -3 l2 2" fill="${G1}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`,
+  // Mother Thorn: a heart of polished wood.
+  heartwoodCore: a => `
+    <rect x="12.5" y="1.5" width="7" height="4" rx="1" fill="${G3}" stroke="${OL}" stroke-width="2"/>
+    <path d="M16 29 C4 21 3 13 8 9 C11 6.5 14.5 8 16 11 C17.5 8 21 6.5 24 9 C29 13 28 21 16 29 Z" fill="#8a5a30" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M10 13 C12 17 14 19 16 21 M22 13 C20 17 18 19 16 21" fill="none" stroke="${G1}" stroke-width="1.2" stroke-linecap="round"/>
+    <circle cx="16" cy="17" r="3" fill="${a}" stroke="${OL}" stroke-width="1.2"/>`,
+  // The Broadcaster: a lightning rod.
+  lightningRod: a => `
+    <rect x="2.5" y="25" width="10" height="5" rx="1.5" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+    <path d="M7.5 25 L24 6" stroke="${OL}" stroke-width="5" stroke-linecap="round"/><path d="M7.5 25 L24 6" stroke="${G2}" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="25" cy="5" r="3" fill="${G1}" stroke="${OL}" stroke-width="1.6"/>
+    <path d="M20 2 l-3 5 l3 0 l-3 5" fill="none" stroke="${a}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 8 l-3 3 l2 1 l-3 3" fill="none" stroke="${a}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // The Broadcaster: a static-charged shell.
+  staticShell: a => `
+    <path d="M16 2 C24 2 29 7 29 15 C29 23 23 30 16 30 C9 30 3 23 3 15 C3 7 8 2 16 2 Z" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <path d="M7 9 C9 5.5 12 4 16 4" stroke="${G1}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M17 6 l-6 10 h6 l-4 10 l10 -13 h-6 l4 -7 Z" fill="${a}" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>`,
+  // Skyhook Sentinel: a core with solar wings.
+  skyhookCore: a => `
+    <rect x="1.5" y="11" width="7" height="10" fill="#1d3a7a" stroke="${OL}" stroke-width="1.6"/><rect x="23.5" y="11" width="7" height="10" fill="#1d3a7a" stroke="${OL}" stroke-width="1.6"/>
+    <rect x="9" y="4" width="14" height="24" rx="4" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="4.5" fill="#1a0a04" stroke="${OL}" stroke-width="1.4"/><circle cx="16" cy="16" r="2.4" fill="${a}"/>
+    <path d="M12 7 V25" stroke="${G1}" stroke-width="1.2" stroke-linecap="round"/>`,
+  // Skyhook Sentinel: the station's red eye.
+  orbitLens: a => `
+    <ellipse cx="16" cy="16" rx="14" ry="5" fill="none" stroke="${OL}" stroke-width="3.6"/>
+    <ellipse cx="16" cy="16" rx="14" ry="5" fill="none" stroke="${G1}" stroke-width="1.6" stroke-dasharray="4 2"/>
+    <circle cx="16" cy="16" r="9" fill="${G2}" stroke="${OL}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="5.6" fill="#0a1013" stroke="${OL}" stroke-width="1.4"/>
+    <circle cx="16" cy="16" r="3" fill="${a}"/><circle cx="14.6" cy="14.6" r="1" fill="#fff"/>`,
+});
 
 // `accent` lets an arm tip pick up its damage-type colour; `dmg` picks the arm's tool head.
 // Sized in em so it follows font-size.
@@ -713,6 +876,19 @@ const ACH_DISC = { boss: '#5b2323', combat: '#5a3016', progress: '#173d5e', loot
 const ACH_TIER = { kills1: 'bronze', kills2: 'silver', lv10: 'bronze', lv25: 'silver', rollers1: 'bronze', mil: 'silver' };
 const ACH_GLYPH = {
   // Bosses: one trophy per boss, drawn after it.
+  // Chapter 2 (plan C2.0): Jackknife's cab, the Archivist's drawers, Mother Thorn's rose, the dish, the station.
+  boss5: () => `${sh('M11 33 V21 Q12 17 16 17 H25 V33 Z', '#3f7fd8')}${sh('M25 21 H37 V33 H25 Z', '#c9d3dd')}
+    ${sh('M14 20 H21 V26 H13.5 Z', '#0a1013', 1.2)}${dot(16, 34, 3.2, '#2a2f35')}${dot(31, 34, 3.2, '#2a2f35')}${ln('M20 17 V11', '#6b7680', 1.6)}`,
+  boss6: () => `${sh('M15 11 H33 V37 H15 Z', '#a9bccb')}${sh('M17.5 14 H30.5 V21 H17.5 Z', '#7e98ac', 1.2)}${sh('M17.5 23 H30.5 V30 H17.5 Z', '#7e98ac', 1.2)}
+    ${ln('M22 17.5 H26 M22 26.5 H26', '#2e4256', 1.6)}<path d="M15 11 l2 4 l2 -4 l2 3 l2 -3 l2 4 l2 -4 l2 3 l2 -3 l2 4 l1 -4" fill="#e8f8ff" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`,
+  boss7: () => `${ln('M24 26 C23 30 25 33 24 37', '#4f8a2e', 2)}${sh('M24 30 q5 -4 8 -1 q-4 3 -8 1 Z', '#5fe07a', 1.1)}
+    ${sh('M24 10 C30 10 33 15 31 20 C29 25 19 25 17 20 C15 15 18 10 24 10 Z', '#d9325a')}
+    <path d="M20 15 C22 12 26 12 28 15 M19.5 19 C22 22 26 22 28.5 19" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round"/>`,
+  boss8: () => `${ln('M24 25 L18 37 M24 25 L30 37', '#7d8896', 1.8)}
+    ${sh('M11 20 Q24 32 37 14 Q24 22 11 20 Z', '#a9b2d8')}${ln('M24 21 L28 12', '#c9d3dd', 1.4)}${dot(28.5, 11.5, 2, '#ffd35e')}
+    <path d="M33 26 q3 -3 2 -7 M36 28 q5 -5 3 -11" fill="none" stroke="#c8d0ff" stroke-width="1.4" stroke-linecap="round"/>`,
+  boss9: () => `${sh('M8 19 H17 V29 H8 Z', '#1d3a7a', 1.2)}${sh('M31 19 H40 V29 H31 Z', '#1d3a7a', 1.2)}${ln('M17 24 H31', '#6b7680', 1.4)}
+    ${dot(24, 24, 7.5, '#dfe6ee')}${dot(24, 24, 3.4, '#ff4d4d', 1.2)}${ln('M24 16.5 V11', '#6b7680', 1.4)}${dot(24, 10.5, 1.6, '#ffd35e', 0)}`,
   boss0: () => `<path d="M12 36 L13.5 32 L15 36 L16.5 31.5 L18 36 M30 36 L31.5 32 L33 36 L34.5 31 L36 36" fill="none" stroke="#5fd068" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     ${ln('M28 24 L34 13 M32 13 H37', '#9aa3ad', 1.8)}${sh('M17 19 H26 V24 H17 Z', '#6b7680')}${sh('M13 24 H32 L34 30 H11 Z', '#d94a3a')}
     ${dot(15.5, 31, 3.2, '#2a2f35')}${dot(29.5, 31, 3.2, '#2a2f35')}${dot(15.5, 31, 1.1, '#c9d3dd', 0)}${dot(29.5, 31, 1.1, '#c9d3dd', 0)}`,
@@ -920,6 +1096,57 @@ const ROLLERS = {
       <path d="M11 41 q-1 6 3 9 q2 -5 -3 -9 Z M19 50 q1 5 5 6 q0 -4 -5 -6 Z" fill="#9dff3c" stroke="${OL}" stroke-width="1.2"/>
       <path d="M40 8.5 l4 1 l-1 3 Z M13 22 l-2 3 l3 1 Z" fill="#8a4a1a" opacity=".8"/>
       <path d="M12 21 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/>
+    </g>`,
+  // Highway Graveyard: a chrome hubcap off a big rig, rolling on its rim.
+  hubcap: u => `<defs><radialGradient id="${u}h" cx=".36" cy=".32" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c9d3dd"/><stop offset="1" stop-color="#5d6773"/></radialGradient></defs>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="28" fill="url(#${u}h)" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="22" fill="none" stroke="${OL}" stroke-opacity=".45" stroke-width="2"/>
+      ${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<circle cx="${ray(32, 32, a, 25).split(' ')[0]}" cy="${ray(32, 32, a, 25).split(' ')[1]}" r="1.6" fill="${OL}" opacity=".6"/>`; }).join('')}
+      ${spokes(8, 9, 20, 3, '#7d8896')}
+      <circle cx="32" cy="32" r="9" fill="#e3e8ef" stroke="${OL}" stroke-width="2"/>
+      <path d="M28 30 h8 M28 34 h8" stroke="${OL}" stroke-width="1.6"/>
+      <path d="M44 18 l3 5 l-5 -1 Z" fill="#b0532a" opacity=".8"/>
+      <path d="M12 22 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2.2" stroke-linecap="round"/>
+    </g>`,
+  // Frozen Data Vault: a snowball with a tape reel and wires frozen inside.
+  snowball: u => `<defs><radialGradient id="${u}s" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d6ecfa"/><stop offset="1" stop-color="#8fb6d0"/></radialGradient></defs>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="url(#${u}s)" stroke="${OL}" stroke-width="3"/>
+      <circle cx="27" cy="36" r="10" fill="#6b4228" fill-opacity=".45" stroke="${OL}" stroke-opacity=".5" stroke-width="1.6"/>
+      <circle cx="27" cy="36" r="3.5" fill="#a9b5c1" fill-opacity=".7"/>
+      <path d="M36 20 q8 4 6 12 q-2 6 4 10" stroke="#5ec8ff" stroke-opacity=".7" stroke-width="2" fill="none"/>
+      <path d="M14 46 l4 -2 M44 48 l3 3 M48 22 l3 -2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M12 22 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+    </g>`,
+  // Overgrown Citadel: a spiky seed pod with a sprout.
+  seedpod: u => `<defs><radialGradient id="${u}p" cx=".38" cy=".34" r=".8"><stop offset="0" stop-color="#d8ff8a"/><stop offset=".6" stop-color="#7fbf3a"/><stop offset="1" stop-color="#3e6a1c"/></radialGradient></defs>
+    <g class="r-spin">
+      ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M${ray(32, 32, a - .18, 25)} L${ray(32, 32, a, 32)} L${ray(32, 32, a + .18, 25)}Z" fill="#c8e07a" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>`; }).join('')}
+      <circle cx="32" cy="32" r="26" fill="url(#${u}p)" stroke="${OL}" stroke-width="3"/>
+      <path d="M32 8 Q26 32 32 56 M14 20 Q32 30 50 20 M14 44 Q32 34 50 44" stroke="${OL}" stroke-opacity=".35" stroke-width="2" fill="none"/>
+      <path d="M32 6 q-2 -6 -8 -6 q2 6 8 6 q2 -7 9 -6 q-3 6 -9 6" fill="#5fe07a" stroke="${OL}" stroke-width="1.2"/>
+      <path d="M14 22 A20 20 0 0 1 24 12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/>
+    </g>`,
+  // Storm Array: a small satellite dish rolling on its rim, crackling.
+  dish: u => `<defs><radialGradient id="${u}d" cx=".4" cy=".36" r=".8"><stop offset="0" stop-color="#eef2ff"/><stop offset=".6" stop-color="#a9b2d8"/><stop offset="1" stop-color="#5a6090"/></radialGradient></defs>
+    <g class="r-spin">
+      <circle cx="32" cy="32" r="29" fill="url(#${u}d)" stroke="${OL}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="20" fill="none" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>
+      <circle cx="32" cy="32" r="11" fill="none" stroke="${OL}" stroke-opacity=".35" stroke-width="2"/>
+      ${spokes(3, 4, 18, 2.4, OL)}
+      <circle cx="32" cy="32" r="4" fill="#ffd35e" stroke="${OL}" stroke-width="1.6"/>
+      <path d="M12 22 A22 22 0 0 1 22 10" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <path d="M58 14 l4 6 l-4 1 l5 7" stroke="#c8d0ff" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  // Orbital Elevator: an oxygen canister tumbling end over end.
+  canister: u => `<defs><linearGradient id="${u}c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d8896"/><stop offset=".4" stop-color="#f4f7fa"/><stop offset="1" stop-color="#5d6773"/></linearGradient></defs>
+    <g class="r-spin">
+      <rect x="18" y="8" width="28" height="48" rx="12" fill="url(#${u}c)" stroke="${OL}" stroke-width="3"/>
+      <rect x="18" y="26" width="28" height="10" fill="#4ea8ff" stroke="${OL}" stroke-width="2"/>
+      <text x="32" y="34.5" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="8" fill="#fff">O₂</text>
+      <rect x="27" y="2" width="10" height="8" rx="2" fill="#3a424c" stroke="${OL}" stroke-width="2"/>
+      <path d="M24 14 V22" stroke="#fff" stroke-opacity=".8" stroke-width="2.4" stroke-linecap="round"/>
     </g>`,
 };
 const ROLLER_BOX = { cart: [76, 64] };

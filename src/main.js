@@ -1,6 +1,6 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS, CHANGELOG } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS, CHANGELOG, CHAPTERS, ZONES } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
@@ -398,14 +398,27 @@ function start() {
   startUpdateCheck();
   dockMatchupOnPhones();
 }
-// The final boss's first kill ends Chapter 1: a thank-you, once the kill has had a moment to land.
-on('chapterEnd', boss => setTimeout(() => showNotice({
-  title: '🏁 Chapter 1 complete!',
-  text: `${boss.name} is scrap, and the dead city is yours. Thanks for playing!\n\n`
-    + 'This was Chapter 1 of the game, and there is more to come. Until then, keep farming the bosses '
-    + 'for better Precursor gear: every kill raises their mastery and improves their drops.',
-  ok: 'Keep playing',
-}), 1500));
+// A chapter's finale boss, first kill: the next chapter opens, or (on the last one this build has) a
+// thank-you, once the kill has had a moment to land.
+const CHAPTER_END = [
+  boss => `${boss.name} is scrap, and the dead city is yours.`,
+  boss => `${boss.name} is down, and Skyhook Station is open. Someone was waiting for Scrappy up here.`,
+];
+on('chapterEnd', (boss, ch) => setTimeout(() => {
+  const next = CHAPTERS[ch + 1], done = `${(CHAPTER_END[ch] || (() => ''))(boss)}`;
+  showNotice(next ? {
+    title: `🏁 ${CHAPTERS[ch].name} complete!`,
+    text: `${done}\n\nThe Comms Tower is picking up a signal from the sky. ${next.name}: ${next.title} begins `
+      + `in ${ZONES[next.zones[0]].icon} ${ZONES[next.zones[0]].name}. Read the new 📼 log for the details.`,
+    ok: 'Onward',
+  } : {
+    title: `🏁 ${CHAPTERS[ch].name} complete!`,
+    text: `${done} Thanks for playing!\n\n`
+      + `This was ${CHAPTERS[ch].name} of the game, and there is more to come. Until then, keep farming the bosses `
+      + 'for better Precursor gear: every kill raises their mastery and improves their drops.',
+    ok: 'Keep playing',
+  });
+}, 1500));
 // Phones: the matchup chips (armour, wall, farm...) would cover the enemy in the short scene,
 // so they move to a strip under it. render.js writes to #matchup by id, so it updates wherever it is.
 function dockMatchupOnPhones() {

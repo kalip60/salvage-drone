@@ -2,7 +2,7 @@
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
-  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS } from './data.js';
+  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -269,10 +269,31 @@ export function migrate(data) {
   // Achievements: known ids only. A save from before them has none and isn't initialised yet.
   const ag = data.ach || {};
   s.ach = { got: Array.isArray(ag.got) ? [...new Set(ag.got.filter(id => ACHIEVEMENTS.some(a => a.id === id)))] : [], init: !!data.ach && ag.init !== false };
+  fitChapters(s);
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   s.stats = s.stats !== false;
   return s;
+}
+
+// Chapters (plan C2.0). The number of zones depends on the build (Chapter 2 ships dark), so this runs on
+// every load rather than as a migration step:
+// - a save from a build with more zones steps back to the last zone this one has;
+// - a save that beat a chapter's finale before the next chapter existed moves on to its first stage,
+//   and gets that chapter's opening log.
+function fitChapters(s) {
+  const top = ZONES.length * 10;
+  if (s.maxLvl > top) s.maxLvl = top;
+  if (s.lvl > s.maxLvl) s.lvl = s.maxLvl;
+  if (s.farm > top) s.farm = 0;
+  if (s.wall && s.wall.lvl > top) s.wall = { lvl: 0, fails: 0 };
+  for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && it.sig && !(SIGNATURES[it.sig] && SIGNATURES[it.sig].zone < ZONES.length)) delete it.sig;
+  for (const c of CHAPTERS.slice(0, -1)) {
+    const end = c.zones[1];
+    if (!(s.mastery[end] > 0)) continue;
+    if (s.maxLvl === (end + 1) * 10) s.maxLvl++;
+    if (!s.story.got.includes('signal')) s.story.got.push('signal');
+  }
 }
 
 export function save() {

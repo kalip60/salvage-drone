@@ -9,7 +9,7 @@ import {
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
-  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS,
+  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
 } from './data.js';
 import { achBonusText } from './achievements.js';
@@ -214,11 +214,19 @@ function renderStageNav() {
     pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${elite ? ' elite' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : elite ? '★' : st}</button>`;
   }
   setHTML($('pips'), pips);
-  const zb = ZONES.map((zz, i) => {
-    const unlocked = state.maxLvl > i * 10;
+  // Zone buttons for the chapter on screen; with a second chapter unlocked, a tab per chapter in front
+  // (it jumps to that chapter's furthest zone).
+  const ch = chapterOf(z), [z0, z1] = CHAPTERS[ch].zones;
+  const open = CHAPTERS.filter(c => state.maxLvl > c.zones[0] * 10);
+  const tabs = open.length < 2 ? '' : open.map((c, i) => {
+    const far = Math.min(c.zones[1], zoneOf(state.maxLvl));
+    return `<button class="zbtn ch${i === ch ? ' active' : ''}" data-action="zone" data-z="${far}" title="${c.name}: ${c.title}">${['I', 'II', 'III', 'IV'][i]}</button>`;
+  }).join('') + '<span class="zsep"></span>';
+  const zb = ZONES.slice(z0, z1 + 1).map((zz, k) => {
+    const i = z0 + k, unlocked = state.maxLvl > i * 10;
     return `<button class="zbtn${i === z ? ' active' : ''}" data-action="zone" data-z="${i}" ${unlocked ? '' : 'disabled'} title="${unlocked ? zz.name : 'Locked'}">${unlocked ? zz.icon : '🔒'}</button>`;
   }).join('');
-  setHTML($('zoneButtons'), zb);
+  setHTML($('zoneButtons'), tabs + zb);
 }
 
 export function renderHUD() {
@@ -1116,7 +1124,7 @@ export function bookModal() {
       ${bookPlantSVG(k)}<span class="nm">${got ? `${S.icon} ${S.name}` : '???'}</span><span class="ds">${got ? S.perk : hint}</span></div>`;
   };
   // Vault G (plan 5.4): locked until The Meltdown falls, then its Precursor plants and their hybrids.
-  const meltdown = ZONES[ZONES.length - 1].boss;
+  const meltdown = ZONES[VAULT_ZONE].boss;
   const lock = `<div class="gh-card vault" title="Beat ${escapeAttr(meltdown.name)} to open Vault G"><div class="lock">🔒</div><span class="nm">Vault G</span><span class="ds">Beat ${meltdown.icon} ${meltdown.name}</span></div>`;
   const vaultKeys = all.filter(isVault);
   showModal(`<svg width="0" height="0" style="position:absolute">${GH_DEFS}</svg>

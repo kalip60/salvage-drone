@@ -1093,6 +1093,55 @@ A self-contained step that rewards the Chapter 1 content that already exists.
 **The loop:** expeditions bring back materials → materials buy Upgrade Tree nodes → hazard nodes open
 the new zones → new zones add new expedition routes.
 
+**Order *(decided 2026-12-03)*:** the zones come first (C2.0), so expeditions, the tree and hazards have
+places to point at. Chapter 2 ships **dark** until it's tuned: on localhost, or with `?ch2` in the URL,
+the game has 10 zones; everywhere else it still ends at The Meltdown.
+
+### C2.0 Zones 6–10 (first step)
+Playable stages, enemies, elites, bosses and story. No new system yet. Hazards are written down here and
+come with the Upgrade Tree (C2.2/C2.3), so this step's balance is provisional.
+
+**Story: "The Signal".** With the Reactor quiet, the Comms Tower picks up a looping Salvage Ops call from
+Skyhook Station at the top of the orbital elevator: *all SD units, return for debrief*. Scrappy takes the
+highway out of the city. The evacuees went *up*, not out; the Data Vault holds a decommission order for
+SD-7 that was never carried out; the finale opens an empty station with one occupied drone bay (the
+hook for Chapter 3).
+
+| # | Zone | Hazard (later) | Enemies | Elite | Boss | Boss weak / resists | Gate |
+|---|---|---|---|---|---|---|---|
+| 6 | 🛣️ Highway Graveyard | dust → Dust Filters | Crash Dummy, Tollbooth Turret, Tire Hydra | Toll Collector | 🚛 Jackknife | 📶 / ⚙️ | — |
+| 7 | 🧊 Frozen Data Vault | cold → Insulation | Frost Mite, Tape Golem, Cryo Wisp | Glacier Golem | 🗄️ The Archivist | 🔥 / ⚡ | armour |
+| 8 | 🏰 Overgrown Citadel | spores → Spore Seals | Vine Strangler, Pollen Drone, Shroom Sentry | Thorn Champion | 🥀 Mother Thorn | 🧪 / 🔥 | repairs |
+| 9 | ⛈️ Storm Array | static → Grounding | Arc Jelly, Relay Totem, Static Kite | Thunderhead | 📡 The Broadcaster | ⚙️ / ⚡ | armour |
+| 10 | 🛗 Orbital Elevator | vacuum → Pressure Seals | Cable Crawler, Vacuum Moth, Docking Drone | Airlock Warden | 🛰️ Skyhook Sentinel (finale) | ⚡ / 📶 | armour |
+
+- [x] Zone data: enemies, elites, bosses, loot tables (each boss favours the next boss's weakness), rollers
+- [x] Two signature parts per boss, using the existing perks (no new perk code)
+- [x] Story: a "signal" log when Chapter 2 opens, one per boss; the last one is the finale
+- [x] Chapters in code: `CHAPTERS`, `chapterOf(z)`, `isFinale(z)` (data.js). The zone bar shows the
+      chapter you're in, with a I / II tab per unlocked chapter. A chapter finale opens the next chapter
+      (notice + log); old saves that already beat The Meltdown get stage 51 on load (`fitChapters`,
+      state.js), and a save from a 10-zone build steps back to stage 50 in a 5-zone one. Boss goals and
+      achievements for the new bosses (+5 achievements)
+- [x] Chapter 1 achievements stay Chapter 1 (Elite Hunter = the 5 Chapter 1 elites)
+- [x] Greenhouse: no new seeds yet (Chapter 2 zones drop none)
+- [x] Art: 5 backgrounds, 15 enemies, 5 bosses, 5 rollers, 10 signature icons, 5 medallions
+- [x] Sim: `--ch2` runs both chapters
+
+**Measured (seeds 1–4, active, `--ch2`, no balance changes):** Chapter 1 is unchanged (optimiser 3h40m,
+same as without `--ch2`). Chapter 2 is beatable with Chapter 1's systems alone, but long:
+
+| | Chapter 1 | Full run (both) | Chapter 2 alone |
+|---|---|---|---|
+| Optimiser | 3h40m | 11h10m (9h47m–12h50m) | ~7h30m |
+| Sig | 3h02m | 10h11m, 2/4 not done in 48 h | ~7h |
+| Casual | stuck | stuck | — |
+
+Optimiser zones: Highway 22m · Data Vault 2h08m · Citadel 1h06m · Storm Array 1h03m · Elevator 2h51m.
+Buildings are maxed (level 5) before Chapter 2, so scrap goes to upgrades (80%) and re-forge. That's the
+opening for the Upgrade Tree: Chapter 2's growth should come from it, and the hazards should become its
+gates. Retune after the tree (target: Chapter 2 in 3–4 h, like Chapter 1).
+
 ### C2.1 Expeditions
 - The **Comms Tower** comes back online after the Chapter 1 finale and unlocks the **Expedition Bay**
   (the locked plot in the Outpost).
@@ -1116,9 +1165,8 @@ Permanent upgrades on the drone itself, not on parts: they stay whatever gear yo
 - Achievements stay tiny and free (a reward for what you did); the tree is the main progression you
   choose and pay for.
 
-### C2.3 Hazards & Zones 6–10
-- **Zones:** Orbital Elevator, Frozen Data Vault, Overgrown Citadel, … (~5), each with its own boss
-  signature parts and a story arc ending in a Chapter 2 finale boss.
+### C2.3 Hazards
+- The zones themselves are C2.0; this step adds their environments.
 - **Each zone has an environment:** cold in the Frozen Data Vault, vacuum on the Orbital Elevator, spores
   in the Overgrown Citadel. Without the matching hazard node the drone is weaker there (e.g. −50% attack
   speed in the cold). Old gear still works, but you need protection to use it.
@@ -1178,8 +1226,8 @@ become normal unlocks instead.
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. ~~Random events (EV.1 system + EV.2 Roll Rush)~~ ✅ (more events in EV.3)
 8. ~~Achievements (small permanent stat bonuses)~~ ✅
-9. **Chapter 2:** expeditions → Upgrade Tree → hazards & Zones 6–10 → elite modifiers, re-balancing with
-   the sim after each step
+9. **Chapter 2:** Zones 6–10 (C2.0, shipped dark) → expeditions → Upgrade Tree → hazards → elite
+   modifiers, re-balancing with the sim after each step
 10. Post-game: endless zones
 
 ## Open questions for us

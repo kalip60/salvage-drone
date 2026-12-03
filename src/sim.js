@@ -12,7 +12,7 @@ import {
   BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
   troughNB, crossOdds, hybridOf, canCross, bookScrap, troughCount, regridTroughs, growSpeed,
-  VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus,
+  VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus, CHAPTERS, chapterOf, isFinale,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
@@ -334,7 +334,11 @@ function onKill(s, e) {
       eliteSeedsAtOpen();
     }
     if (first && z === VAULT_ZONE) openVault();
-    if (first && z === ZONES.length - 1) emit('chapterEnd', e);   // the final boss: end of Chapter 1
+    if (first && isFinale(z)) {
+      // A chapter's finale boss: the next chapter (if this build has it) opens with its first log.
+      if (z < ZONES.length - 1) unlockStory('signal');
+      emit('chapterEnd', e, chapterOf(z));
+    }
   }
   let firstElite = false;
   if (e.elite) {
@@ -374,9 +378,11 @@ function stageCleared(e) {
     if (state.maxLvl < MAX_LVL) {
       state.maxLvl++;
       gaReached(state.maxLvl);
-      if (e.boss) log(`🗺️ New zone unlocked: <b>${ZONES[zoneOf(state.maxLvl)].name}</b>`, 'big');
+      const nz = zoneOf(state.maxLvl);
+      if (e.boss && isFinale(nz - 1)) log(`📡 <b>${CHAPTERS[chapterOf(nz)].name}: ${CHAPTERS[chapterOf(nz)].title}</b> begins. New zone unlocked: <b>${ZONES[nz].icon} ${ZONES[nz].name}</b>`, 'big');
+      else if (e.boss) log(`🗺️ New zone unlocked: <b>${ZONES[nz].name}</b>`, 'big');
     } else if (e.boss) {
-      log('☢️ The Reactor falls silent. <b>Chapter 1 complete</b> — thanks for playing! More is on the way; until then, farm the bosses for better Precursor gear.', 'big');
+      log(`${e.icon} <b>${CHAPTERS[CHAPTERS.length - 1].name} complete</b> — thanks for playing! More is on the way; until then, farm the bosses for better Precursor gear.`, 'big');
     }
   }
   if (state.farm === state.lvl) return;   // farm mode: repeat this stage
@@ -864,6 +870,7 @@ function eliteSeedsAtOpen() {
 }
 // A seed dropped in battle. A species never seen before gets a big line.
 export function dropSeed(sp) {
+  if (!sp) return;   // Chapter 2 zones have no seeds yet (plan C2.0)
   const first = !state.hydro.found.includes(sp), S = SEEDS[sp];
   addSeed(sp);
   log(first ? `🌱 A new species: <b>${S.icon} ${S.name}</b> seed! Plant it in the greenhouse.` : `🌱 Found a ${S.icon} <b>${S.name}</b> seed.`, first ? 'big' : '');
@@ -1101,7 +1108,7 @@ export function offlineProgress(now = Date.now()) {
   if (!kills) return null;
   const scrap = kills * killScrap(lvl, boss) * BAL.scrapGain * (1 + s.scrap / 100);
   let seeds = null;
-  if (hydroOpen(state)) {
+  if (hydroOpen(state) && seedOfZone(zoneOf(lvl))) {
     const exp = kills * (boss ? SEED_DROP.boss : SEED_DROP.normal), n = Math.floor(exp) + (rng() < exp % 1 ? 1 : 0);
     if (n) { seeds = { sp: seedOfZone(zoneOf(lvl)), n }; addSeed(seeds.sp, n); }
   }

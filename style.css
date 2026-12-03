@@ -647,6 +647,10 @@ button.roller.golden:hover:not(:disabled), button.roller.golden:active:not(:disa
   background: linear-gradient(#3a434d, #232a31); border: 2px solid #0008;
 }
 .zbtn.active { background: linear-gradient(#ffb74a, #d06f0a); border-color: #ffe0a0; box-shadow: 0 0 12px #ffb02088; }
+/* Chapter tabs (Roman numerals) in front of the chapter's zones. */
+.zbtn.ch { font-family: 'Russo One', sans-serif; font-size: 13px; color: #d9dee5; width: 30px; }
+.zbtn.ch.active { color: #2a1600; }
+.zsep { width: 2px; margin: 4px 1px; border-radius: 1px; background: #ffffff33; }
 
 .reboot {
   position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; text-align: center;
@@ -1194,6 +1198,7 @@ html.reduce-motion .ach-toast.show { animation-name: achToastFade; }
   .panel-head { flex-wrap: wrap; }
   .ph-actions { width: 100%; margin-left: 0; }
   .zbtn { width: 28px; height: 28px; font-size: 14px; }
+  .zbtn.ch { width: 26px; font-size: 12px; }
   .pip { font-size: 11px; }
 }
 @media (max-width: 480px) {
@@ -1796,6 +1801,7 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
   /* Zone row: smaller, and only the next locked zone shows, so it stops covering the enemy. */
   .zone-buttons { right: 6px; bottom: 6px; gap: 4px; }
   .zbtn { width: 26px; height: 26px; font-size: 13px; border-radius: 6px; }
+  .zbtn.ch { width: 24px; font-size: 11px; }
   .zbtn:disabled + .zbtn:disabled { display: none; }
   .si-label { font-size: 10px; }
 }

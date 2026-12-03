@@ -4,8 +4,8 @@
 //   npm run wiki:shots -- bay gear  only these
 //
 // Opens the game in headless Chrome/Edge, loads a showcase save with every system open and stages each
-// scene in tools/wiki/shots.js, then captures it as WebP. Chapter 1 screens are shot with `?ch2=0` so
-// they don't show Chapter 2 while it ships dark; the Expedition Bay and Firmware need it on.
+// scene in tools/wiki/shots.js, then captures it as WebP. Chapter 1 screens use a save that stops at
+// the end of Chapter 1; the Expedition Bay and Firmware use one into Chapter 2.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -32,7 +32,7 @@ try {
     const page = await openPage(browser);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    await page.goto(`http://127.0.0.1:${port}/${pass.ch2 ? '' : '?ch2=0'}`);
+    await page.goto(`http://127.0.0.1:${port}/`);
     await page.evaluate(`new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r))`);
     await page.evaluate(`document.fonts.ready`);
     await new Promise(r => setTimeout(r, 1200));

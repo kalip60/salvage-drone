@@ -177,18 +177,6 @@ export const ARM_NAMES = {
 // `arms` are relative weights (any scale); lootTable() turns them into percentages.
 // Normal stages drop arms themed on the zone; every boss favours arms of the type the *next* boss
 // is weak to, so farming the previous boss is the way through a gate.
-// Chapter 2 (plan C2.0) ships dark: its zones exist on localhost, with `?ch2` in the URL, or with
-// `--ch2` in the balance sim. Everywhere else the game still ends at The Meltdown. `?ch2=0` turns it
-// off on localhost.
-export const CH2_LIVE = (() => {
-  try {
-    if (typeof location !== 'undefined') {
-      if (/[?&]ch2=0\b/.test(location.search)) return false;
-      return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]ch2\b/.test(location.search);
-    }
-    return typeof process !== 'undefined' && process.argv.includes('--ch2');
-  } catch { return false; }
-})();
 const ALL_ZONES = [
   { name: 'Suburb Ruins', icon: '🏚️',
     enemies: [
@@ -317,7 +305,7 @@ const ALL_ZONES = [
 export const CHAPTERS = [
   { name: 'Chapter 1', title: 'The Dead City', zones: [0, 4] },
   { name: 'Chapter 2', title: 'The Signal', zones: [5, 9] },
-].filter(c => c.zones[0] < (CH2_LIVE ? 10 : 5));
+];
 export const ZONES = ALL_ZONES.slice(0, CHAPTERS[CHAPTERS.length - 1].zones[1] + 1);
 export const MAX_LVL = ZONES.length * 10;
 export const chapterOf = z => CHAPTERS.findIndex(c => z >= c.zones[0] && z <= c.zones[1]);
@@ -559,13 +547,13 @@ export const PACKS = {
 export const packCost = (k, s) => PACKS[k].kills * killScrap(s.maxLvl);
 
 // ---- Expeditions (plan C2.1): the Crawler and Signal contacts ----
-// The Comms Tower comes back online with the Chapter 1 finale and opens the Expedition Bay. It ships dark
-// with Chapter 2. The Crawler is a tracked salvage hauler (not a fighter, no gear): send it on timed runs
+// The Comms Tower comes back online with the Chapter 1 finale and opens the Expedition Bay.
+// The Crawler is a tracked salvage hauler (not a fighter, no gear): send it on timed runs
 // to a cleared zone for that zone's material. Signal contacts trade spare things for materials. Materials
 // pay for the Crawler's modules and Firmware patches (C2.2). Bosses and elites of a cleared zone
 // rarely drop their zone's material too.
 export const EXPED_ZONE = CHAPTERS[0].zones[1];   // The Meltdown
-export const expedOpen = s => CH2_LIVE && (s.mastery[EXPED_ZONE] || 0) > 0;
+export const expedOpen = s => (s.mastery[EXPED_ZONE] || 0) > 0;
 // One material per zone, in zone order.
 export const MATERIALS = [
   { id: 'copper', name: 'Copper', icon: '🪙' },
@@ -1093,7 +1081,7 @@ export const OBJECTIVES = [
     hint: 'Open 🏚️ Outpost in the sidebar: retune an arm to a new damage type, or re-forge an old part to your best item level.',
     done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },
   ...ZONES.slice(1, 5).map((_, i) => bossGoal(i + 1)),
-  // Chapter 2 (only when it's live): each new system gets a goal once its boss opens it — the Bay with
+  // Chapter 2: each new system gets a goal once its boss opens it — the Bay with
   // The Meltdown, Firmware with The Archivist. `exped`/`fw` may be missing in old saves being migrated.
   ...(ZONES.length > 5 ? [
     { id: 'crawler', lvl: 51, icon: '🚚', text: 'Send the Crawler on an expedition',
@@ -1208,7 +1196,6 @@ function hazardTip(h, safe) {
 // ---- Story logs (plan 3.6) ----
 // Short terminal entries about what happened to the city. `wake` unlocks at first boot; `boss<z>`
 // on the first kill of zone z's boss. Locked entries show in the Logs panel as encrypted, with `lock`.
-// (ALL_ZONES: Chapter 2's logs are written even while it ships dark, then filtered out below.)
 const bossLog = (z, title, lines) => ({
   id: 'boss' + z, icon: ALL_ZONES[z].boss.icon, title, lines,
   lock: `beat ${/^The /.test(ALL_ZONES[z].boss.name) ? '' : 'the '}${ALL_ZONES[z].boss.name} to decrypt`,
@@ -1378,7 +1365,7 @@ export const ACH_CATS = [
   { id: 'loot', name: 'Loot' }, { id: 'scrap', name: 'Rollers & salvage' }, { id: 'outpost', name: 'Outpost' },
   { id: 'hydro', name: 'Hydroponics' }, { id: 'exped', name: 'Expeditions', ch: 2 }, { id: 'fw', name: 'Firmware', ch: 2 },
   { id: 'hidden', name: 'Hidden' },
-].filter(c => !c.ch || CH2_LIVE);
+];
 // Chapter 2 (plan C2.0–C2.2): Expeditions → Loot Find (the Crawler finds things), Firmware → XP Gain.
 const ACH_STAT = { boss: 'crit', combat: 'atk', progress: 'xp', loot: 'find', scrap: 'scrap', outpost: 'hp', hydro: 'regen', exped: 'find', fw: 'xp', hidden: 'spd' };
 // Chapter 2 helpers: its elites, the Firmware patches of one kind, and every patch of a ring at its max.
@@ -1495,7 +1482,7 @@ export const ACHIEVEMENTS = [
   { id: 'flawless', cat: 'hidden', hidden: true, icon: '🛡️', name: 'Untouchable', text: 'Destroy a boss without taking a hit', done: s => s.life.flawless > 0 },
   { id: 'stubborn', cat: 'hidden', hidden: true, icon: '🔁', name: 'Stubborn', text: 'Reboot 25 times', done: s => s.deaths >= 25 },
   { id: 'veteran', cat: 'hidden', hidden: true, icon: '⏳', name: 'Old Timer', text: 'Play for 10 hours', done: s => s.playTime >= 10 * 3600 },
-  // Chapter 2 (only while it's live, like its bosses)
+  // Chapter 2
   { id: 'elites2', ch: 2, cat: 'combat', icon: '★', name: 'Big Game', text: 'Defeat all 5 Chapter 2 elites', done: s => ch2Elites(s) >= 5 },
   { id: 'kills4', ch: 2, cat: 'combat', icon: '⚔️', name: 'Recycling Plant', text: 'Destroy 100,000 machines', done: s => s.totalKills >= 100000 },
   { id: 'lv75', ch: 2, cat: 'progress', icon: '⬆️', name: 'Redline', text: 'Reach drone level 75', done: s => s.level >= 75 },
@@ -1519,7 +1506,7 @@ export const ACHIEVEMENTS = [
   { id: 'ring', ch: 2, cat: 'fw', icon: '💿', name: 'Clean Install', text: 'Max every patch in one Firmware ring',
     done: s => FW_RINGS.some((_, r) => ringDone(s, r)) },
   { id: 'lifer', ch: 2, cat: 'hidden', hidden: true, icon: '⌛', name: 'Lifer', text: 'Play for 25 hours', done: s => s.playTime >= 25 * 3600 },
-].filter(a => (a.zone == null || a.zone < ZONES.length) && (!a.ch || CH2_LIVE)).map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
+].filter(a => (a.zone == null || a.zone < ZONES.length)).map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
 export const achOf = id => ACHIEVEMENTS.find(a => a.id === id);
 // Stat → bonus from the achievements earned, e.g. { atk: 1.5, crit: 2 }.
 export function achBonus(s) {

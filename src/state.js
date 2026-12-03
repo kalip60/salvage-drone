@@ -337,7 +337,7 @@ function cleanFw(f) {
   return d;
 }
 
-// Chapters (plan C2.0). The number of zones depends on the build (Chapter 2 ships dark), so this runs on
+// Chapters (plan C2.0). The number of zones depends on the build (older builds had only Chapter 1), so this runs on
 // every load rather than as a migration step:
 // - a save from a build with more zones steps back to the last zone this one has;
 // - a save that beat a chapter's finale before the next chapter existed moves on to its first stage,

@@ -1107,8 +1107,8 @@ A self-contained step that rewards the Chapter 1 content that already exists.
 the new zones → new zones add new expedition routes.
 
 **Order *(decided 2026-12-03)*:** the zones come first (C2.0), so expeditions, the tree and hazards have
-places to point at. Chapter 2 ships **dark** until it's tuned: on localhost, or with `?ch2` in the URL,
-the game has 10 zones; everywhere else it still ends at The Meltdown.
+places to point at. Chapter 2 shipped **dark** (localhost or `?ch2` only) until it was tuned. **Released 2026-12-03:** the
+gate is gone and every build has 10 zones.
 
 ### C2.0 Zones 6–10 (first step)
 Playable stages, enemies, elites, bosses and story. No new system yet. Hazards are written down here and

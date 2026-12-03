@@ -49,8 +49,8 @@ function foe(lvl, { z = Math.floor((lvl - 1) / 10), pick = 0, boss = false, elit
 
 const clear = () => { closeMenu(); hideTip(); $('modal').hidden = true; };
 
-// `ch2`: the page runs with Chapter 2 on (Bay and Firmware shots). Without it (`?ch2=0`) the save stops at
-// the end of Chapter 1, so shots of Chapter 1 screens don't show Chapter 2 while it ships dark.
+// `ch2`: the save is into Chapter 2 (Bay and Firmware shots). Without it the save stops at the end of
+// Chapter 1.
 export async function setup(ch2 = false) {
   const beaten = ch2 ? 7 : 5;
   const s = S.showcase({ lvl: ch2 ? 64 : 44, level: ch2 ? 70 : 52, zonesBeaten: ch2 ? beaten : beaten - 1, arm: 'thermal', gear: 3 });   // showcase opens the stage after the last boss, which Chapter 1 alone doesn't have

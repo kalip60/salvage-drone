@@ -11,7 +11,7 @@ import {
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
-  CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
+  expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
   fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT, TIPS, fwHazard,
   hazardOf, hazardPatched, SPORE_MAX, SPORE_REGEN, VACUUM_SPD, THIN_AIR,
 } from './data.js';
@@ -1057,9 +1057,7 @@ export function lootModal(lvl = state.lvl) {
 // ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot' | 'hydro' | 'bay'.
 const OP_PEEK = {
   hydro: ['🌱 Hydroponics', `Locked. Grow the last plants on Earth in here — beat ${ZONES[1].boss.icon} <b>${ZONES[1].boss.name}</b> to open it.`],
-  bay: ['🚚 Expedition Bay', CH2_LIVE
-    ? `Locked. The Comms Tower comes back online when ${ZONES[EXPED_ZONE].boss.icon} <b>${ZONES[EXPED_ZONE].boss.name}</b> falls: then send the Crawler out for materials.`
-    : 'Coming in Chapter 2: send the Crawler out on timed runs for materials.'],
+  bay: ['🚚 Expedition Bay', `Locked. The Comms Tower comes back online when ${ZONES[EXPED_ZONE].boss.icon} <b>${ZONES[EXPED_ZONE].boss.name}</b> falls: then send the Crawler out for materials.`],
 };
 // `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
 export function showOutpost(id, bld) {

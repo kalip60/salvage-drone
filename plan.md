@@ -1145,13 +1145,41 @@ gates. Retune after the tree (target: Chapter 2 in 3–4 h, like Chapter 1).
 ### C2.1 Expeditions
 - The **Comms Tower** comes back online after the Chapter 1 finale and unlocks the **Expedition Bay**
   (the locked plot in the Outpost).
-- Send **sub-drones** on timed runs (30 min – 8 h) to cleared zones. **Sub-drones are built from spare
-  parts** — a use for junk and old Chapter 1 gear; better parts make a faster or luckier sub-drone.
-- **They are the only source of upgrade materials.** Each zone has its own: Copper (Suburbs), Coolant
-  (Metro), Rare Earth, Data Shards, … Chapter 2 zones add theirs once cleared.
-- Sometimes extras: seeds, story logs, a rare blueprint node for the tree.
+- **Not sub-drones** *(decided 2026-12-03)*: sub-drones are kept for a later companion you gear up that
+  fights alongside Scrappy. Expeditions are the **Crawler** plus **Signal contacts**.
+- **Materials:** each zone has its own: Copper (Suburbs), Coolant (Metro), Rare Earth, Data Shards, …
+  Chapter 2 zones add theirs once cleared. They pay for Upgrade Tree nodes (hazard nodes cost their
+  zone's material).
 - The "check back in 2 hours" loop for idle players: active players push zones, idle players run
   expeditions, both feed the same tree. Runs keep going offline (unlike events).
+
+**The Crawler (the main source).** A big, slow, tracked salvage hauler in the Expedition Bay. It's a
+vehicle, not a fighter, and it doesn't take gear.
+- **Timed runs to a cleared zone:** short (15–30 min, for active play) up to long (4–8 h, fits the 8 h
+  offline cap). It trundles along a dotted route on the zone map; Scrappy reacts when it's back.
+- **Bay modules** (levels, the new scrap + material sink now that Chapter 1 buildings are maxed):
+  Treads (speed), Plating (harder routes / more of the haul gets home), Scanner (extras), Cargo (haul size).
+- **Tool sockets (2–3): the choice on every run.** Drill (more of the zone's material), Cutter (opens
+  sealed caches, a chance at a blueprint node), Sample Jars (seeds, including Chapter 2's new species),
+  Signal Booster (story logs: traces of the evacuees going *up*).
+- **Yield scales with the route's difficulty and the Crawler's modules,** so time sets the pace but
+  strength sets the amount (principle 6). A route that's too hard for it gives a partial haul and never
+  loses anything (principle 4).
+- One Crawler at the start; a second one from a tree node.
+- Maybe later: a choice card on some returns ("take 40 Copper, or crack the cache for a blueprint?").
+
+**Signal contacts (the side channel).** The Comms Tower picks up other surviving machines (a forklift
+caravan, a mail-sorter bot, a weather-station AI…).
+- **Send a trade, not a vehicle:** pay scrap, sap, spare parts or seeds; materials come back after a
+  timer. Each contact wants different things and pays better for some — a use for Chapter 1 junk and
+  spare sap, and a way to get a material you're short on.
+- One or two contacts to start; each can carry a small story thread.
+
+**Open:**
+- Do bosses and elites of a cleared zone also drop its material sometimes (like seeds), so active
+  players are never blocked by a timer? *(suggested: yes, a small trickle)*
+- Bay module and tool numbers, run lengths and yields: tune with the sim (the bot needs a simple
+  Crawler policy).
 
 ### C2.2 Scrappy's Upgrade Tree (working name — "Rebuild" / "Core Matrix")
 Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap.
@@ -1198,7 +1226,7 @@ become normal unlocks instead.
 
 ## Wilder ideas (unsorted, not committed)
 
-- **Drone companion:** a second, tiny drone assembled from junk parts that fights alongside you.
+- **Drone companion:** a sub-drone you gear up that fights alongside you (sub-drones are kept for this, not expeditions).
 - **Signal damage hacks enemies** — chance to convert a hacked enemy into a temporary ally.
 - **Weather / day-night** per zone affecting damage types (rain → Electric ×1.2).
 - **Daily "salvage contract"**: a seeded challenge run with fixed loadout and leaderboard via a shared seed.

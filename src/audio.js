@@ -347,6 +347,7 @@ const MODES = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
   harmonic: [0, 2, 3, 5, 7, 8, 11],
   phrygdom: [0, 1, 4, 5, 7, 8, 10],
+  minpent: [0, 3, 5, 7, 10],   // five notes: stacked "chords" come out open and earthy
 };
 const SONGS = {
   // Suburb Ruins — warm, swung lo-fi with a nostalgic music-box melody.
@@ -394,6 +395,60 @@ const SONGS = {
     bass: { wave: 'sawtooth', pat: 'x.x.o...x.x.o.x.', level: 0.15, dur: 0.7, cut: 520, q: 8, oct: -1 },
     drums: { kick: 'x..x..x...x..x..', snare: '....x.......x..x', hat: '' },
     extra: clanks,
+  },
+
+  // ---- Chapter 2: The Signal ----
+  // Highway Graveyard — dusty road-trip twang: train-beat bass, a slide-guitar lead, cars whooshing past.
+  highway: {
+    root: 50, mode: 'mixolydian', bpm: 106, swing: 0.08, prog: [0, 4, 6, 3],
+    pad: { wave: 'triangle', level: 0.045, cut: [600, 1400] },
+    bass: { wave: 'triangle', pat: 'x..x..x.x..x..f.', level: 0.22, dur: 1.2 },
+    lead: { wave: 'sawtooth', level: 0.035, cut: 1800, send: 0.35, dur: 2,
+      bars: ['0...2.4.5.4.2...', '4.....2.0.......', '0...2.4.7.6.4...', '2.....0.........'] },
+    drums: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: traffic,
+  },
+  // Frozen Data Vault — still and glassy: slow sine bells in a long echo, ice crackle, almost no drums.
+  vault: {
+    root: 54, mode: 'lydian', bpm: 66, swing: 0, prog: [0, 1, 0, 4],
+    pad: { wave: 'sine', level: 0.055, cut: [600, 1400] },
+    bass: { wave: 'triangle', pat: 'x...............', level: 0.22, dur: 10 },
+    lead: { wave: 'sine', level: 0.05, cut: 0, send: 0.6, layer: true, dur: 4,
+      bars: ['4.....6.....7...', '2...............', '4.....6.....9...', '7.......6.......'] },
+    drums: { kick: 'x...............', snare: '', hat: '......s.......s.' },
+    extra: frost,
+  },
+  // Overgrown Citadel — earthy pentatonic: wooden marimba, a breathy flute, hand percussion, birdsong.
+  citadel: {
+    root: 55, mode: 'minpent', bpm: 92, swing: 0.14, prog: [0, 3, 2, 0],
+    pad: { wave: 'triangle', level: 0.045, cut: [500, 1200] },
+    bass: { wave: 'triangle', pat: 'x.....x...x.....', level: 0.22, dur: 2.5 },
+    stab: { wave: 'triangle', pat: 'x..x..x...x..x..', degs: [0, 2], level: 0.035, cut: 0, layer: true, dur: 0.4 },
+    lead: { wave: 'sine', level: 0.05, cut: 0, send: 0.4, dur: 2,
+      bars: ['2.3.4...3.2.....', '4.3.2.0.........', '2.3.4.5.6...5...', '4.3.2...0.......'] },
+    drums: { kick: 'x.....x...x.....', snare: '....r..r....r...', hat: 's.ss.s.ss.s.ss.s' },
+    extra: birdsong,
+  },
+  // Storm Array — driving and tense: pulsing 8th-note bass, echoing stabs, rain, static and thunder.
+  storm: {
+    root: 50, mode: 'aeolian', bpm: 112, swing: 0, prog: [0, 3, 5, 4],
+    pad: { wave: 'sawtooth', level: 0.035, cut: [400, 1200] },
+    bass: { wave: 'sawtooth', pat: 'x.x.x.x.x.x.x.x.', level: 0.11, dur: 0.6, cut: 600, q: 4, oct: -1 },
+    stab: { wave: 'square', pat: '......x.......x.', level: 0.025, cut: 1500, send: 0.5 },
+    lead: { wave: 'sawtooth', level: 0.03, cut: 2000, send: 0.4, dur: 4,
+      bars: ['4.......3.......', '2.......1.......', '4.......5.......', '7.......6.......'] },
+    drums: { kick: 'x..x....x..x....', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx' },
+    extra: thunder,
+  },
+  // Orbital Elevator — weightless ascent: arpeggios that climb bar by bar, starlight, and a lift chime.
+  elevator: {
+    root: 57, mode: 'dorian', bpm: 78, swing: 0, prog: [0, 2, 3, 5],
+    pad: { wave: 'triangle', level: 0.05, cut: [800, 2000] },
+    bass: { wave: 'triangle', pat: 'x.......x.......', level: 0.22, dur: 6 },
+    lead: { wave: 'square', level: 0.02, cut: 2400, send: 0.45, dur: 0.8,
+      bars: ['0246024602460246', '0247024702470247', '1357135713571357', '2468246824682468'] },
+    drums: { kick: 'x.......x.......', snare: '....r.......r..r', hat: '..x...x...x...x.' },
+    extra: ascent,
   },
 };
 
@@ -450,6 +505,61 @@ const BOSS_SONGS = {
       bars: ['0.1.0.4.3.1.0...', '0.1.2.3.4.3.2.1.', '0.1.0.4.5.4.3...', '7.6.5.4.3.2.1...'] },
     drums: { kick: 'x.x...x.x.x...x.', snare: '....x..x....x...', hat: 'x.x.x.x.x.x.x.x.' },
     extra: meltdown,
+  },
+
+  // ---- Chapter 2: The Signal ----
+  // Jackknife: a runaway-truck chase in fast trucker rock, with power chords, air-horn blasts and a jake brake.
+  highway: {
+    root: 52, mode: 'mixolydian', bpm: 156, swing: 0, prog: [0, 0, 6, 3],
+    pad: { wave: 'sawtooth', level: 0.025, cut: [500, 1200] },
+    bass: { wave: 'sawtooth', pat: 'x.x.o.x.x.x.o.x.', level: 0.14, dur: 0.6, cut: 800, q: 3 },
+    stab: { wave: 'sawtooth', pat: '..x..x....x..x..', degs: [0, 4], level: 0.03, cut: 1700, dur: 1 },
+    lead: { wave: 'square', level: 0.04, cut: 2800, send: 0.25,
+      bars: ['0.2.4.4.5.4.2...', '0.2.4.4.7...6...', '7.7.6.4.5.4.2...', '4.2.0.2.0.......'] },
+    drums: { kick: 'x...x.x.x...x.x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: airhorn,
+  },
+  // The Archivist: a cold baroque toccata on harpsichord-like squares, with tapes rewinding at phrase ends.
+  vault: {
+    root: 54, mode: 'harmonic', bpm: 132, swing: 0, prog: [0, 3, 4, 0],
+    pad: { wave: 'square', level: 0.018, cut: [600, 1400] },
+    bass: { wave: 'square', pat: 'x...o...x...o...', level: 0.1, dur: 1, cut: 800 },
+    lead: { wave: 'square', level: 0.03, cut: 4000, send: 0.2, layer: true, dur: 0.5,
+      bars: ['0.2.4.7.4.2.0.2.', '4.3.4.6.4.3.2.1.', '0.2.4.7.9.7.4.2.', '7.6.4.3.2.1.0...'] },
+    drums: { kick: 'x.......x.......', snare: '....c.......c...', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: rewind,
+  },
+  // Mother Thorn: a tribal ritual with pounding toms, a low chant, creaking vines and spore bursts.
+  citadel: {
+    root: 50, mode: 'phrygian', bpm: 118, swing: 0, prog: [0, 1, 0, 5],
+    pad: { wave: 'sawtooth', level: 0.04, cut: [300, 900] },
+    bass: { wave: 'triangle', pat: 'x..x..x...x..x..', level: 0.3, dur: 1.5, cut: 400, oct: -1 },
+    lead: { wave: 'sawtooth', level: 0.035, cut: 1400, send: 0.4, dur: 2,
+      bars: ['0...1...0...4...', '3...1...0.......', '0...1...3...4...', '5...4...1...0...'] },
+    drums: { kick: 'x.....x.x.....x.', snare: '..t.....t...t.tt', hat: 's.s.s.s.s.s.s.s.' },
+    extra: spores,
+  },
+  // The Broadcaster: a jamming signal in harmonic minor, with Morse code bursts and a radio dial sweeping.
+  storm: {
+    root: 51, mode: 'harmonic', bpm: 144, swing: 0, prog: [0, 6, 5, 4],
+    pad: { wave: 'square', level: 0.02, cut: [500, 1300] },
+    bass: { wave: 'sawtooth', pat: 'x.x.x.xxx.x.x.xx', level: 0.12, dur: 0.5, cut: 750, q: 7, oct: -1 },
+    stab: { wave: 'square', pat: 'x..x..x.....x...', level: 0.025, cut: 2200, send: 0.3, dur: 0.8 },
+    lead: { wave: 'sawtooth', level: 0.035, cut: 3200, send: 0.3,
+      bars: ['0.0.4.0.3.0.2.1.', '0.0.4.0.5.4.3...', '7.0.6.0.5.0.4.3.', '2.3.4.5.6.7.8...'] },
+    drums: { kick: 'x..x..x.x..x..x.', snare: '....x.......x..x', hat: 'x.x.o.x.x.x.o.x.' },
+    extra: broadcast,
+  },
+  // Skyhook Sentinel (Chapter 2 finale): an epic launch, with big chords, a countdown and a lift-off roar.
+  elevator: {
+    root: 52, mode: 'aeolian', bpm: 160, swing: 0, prog: [0, 5, 6, 0],
+    pad: { wave: 'sawtooth', level: 0.04, cut: [500, 1600] },
+    bass: { wave: 'sawtooth', pat: 'xxx.xxx.xxx.x.x.', level: 0.12, dur: 0.5, cut: 700, q: 5, oct: -1 },
+    stab: { wave: 'sawtooth', pat: 'x.......x...x...', degs: [0, 2, 4, 7], level: 0.022, cut: 2400, send: 0.3, dur: 2 },
+    lead: { wave: 'square', level: 0.04, cut: 3000, send: 0.35, dur: 1.6,
+      bars: ['0...4...7...6.4.', '5...4...2...4...', '0...4...7...9...', '8.7.6.5.4.......'] },
+    drums: { kick: 'x...x...x...x.x.', snare: '....x.......x.xx', hat: 'x.x.x.x.x.x.x.x.' },
+    extra: countdown,
   },
 };
 
@@ -526,6 +636,43 @@ function clanks(t, i, s, sng, chord, spb) {
     tone({ t, type: 'sawtooth', f0: f, f1: f * 1.06, sweep: spb * 16, a: spb * 4, dur: spb * 12, peak: 0.022, filter: 1400, out: musicBus, send: 0.4 });
   }
 }
+function traffic(t, i, s, sng, chord, spb) {   // a car whooshes past every other bar; a far-off horn
+  const bar = Math.floor(s / 16);
+  if (i === 4 && bar % 2 === 1) noise({ t, dur: spb * 6, a: spb * 3, peak: 0.045, f0: 500, f1: 2800, q: 1.5, out: musicBus });
+  if (i === 8 && bar % 4 === 3) {
+    for (const f of [311, 370]) tone({ t, type: 'square', f0: f, dur: spb * 3, peak: 0.012, filter: 1200, out: musicBus, send: 0.5 });
+  }
+}
+function frost(t, i, s, sng, chord, spb) {   // crystal chimes and ice crackle
+  if (i % 4 === 2 && hash(s) < 0.35) {
+    const n = degree(sng, chord + [0, 2, 4, 6][Math.floor(hash(s + 5) * 4)], 2);
+    tone({ t, type: 'sine', f0: mtof(n), dur: 0.6, peak: 0.028, out: musicBus, send: 0.8 });
+  }
+  if (hash(s * 7 + 2) < 0.15) noise({ t: t + hash(s) * spb, dur: 0.012, peak: 0.03, type: 'highpass', f0: 6000, out: musicBus });
+}
+function birdsong(t, i, s, sng, chord, spb) {   // the odd bird chirps somewhere in the vines
+  if (hash(s * 13) > 0.06) return;
+  const f = 2600 + hash(s + 3) * 1400, n = 2 + Math.floor(hash(s + 9) * 3);
+  for (let k = 0; k < n; k++) tone({ t: t + k * 0.07, type: 'sine', f0: f, f1: f * 1.5, sweep: 0.04, dur: 0.05, peak: 0.02, out: musicBus, send: 0.4 });
+}
+function thunder(t, i, s, sng, chord, spb) {   // steady rain, static pops, and a thunder roll every 4 bars
+  const bar = Math.floor(s / 16);
+  if (i === 0) noise({ t, dur: spb * 16, a: spb * 2, peak: 0.012, type: 'highpass', f0: 5000, out: musicBus });
+  if (i === 6 && bar % 4 === 2) {
+    noise({ t, dur: spb * 12, a: 0.02, peak: 0.12, type: 'lowpass', f0: 500, f1: 80, out: musicBus });
+    tone({ t, type: 'sine', f0: 55, f1: 30, sweep: spb * 10, dur: spb * 10, peak: 0.1, out: musicBus });
+  }
+  if (hash(s * 3 + 1) < 0.08) noise({ t, dur: 0.02, peak: 0.03, f0: 3000, q: 2, out: musicBus });
+}
+function ascent(t, i, s, sng, chord, spb) {   // a slow rising swell, twinkling stars, and the lift's chime
+  const bar = Math.floor(s / 16);
+  if (i === 0 && bar % 4 === 0) {
+    const f = mtof(degree(sng, chord, 0));
+    tone({ t, type: 'sine', f0: f, f1: f * 2, sweep: spb * 32, a: spb * 8, dur: spb * 30, peak: 0.02, out: musicBus, send: 0.5 });
+  }
+  if (hash(s * 17) < 0.08) tone({ t, type: 'sine', f0: mtof(degree(sng, chord + Math.floor(hash(s + 1) * 5), 3)), dur: 0.25, peak: 0.022, out: musicBus, send: 0.8 });
+  if (bar % 8 === 7 && (i === 12 || i === 14)) tone({ t, type: 'sine', f0: i === 12 ? 1319 : 1047, dur: 0.6, peak: 0.04, out: musicBus, send: 0.5 });
+}
 
 // Boss-theme ear candy.
 function engine(t, i, s, sng, chord, spb) {   // the Warlord's engine revs up into every 4th bar
@@ -563,6 +710,44 @@ function meltdown(t, i, s, sng, chord, spb) {   // two-tone klaxon + Geiger coun
     tone({ t, type: 'square', f0: f, dur: spb * 7, a: 0.02, peak: 0.016, filter: 2200, q: 3, out: musicBus, send: 0.2 });
   }
   if (hash(s * 11 + 3) < 0.3) noise({ t: t + hash(s) * spb, dur: 0.008, peak: 0.06, type: 'highpass', f0: 4000, out: musicBus });
+}
+
+function airhorn(t, i, s, sng, chord, spb) {   // Jackknife leans on the horn, then hits the jake brake
+  const bar = Math.floor(s / 16);
+  if (bar % 4 === 3 && (i === 8 || i === 12)) {
+    for (const f of [311, 392]) tone({ t, type: 'sawtooth', f0: f, dur: spb * 3, peak: 0.022, filter: 1800, out: musicBus, detune: 12 });
+  }
+  if (bar % 4 === 1 && i === 12) tone({ t, type: 'square', f0: 64, f1: 44, sweep: spb * 4, dur: spb * 4, peak: 0.05, filter: 420, q: 8, out: musicBus });
+}
+function rewind(t, i, s, sng, chord, spb) {   // a tape rewinds at the end of every phrase; filing-cabinet clacks
+  if (Math.floor(s / 16) % 4 === 3 && i === 12) {
+    tone({ t, type: 'square', f0: 300, f1: 3000, sweep: spb * 4, dur: spb * 4, peak: 0.02, filter: 4000, out: musicBus });
+  }
+  if (i === 10 && hash(s) < 0.5) noise({ t, dur: 0.05, peak: 0.05, f0: 1800, q: 4, out: musicBus });
+}
+function spores(t, i, s, sng, chord, spb) {   // spore bursts puff out, and vines creak underneath
+  const bar = Math.floor(s / 16);
+  if (bar % 2 === 1 && i === 14) noise({ t, dur: spb * 2, peak: 0.05, f0: 300, f1: 4000, q: 1.5, out: musicBus });
+  if (bar % 4 === 0 && i === 8) tone({ t, type: 'sawtooth', f0: 80, f1: 60, sweep: spb * 6, dur: spb * 6, peak: 0.04, filter: 500, q: 10, out: musicBus });
+}
+const MORSE = ['x.x.xxx.x...xxx.', 'xxx.x.x...x.xxx.'];
+function broadcast(t, i, s, sng, chord, spb) {   // Morse code on even bars, a radio dial sweeping every 4th
+  const bar = Math.floor(s / 16);
+  if (bar % 2 === 0 && at(MORSE[(bar / 2) % 2], i) === 'x') tone({ t, type: 'sine', f0: 1000, dur: spb * 0.9, a: 0.003, peak: 0.016, out: musicBus });
+  if (bar % 4 === 3 && i === 0) {
+    noise({ t, dur: spb * 8, peak: 0.035, f0: 400, f1: 5000, q: 8, out: musicBus });
+    tone({ t, type: 'sine', f0: 600, f1: 2400, sweep: spb * 8, dur: spb * 8, peak: 0.01, out: musicBus });
+  }
+}
+function countdown(t, i, s, sng, chord, spb) {   // a countdown beeps through bars 5-8, then the launch roars
+  const bar = Math.floor(s / 16) % 8;
+  if (bar >= 4 && (i === 0 || i === 8)) {
+    const last = bar === 7 && i === 8;
+    tone({ t, type: 'square', f0: last ? 1760 : 880, dur: last ? 0.3 : 0.08, peak: 0.02, filter: 4000, out: musicBus, send: 0.3 });
+  }
+  if (bar === 7 && i === 12) {
+    noise({ t, dur: spb * 16, a: spb * 2, peak: 0.07, type: 'lowpass', f0: 200, f1: 2500, out: musicBus });
+  }
 }
 
 // One 16th-note step. Bars are 16 steps; each chord lasts one bar.

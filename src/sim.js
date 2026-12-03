@@ -489,7 +489,8 @@ function stageCleared(e) {
       const nz = zoneOf(state.maxLvl);
       if (e.boss && isFinale(nz - 1)) log(`📡 <b>${CHAPTERS[chapterOf(nz)].name}: ${CHAPTERS[chapterOf(nz)].title}</b> begins. New zone unlocked: <b>${ZONES[nz].icon} ${ZONES[nz].name}</b>`, 'big');
       else if (e.boss) log(`🗺️ New zone unlocked: <b>${ZONES[nz].name}</b>`, 'big');
-    } else if (e.boss) {
+    } else if (e.boss && state.mastery[zoneOf(e.lvl)] === 1) {
+      // Only on the first kill of the final boss (onKill has already counted it), not every farm repeat.
       // The thank-you is for the Chapter 2 finale; a build that ends at Chapter 1 says more is coming.
       log(`${e.icon} <b>${CHAPTERS[CHAPTERS.length - 1].name} complete</b>${CHAPTERS.length > 1 ? ' — thanks for playing!' : '.'} More is on the way; until then, farm the bosses for better Precursor gear.`, 'big');
     }

@@ -1840,6 +1840,38 @@ const clItem = c => {
   return `<li><span class="cl-ico">${icon}</span><span>${text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</span></li>`;
 };
 
+// "What's new" banner: slides in at the top on the first load after an update, so the player chooses
+// whether to read the changelog. Shown once per version; the NEW badges stay until the changelog is opened.
+export function showChangelogPrompt() {
+  const e = CHANGELOG[0];
+  if (!e || document.getElementById('clPrompt')) return;
+  state.clPrompted = e.version;
+  const bar = document.createElement('div');
+  bar.id = 'clPrompt';
+  bar.className = 'cl-prompt';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<div class="clp-icon">📋</div>
+    <div class="clp-txt">
+      <span class="clp-k">Updated to v${e.version}</span>
+      <b>${e.title || "What's new"}</b>
+      ${e.intro ? `<span class="clp-intro">${e.intro}</span>` : ''}
+    </div>
+    <div class="clp-btns">
+      <button class="mini primary" data-action="clPromptView">See what's new</button>
+      <button class="mini ghost" data-action="clPromptLater">Later</button>
+    </div>`;
+  document.body.append(bar);
+  requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('show')));
+}
+
+export function hideChangelogPrompt() {
+  const bar = document.getElementById('clPrompt');
+  if (!bar || bar.classList.contains('leaving')) return;
+  bar.classList.remove('show');
+  bar.classList.add('leaving');
+  setTimeout(() => bar.remove(), 300);
+}
+
 // Each version is a fold-out: the newest, and any the player hasn't seen yet, start open.
 // Entries newer than the last one seen get a NEW! badge; opening the changelog marks them all seen.
 // Its own page in the centre column, like the Wiki (the drone keeps fighting).
@@ -1866,5 +1898,6 @@ export function showChangelog() {
   $('clBody').innerHTML = `<div class="ach-title">📋 Changelog <span class="muted">you are playing v${VERSION}</span></div><div class="cl-page">${body}</div>`;
   $('clView').scrollTop = 0;
   if (CHANGELOG.length) state.clSeen = CHANGELOG[0].version;
+  hideChangelogPrompt();
   renderVersion();
 }

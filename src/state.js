@@ -86,7 +86,8 @@ export function newState() {
     musicVol: 0.5,
     sfxVol: 0.7,
     muted: false,
-    clSeen: '',         // newest changelog version the player has seen; a newer one opens the changelog on load
+    clSeen: '',         // newest changelog version the player has seen
+    clPrompted: '',     // newest version the "what's new" banner was shown for, so it appears once per update
     lastSave: Date.now(),
   };
 }

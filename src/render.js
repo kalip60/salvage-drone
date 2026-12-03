@@ -1286,7 +1286,7 @@ function routeStatus(z, plating) {
 // What a run brings back, as a list of rows.
 function haulRows(p, z) {
   const rows = [[matName(z), `~${fmt(Math.round(p.n))}`, true]];
-  if (p.caches) rows.push(['🎁 Sealed caches (Prototype parts)', `~${p.caches.toFixed(1)}`]);
+  if (p.caches) rows.push(['🎁 Sealed caches (Prototype+ parts)', `~${p.caches.toFixed(1)}`]);
   if (p.seeds) rows.push([`🌱 ${SEEDS[seedOfZoneSafe(z)].name} seeds`, `~${p.seeds.toFixed(1)}`]);
   if (p.signals) rows.push(['📶 Signals (new contacts)', p.signals < 1 ? `${Math.round(p.signals * 100)}% chance` : `~${p.signals.toFixed(1)}`]);
   return rows.map(([k, v, main]) => `<div class="bay-hr${main ? ' main' : ''}"><span>${k}</span><b>${v}</b></div>`).join('');

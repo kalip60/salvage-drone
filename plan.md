@@ -1161,7 +1161,8 @@ vehicle, not a fighter, and it doesn't take gear.
   Treads (speed), Plating (harder routes / more of the haul gets home), Scanner (extras), Cargo (haul size).
 - **Tool sockets (2–3): the choice on every run.** Drill (more of the zone's material), Cutter (opens
   sealed caches, a chance at a blueprint node), Sample Jars (seeds, including Chapter 2's new species),
-  Signal Booster (story logs: traces of the evacuees going *up*).
+  Signal Booster (a chance to pick up a new Signal contact, or a better rate on the next trade).
+- **No story logs from expeditions:** story logs come only from boss kills.
 - **Yield scales with the route's difficulty and the Crawler's modules,** so time sets the pace but
   strength sets the amount (principle 6). A route that's too hard for it gives a partial haul and never
   loses anything (principle 4).
@@ -1173,7 +1174,7 @@ caravan, a mail-sorter bot, a weather-station AI…).
 - **Send a trade, not a vehicle:** pay scrap, sap, spare parts or seeds; materials come back after a
   timer. Each contact wants different things and pays better for some — a use for Chapter 1 junk and
   spare sap, and a way to get a material you're short on.
-- One or two contacts to start; each can carry a small story thread.
+- One or two contacts to start; more turn up through the Crawler's Signal Booster.
 
 **Open:**
 - Do bosses and elites of a cleared zone also drop its material sometimes (like seeds), so active

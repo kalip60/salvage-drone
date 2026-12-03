@@ -1784,15 +1784,33 @@ export function renderVersion() {
 // The newest changelog entry hasn't been seen (state.clSeen holds the newest version the player saw).
 export const changelogUnseen = () => CHANGELOG.length > 0 && state.clSeen !== CHANGELOG[0].version;
 
+// One changelog line: a leading emoji becomes the line's icon, and **text** is bold.
+const clItem = c => {
+  const m = /^(\P{L}+?)\s+(.*)$/su.exec(c);
+  const [icon, text] = m && /[\p{Extended_Pictographic}✦]/u.test(m[1]) ? [m[1], m[2]] : ['•', c];
+  return `<li><span class="cl-ico">${icon}</span><span>${text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</span></li>`;
+};
+
+// Each version is a fold-out: the newest, and any the player hasn't seen yet, start open.
 // Entries newer than the last one seen get a NEW! badge; opening the changelog marks them all seen.
 export function changelogModal() {
   const seen = CHANGELOG.findIndex(e => e.version === state.clSeen);
   const fresh = seen < 0 ? CHANGELOG.length : seen;
   const body = CHANGELOG.length
-    ? CHANGELOG.map((e, i) => `<section class="cl-entry${i < fresh ? ' fresh' : ''}">
-        <h3>${i < fresh ? '<span class="cl-new">NEW!</span> ' : ''}v${e.version}${e.title ? ` · ${e.title}` : ''}${e.date ? ` <span class="muted cl-date">${e.date}</span>` : ''}</h3>
-        <ul>${(e.changes || []).map(c => `<li>${c}</li>`).join('')}</ul>
-      </section>`).join('')
+    ? CHANGELOG.map((e, i) => {
+      const sections = e.sections || [{ items: e.changes || [] }];
+      const count = sections.reduce((n, s) => n + s.items.length, 0);
+      return `<details class="cl-entry${i < fresh ? ' fresh' : ''}"${i === 0 || i < fresh ? ' open' : ''}>
+        <summary>
+          <span class="cl-ver">v${e.version}</span>
+          <span class="cl-title">${i < fresh ? '<span class="cl-new">NEW!</span> ' : ''}${e.title || ''}</span>
+          <span class="muted cl-date">${e.date || ''} · ${count} change${count === 1 ? '' : 's'}</span>
+        </summary>
+        <div class="cl-body">${e.intro ? `<p class="cl-intro">${e.intro}</p>` : ''}${sections.map(s => `
+          ${s.name ? `<h4>${s.name}</h4>` : ''}<ul>${s.items.map(clItem).join('')}</ul>`).join('')}
+        </div>
+      </details>`;
+    }).join('')
     : '<p class="muted">No changes logged yet.</p>';
   showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`, 'cl-box');
   if (CHANGELOG.length) state.clSeen = CHANGELOG[0].version;

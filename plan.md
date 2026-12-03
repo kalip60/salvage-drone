@@ -1087,6 +1087,14 @@ A self-contained step that rewards the Chapter 1 content that already exists.
 - **Lifetime counters:** add lifetime counters (parts salvaged, scrap earned, crits, best hit, time
   played) to the save now, so future achievements can count past play.
 - **Sim:** include the bonus in the formulas and check Chapter 1 still takes 3–4 h.
+- **Chapter 2 achievements ✅** (+17, shipped dark with Chapter 2: `ch: 2` in `data.js`, so 33 without it,
+  55 with it). Combat: Big Game (all 5 Chapter 2 elites), Recycling Plant (100,000 kills). Progress: levels
+  75 and 100. New **Expeditions** category (→ 🔍 Loot Find): Crawler runs 1 / 25 / 100, Stockpile (1,000
+  materials, new `state.life.mats` counted in `addMat`; old saves start with what they hold), a module at
+  level 5, all 4 contacts, 10 trades. New **Firmware** category (→ ✨ XP Gain): first patch, a stat track at
+  10, all keystones, all hazard patches, every patch of one ring maxed. Hidden: Lifer (25 hours). Each has
+  its own medallion. Sim (seeds 1–2, `--ch2`, active): 29 → 33 achievements by the end of Chapter 2, same
+  finish time.
 
 ## Chapter 2 — Expeditions, Firmware and hazards
 

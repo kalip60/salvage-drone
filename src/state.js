@@ -19,7 +19,7 @@ export const newLoadouts = () =>
 // Lifetime counters (plan: Achievements): crits landed, best single hit, scrap earned, best rarity ever
 // held, bosses destroyed without taking a hit. Kept even when no achievement reads them yet, so later
 // ones can count past play.
-export const newLife = () => ({ crits: 0, bestHit: 0, scrap: 0, bestR: -1, flawless: 0 });
+export const newLife = () => ({ crits: 0, bestHit: 0, scrap: 0, bestR: -1, flawless: 0, mats: 0 });
 
 export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, sap: {}, harvests: 0, found: [], hybrids: 0, packs: 0, vault: false, eliteSeeds: [] });
 
@@ -278,6 +278,8 @@ export function migrate(data) {
   s.life = {
     crits: Math.floor(nn(lf.crits)), bestHit: nn(lf.bestHit), flawless: Math.floor(nn(lf.flawless)),
     scrap: data.life ? nn(lf.scrap) : Object.values(s.track.income).reduce((a, b) => a + b, 0),
+    // Materials brought home (plan C2.1): saves from before this counter start with what they hold now.
+    mats: Math.floor(lf.mats != null ? nn(lf.mats) : Object.values(s.exped.mats).reduce((a, b) => a + b, 0)),
     bestR: Math.max(Number.isInteger(lf.bestR) ? Math.min(lf.bestR, RARITIES.length - 1) : -1,
       ...[...s.inv, ...Object.values(s.equipped)].map(it => (it && Number.isInteger(it.r) ? it.r : -1))),
   };

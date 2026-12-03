@@ -872,9 +872,50 @@ const gear = (cx, cy, ro, n, c) => sh(gearD(cx, cy, ro, ro * .78, n), c, 1.4) + 
 const hexD = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => `${i ? 'L' : 'M'}${P(cx, cy, i * Math.PI / 3, r)}`).join(' ') + 'Z';
 const tyre = (cx, cy, r) => dot(cx, cy, r, '#2a2f35', 2) + dot(cx, cy, r * .52, '#c9d3dd', 1.4) + spokes(5, r * .14, r * .45, 1.3, '#5d6773', cx, cy) + dot(cx, cy, r * .14, '#5d6773', 0);
 const RIM = { bronze: '#d08a52', silver: '#dfe6ee', gold: '#ffc93d' };
-const ACH_DISC = { boss: '#5b2323', combat: '#5a3016', progress: '#173d5e', loot: '#3b2759', scrap: '#433d1c', outpost: '#2f3a45', hydro: '#1e4a2b', hidden: '#2c2b3d' };
-const ACH_TIER = { kills1: 'bronze', kills2: 'silver', lv10: 'bronze', lv25: 'silver', rollers1: 'bronze', mil: 'silver' };
+const ACH_DISC = { boss: '#5b2323', combat: '#5a3016', progress: '#173d5e', loot: '#3b2759', scrap: '#433d1c', outpost: '#2f3a45', hydro: '#1e4a2b',
+  exped: '#4a3a1c', fw: '#16404a', hidden: '#2c2b3d' };
+const ACH_TIER = { kills1: 'bronze', kills2: 'silver', lv10: 'bronze', lv25: 'silver', rollers1: 'bronze', mil: 'silver',
+  lv75: 'silver', crawler1: 'bronze', crawler2: 'silver', trades: 'silver', patch1: 'bronze' };
+// The Crawler from the side (tracked hauler, cab on the right), moved down by `dy`.
+const crawler = (dy = 0) => `<g transform="translate(0 ${dy})">${sh('M12 17 H29 L34 23 V27 H12 Z', '#ffb020')}${sh('M28.5 18.8 L32 23 H28.5 Z', '#8fd3ff', 1)}
+  ${sh('M10.5 27 H35.5 Q38.5 27 38.5 30.5 Q38.5 34 35.5 34 H10.5 Q7.5 34 7.5 30.5 Q7.5 27 10.5 27 Z', '#2a2f35')}
+  ${[11.5, 17.5, 23.5, 29.5, 34.5].map(x => dot(x, 30.5, 1.7, '#9aa3ad', 1)).join('')}${ln('M15 20.5 H25', '#c47a12', 1.2)}</g>`;
+const achText = (t, y, size = 9, c = AW) => `<text x="24" y="${y}" text-anchor="middle" font-family="Russo One, sans-serif" font-size="${size}" fill="${c}" stroke="${OL}" stroke-width=".6">${t}</text>`;
+const crate = (x, y, s, c) => `${sh(`M${x} ${y} h${s} v${s} h${-s} Z`, c, 1.4)}<path d="M${x} ${y} L${x + s} ${y + s} M${x + s} ${y} L${x} ${y + s}" stroke="${OL}" stroke-width="1" opacity=".55"/>`;
 const ACH_GLYPH = {
+  // Chapter 2: Expeditions — the Crawler, its hauls, modules, contacts and trades.
+  crawler1: () => `<path d="M9 15 Q16 9 24 13" fill="none" stroke="#ffd34d" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.4 2.2"/>${crawler(2)}`,
+  crawler2: () => achText('25', 17) + crawler(3),
+  crawler3: () => achText('100', 17) + crawler(3),
+  mats: () => crate(11.5, 24, 12, '#a8774a') + crate(24.5, 24, 12, '#8fd3ff') + crate(18, 12, 12, '#5fd068'),
+  module: () => `${ln('M14 34 L27 21', '#9aa3ad', 3)}${dot(30, 18, 6, '#c9d3dd', 1.6)}${dot(33, 15, 2.6, ACH_DISC.exped, 0)}
+    ${[0, 1, 2, 3, 4].map(i => dot(13 + i * 2.2, 15 - (i % 2) * .6, .9, '#ffd34d', 0)).join('')}${dot(14, 34, 1.4, '#5d6773', 1)}`,
+  contacts: () => `${ln('M18 36 L24 17 L30 36 M20.5 29 H27.5', '#9aa3ad', 1.6)}${dot(24, 15, 2.6, '#ff5a4e', 1.2)}
+    <path d="M18 11 Q15 15 18 19 M30 11 Q33 15 30 19 M14.5 8.5 Q9.5 15 14.5 21.5 M33.5 8.5 Q38.5 15 33.5 21.5" fill="none" stroke="#8fd3ff" stroke-width="1.4" stroke-linecap="round"/>`,
+  trades: () => `${ln('M12 19 H31', '#5fd068', 2.2)}${sh('M30 14.5 L36.5 19 L30 23.5 Z', '#5fd068', 1.2)}
+    ${ln('M36 30 H17', '#ffb020', 2.2)}${sh('M18 25.5 L11.5 30 L18 34.5 Z', '#ffb020', 1.2)}`,
+  // Chapter 2: Firmware — disks, tracks, keys, seals and rings.
+  patch1: () => `${sh('M13 11.5 H31 L35 15.5 V36 H13 Z', '#3f7fd8')}${sh('M17 11.5 H29 V19 H17 Z', '#c9d3dd', 1.2)}${sh('M25 13 H27.5 V17.5 H25 Z', '#3f7fd8', .8)}
+    ${sh('M16.5 24 H31.5 V36 H16.5 Z', AW, 1.2)}<path d="M19 28 H29 M19 31.5 H27" stroke="#8b97a4" stroke-width="1.1" stroke-linecap="round"/>`,
+  track10: () => [0, 1, 2, 3, 4].map(i => sh(`M${12 + i * 5} 36 V${30 - i * 3.6} H${15.6 + i * 5} V36 Z`, i === 4 ? '#ffd34d' : '#5fe07a', 1.1)).join('')
+    + achText('MAX', 16, 7.5, '#ffd34d'),
+  keys: () => `${dot(18, 19, 6.5, '#ffc93d', 1.6)}${dot(18, 19, 2.3, ACH_DISC.fw, 1)}${ln('M22.5 23.5 L34.5 35.5', '#ffc93d', 2.6)}
+    ${ln('M29.5 30.5 L27 33 M32.5 33.5 L30.5 35.5', '#ffc93d', 2)}`,
+  hazards: () => `${sh('M24 10.5 L35 15 V23 C35 29.5 30.5 33.5 24 37 C17.5 33.5 13 29.5 13 23 V15 Z', '#5d6773', 1.8)}
+    ${dot(19.5, 20, 2.6, '#5fd068', 1.1)}${dot(28.5, 20, 2.6, '#ffd34d', 1.1)}${dot(24, 28, 2.6, '#8fd3ff', 1.1)}`,
+  ring: () => [[13, '#ffc93d'], [10, '#8fd3ff'], [7, '#5fe07a'], [4, '#ff8c2a']].map(([r, c]) =>
+    `<circle cx="24" cy="24" r="${r}" fill="none" stroke="${OL}" stroke-width="3.6"/><circle cx="24" cy="24" r="${r}" fill="none" stroke="${c}" stroke-width="1.6"/>`).join('') + dot(24, 24, 1.6, AW, 0),
+  // Chapter 2: combat and progress.
+  elites2: () => `${sh(starD(24, 23, 11, 4.7), '#8fd3ff', 1.8)}<text x="24" y="27.5" text-anchor="middle" font-family="Russo One, sans-serif" font-size="8.5" fill="${OL}">II</text>`,
+  kills4: () => `${sh('M11 36 V23 L17 27 V23 L23 27 V23 L28 26.5 V13 H34 V36 Z', '#8b95a1', 1.7)}
+    ${dot(31, 9.5, 2, '#c9d3dd', 1)}${dot(35, 7.5, 1.4, '#c9d3dd', 1)}${sh('M14 30 h3 v3 h-3 Z M20 30 h3 v3 h-3 Z', '#ffd34d', .8)}${gear(30.5, 31, 3.6, 7, '#5fd068')}`,
+  lv75: () => `${ln('M13.5 31 A11.5 11.5 0 1 1 34.5 31', '#c9d3dd', 2.4)}${ln('M31 20 A11.5 11.5 0 0 1 34.5 31', '#ff3b3b', 2.4)}
+    ${ln('M24 28 L31.5 21', AW, 1.8)}${dot(24, 28, 2.2, '#5d6773', 1.2)}`,
+  lv100: () => `${ln('M19 13 V16 M24 13 V16 M29 13 V16 M19 32 V35 M24 32 V35 M29 32 V35 M13 19 H16 M13 24 H16 M13 29 H16 M32 19 H35 M32 24 H35 M32 29 H35', '#ffd34d', 1.2)}
+    ${sh('M16 16 H32 V32 H16 Z', '#3a4550', 1.8)}${achText('100', 27.5, 7.5, '#5fe07a')}`,
+  lifer: () => `${sh('M12 33 C11 26 16 20 22 19 C29 18 36 22 36 29 C36 34 31 36 24 36 C17 36 12.5 35.5 12 33 Z', '#8b95a1', 1.7)}
+    <path d="M17 26 q2 -2 4 0 M26 24 l2.5 -1" stroke="${OL}" stroke-width="1" fill="none" stroke-linecap="round" opacity=".5"/>
+    ${sh('M24 16 C22 12 17 13 19 16.5 L24 21 L29 16.5 C31 13 26 12 24 16 Z', '#ff5a7a', 1.2)}`,
   // Bosses: one trophy per boss, drawn after it.
   // Chapter 2 (plan C2.0): Jackknife's cab, the Archivist's drawers, Mother Thorn's rose, the dish, the station.
   boss5: () => `${sh('M11 33 V21 Q12 17 16 17 H25 V33 Z', '#3f7fd8')}${sh('M25 21 H37 V33 H25 Z', '#c9d3dd')}

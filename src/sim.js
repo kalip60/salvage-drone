@@ -1015,7 +1015,7 @@ export function runPreview(z, len, tools, mods = EX().mods) {
     signals: tools.includes('booster') ? TOOLS.booster.rate * x : 0,
   };
 }
-export function addMat(id, n) { if (MAT[id] && n > 0) EX().mats[id] = (EX().mats[id] || 0) + n; }
+export function addMat(id, n) { if (MAT[id] && n > 0) { EX().mats[id] = (EX().mats[id] || 0) + n; state.life.mats += n; } }
 const takeMat = (id, n) => { const m = EX().mats; m[id] -= n; if (!(m[id] > 0)) delete m[id]; };
 // The Bay is open: the first contacts are on the air.
 function expedInit() { if (!EX().contacts.length) EX().contacts.push(...START_CONTACTS); }

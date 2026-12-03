@@ -1196,9 +1196,16 @@ export const ACH_PCT = 0.5;
 export const ACH_CATS = [
   { id: 'boss', name: 'Bosses' }, { id: 'combat', name: 'Combat' }, { id: 'progress', name: 'Progress' },
   { id: 'loot', name: 'Loot' }, { id: 'scrap', name: 'Rollers & salvage' }, { id: 'outpost', name: 'Outpost' },
-  { id: 'hydro', name: 'Hydroponics' }, { id: 'hidden', name: 'Hidden' },
-];
-const ACH_STAT = { boss: 'crit', combat: 'atk', progress: 'xp', loot: 'find', scrap: 'scrap', outpost: 'hp', hydro: 'regen', hidden: 'spd' };
+  { id: 'hydro', name: 'Hydroponics' }, { id: 'exped', name: 'Expeditions', ch: 2 }, { id: 'fw', name: 'Firmware', ch: 2 },
+  { id: 'hidden', name: 'Hidden' },
+].filter(c => !c.ch || CH2_LIVE);
+// Chapter 2 (plan C2.0–C2.2): Expeditions → Loot Find (the Crawler finds things), Firmware → XP Gain.
+const ACH_STAT = { boss: 'crit', combat: 'atk', progress: 'xp', loot: 'find', scrap: 'scrap', outpost: 'hp', hydro: 'regen', exped: 'find', fw: 'xp', hidden: 'spd' };
+// Chapter 2 helpers: its elites, the Firmware patches of one kind, and every patch of a ring at its max.
+const ch2Elites = s => ZONES.slice(CH1_ZONES).filter((_, i) => (s.elites[CH1_ZONES + i] || 0) > 0).length;
+const patchesOf = kind => Object.keys(FIRMWARE).filter(id => FIRMWARE[id].kind === kind);
+const patchesIn = (s, kind) => patchesOf(kind).filter(id => (s.fw.lv[id] || 0) > 0).length;
+const ringDone = (s, r) => Object.entries(FIRMWARE).filter(([, P]) => P.ring === r).every(([id, P]) => (s.fw.lv[id] || 0) >= (P.max || 1));
 // Best rarity ever held: the lifetime record, or anything in cargo / equipped right now.
 export const bestRarity = s => Math.max(s.life.bestR, ...[...s.inv, ...Object.values(s.equipped)].map(it => (it ? it.r : -1)));
 const finaleOf = z => [CH1_ZONES - 1, 9].indexOf(z);   // chapter a finale boss ends (0-based), else -1
@@ -1244,6 +1251,24 @@ const ACH_INFO = {
   hybrid: { detail: 'Two seeds, one trough, something new.' },
   grafts: { detail: 'Half machine, half plant, fully weird.', ...count(5, s => s.workshop.grafts || 0) },
   book: { detail: 'Every seed catalogued, pressed and labelled.', ...count(Object.keys(SEEDS).length, s => s.hydro.found.length) },
+  // Chapter 2
+  elites2: { detail: 'From the toll booth to the airlock, nobody stopped Scrappy.', ...count(5, ch2Elites) },
+  kills4: { detail: 'One hundred thousand machines, sorted by size.', ...count(100000, s => s.totalKills) },
+  lv75: { detail: 'The fans are loud. The fans are always loud now.', ...count(75, s => s.level) },
+  lv100: { detail: 'Three digits. The display had to be replaced.', ...count(100, s => s.level) },
+  crawler1: { detail: 'The big guy went out, and the big guy came back.' },
+  crawler2: { detail: 'The Crawler knows every pothole by name.', ...count(25, s => s.exped.runs) },
+  crawler3: { detail: 'Somewhere out there, tyre tracks spell "Scrappy".', ...count(100, s => s.exped.runs) },
+  mats: { detail: 'The Bay is mostly crates now. Scrappy likes crates.', ...count(1000, s => s.life.mats) },
+  module: { detail: 'Every bolt upgraded, every panel welded twice.', ...count(5, s => Math.max(0, ...Object.values(s.exped.mods))) },
+  contacts: { detail: "Everyone still on the air knows Scrappy's call sign.", ...count(Object.keys(CONTACTS).length, s => s.exped.contacts.length) },
+  trades: { detail: 'Junk goes out, good stuff comes back. Business!', ...count(10, s => s.exped.traded) },
+  patch1: { detail: 'Downloading… installing… do not turn off your drone.' },
+  track10: { detail: 'Release notes: everything.', ...count(10, s => Math.max(0, ...patchesOf('stat').map(id => s.fw.lv[id] || 0))) },
+  keys: { detail: 'Every socket on the main board, filled.', ...count(patchesOf('key').length, s => patchesIn(s, 'key')) },
+  hazards: { detail: 'Spores, static, vacuum: none of it gets in.', ...count(patchesOf('hazard').length, s => patchesIn(s, 'hazard')) },
+  ring: { detail: 'No pending updates. For now.' },
+  lifer: { detail: 'Twenty-five hours. Scrappy has a favourite rock now.', hint: 'Keep salvaging. Long after it stops being new.' },
   flawless: { detail: 'Not a scratch on the paint.', hint: 'Some boss fights end cleaner than others. Like, really clean.' },
   stubborn: { detail: 'Rebooting is just a long blink.', hint: 'Getting knocked down is part of the job. A lot of getting knocked down.' },
   veteran: { detail: 'Ten hours of salvage. Scrappy has stories now.', hint: "Nothing to do but keep salvaging. It'll come." },
@@ -1290,7 +1315,31 @@ export const ACHIEVEMENTS = [
   { id: 'flawless', cat: 'hidden', hidden: true, icon: '🛡️', name: 'Untouchable', text: 'Destroy a boss without taking a hit', done: s => s.life.flawless > 0 },
   { id: 'stubborn', cat: 'hidden', hidden: true, icon: '🔁', name: 'Stubborn', text: 'Reboot 25 times', done: s => s.deaths >= 25 },
   { id: 'veteran', cat: 'hidden', hidden: true, icon: '⏳', name: 'Old Timer', text: 'Play for 10 hours', done: s => s.playTime >= 10 * 3600 },
-].filter(a => a.zone == null || a.zone < ZONES.length).map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
+  // Chapter 2 (only while it's live, like its bosses)
+  { id: 'elites2', ch: 2, cat: 'combat', icon: '★', name: 'Big Game', text: 'Defeat all 5 Chapter 2 elites', done: s => ch2Elites(s) >= 5 },
+  { id: 'kills4', ch: 2, cat: 'combat', icon: '⚔️', name: 'Recycling Plant', text: 'Destroy 100,000 machines', done: s => s.totalKills >= 100000 },
+  { id: 'lv75', ch: 2, cat: 'progress', icon: '⬆️', name: 'Redline', text: 'Reach drone level 75', done: s => s.level >= 75 },
+  { id: 'lv100', ch: 2, cat: 'progress', icon: '⬆️', name: 'Triple Digits', text: 'Reach drone level 100', done: s => s.level >= 100 },
+  { id: 'crawler1', ch: 2, cat: 'exped', icon: '🚜', name: 'Road Trip', text: 'Bring the Crawler home from a run', done: s => s.exped.runs >= 1 },
+  { id: 'crawler2', ch: 2, cat: 'exped', icon: '🚜', name: 'Long Haul', text: 'Finish 25 Crawler runs', done: s => s.exped.runs >= 25 },
+  { id: 'crawler3', ch: 2, cat: 'exped', icon: '🚜', name: 'Road Warrior', text: 'Finish 100 Crawler runs', done: s => s.exped.runs >= 100 },
+  { id: 'mats', ch: 2, cat: 'exped', icon: '📦', name: 'Stockpile', text: 'Collect 1,000 materials', done: s => s.life.mats >= 1000 },
+  { id: 'module', ch: 2, cat: 'exped', icon: '🔧', name: 'Fully Loaded', text: `Raise a Crawler module to level ${MODULE_MAX}`,
+    done: s => Object.values(s.exped.mods).some(l => l >= MODULE_MAX) },
+  { id: 'contacts', ch: 2, cat: 'exped', icon: '📻', name: 'Pen Pals', text: `Find all ${Object.keys(CONTACTS).length} Signal contacts`,
+    done: s => s.exped.contacts.length >= Object.keys(CONTACTS).length },
+  { id: 'trades', ch: 2, cat: 'exped', icon: '🤝', name: 'Trade Route', text: 'Complete 10 trades', done: s => s.exped.traded >= 10 },
+  { id: 'patch1', ch: 2, cat: 'fw', icon: '💾', name: 'Patched In', text: 'Install a Firmware patch', done: s => Object.keys(s.fw.lv).length > 0 },
+  { id: 'track10', ch: 2, cat: 'fw', icon: '💾', name: 'Maxed Out', text: 'Raise a Firmware stat track to level 10',
+    done: s => patchesOf('stat').some(id => (s.fw.lv[id] || 0) >= 10) },
+  { id: 'keys', ch: 2, cat: 'fw', icon: '🔑', name: 'Master Key', text: `Install all ${patchesOf('key').length} keystones`,
+    done: s => patchesIn(s, 'key') >= patchesOf('key').length },
+  { id: 'hazards', ch: 2, cat: 'fw', icon: '🛡️', name: 'Sealed Tight', text: `Install all ${patchesOf('hazard').length} hazard patches`,
+    done: s => patchesIn(s, 'hazard') >= patchesOf('hazard').length },
+  { id: 'ring', ch: 2, cat: 'fw', icon: '💿', name: 'Clean Install', text: 'Max every patch in one Firmware ring',
+    done: s => FW_RINGS.some((_, r) => ringDone(s, r)) },
+  { id: 'lifer', ch: 2, cat: 'hidden', hidden: true, icon: '⌛', name: 'Lifer', text: 'Play for 25 hours', done: s => s.playTime >= 25 * 3600 },
+].filter(a => (a.zone == null || a.zone < ZONES.length) && (!a.ch || CH2_LIVE)).map(a => ({ ...a, ...ACH_INFO[a.id], stat: ACH_STAT[a.cat] }));
 export const achOf = id => ACHIEVEMENTS.find(a => a.id === id);
 // Stat → bonus from the achievements earned, e.g. { atk: 1.5, crit: 2 }.
 export function achBonus(s) {

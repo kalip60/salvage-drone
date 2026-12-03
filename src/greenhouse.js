@@ -136,7 +136,13 @@ ART.rose = r => {
 const SPROUT_C = { moss: '#9aa84a', lotus: '#3f8a52', fern: '#4fb35c', ivy: '#2f9a78', bloom: '#86b84a', ironbark: '#6b4a2a', sunvine: '#6fae3e', rose: '#3f8a46' };
 function sprout(k) {
   const c = SPROUT_C[k];
-  if (k === 'lotus') return `<ellipse cx="-10" cy="2" rx="16" ry="5" fill="${c}" stroke="${OL}" stroke-width="2"/>` + stem('M6 3 Q4 -6 6 -12', c, 2.2) + leaf(6, -10, 10, 5, 0, '#ff86bd', 1.6);
+  // The trough's rim covers everything below y≈-3 here, so the young pad stands up on a stalk and the
+  // bud rises above it (a pad floating on the water would be hidden).
+  if (k === 'lotus') return stem('M-8 2 Q-11 -7 -9 -13', c, 2.2)
+    + `<ellipse cx="-12" cy="-15" rx="12" ry="4" transform="rotate(-14 -12 -15)" fill="${c}" stroke="${OL}" stroke-width="2"/>`
+    + `<path d="M-12 -15 L-1 -18 L-2 -14 Z" fill="#163a44"/>`
+    + stem('M6 2 Q4 -9 7 -18', c, 2.2)
+    + leaf(7, -16, 10, 4, -28, '#ffd9ea', 1.4) + leaf(7, -16, 10, 4, 28, '#ffd9ea', 1.4) + leaf(7, -16, 13, 5, 0, '#ff86bd', 1.6);
   if (k === 'fern') return stem('M0 2 Q2 -16 9 -20 Q15 -21 13 -15 Q11 -11 7 -14', c, 2.4);
   return stem('M0 2 V-14', c, 2.4) + leaf(0, -12, 15, 6, -55, c) + leaf(0, -12, 15, 6, 55, c);
 }

@@ -574,7 +574,7 @@ export function showTip(el, x, y) {
   if (!it) return hideTip();
   const tip = $('tooltip');
   const card = (item, eq, extra = '') =>
-    `<div class="tt-card${extra}" style="--rc:${RARITIES[item.r].color}">${extra ? '<span class="tt-tag">EQUIPPED</span>' : ''}${tooltipHTML(item, eq, !!extra)}</div>`;
+    `<div class="tt-card${extra}${item.sig ? ' sig' : ''}" style="--rc:${RARITIES[item.r].color}">${extra ? '<span class="tt-tag">EQUIPPED</span>' : ''}${item.sig ? '<span class="tt-tag tt-sigtag">✦ SIGNATURE</span>' : ''}${tooltipHTML(item, eq, !!extra)}</div>`;
   const cur = !equipped && state.equipped[it.slot];
   tip.innerHTML = card(it, equipped) + (cur ? card(cur, true, ' cur') : '');
   tip.hidden = false;

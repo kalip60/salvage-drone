@@ -739,15 +739,13 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .tile .tsig {
   position: absolute; left: 4px; top: 1px; font-size: 11px; color: #ffd36b; text-shadow: 0 0 4px #ffb020, 0 0 2px #000;
 }
-/* Boss signature parts: gold frame and slow gold rays behind the icon, whatever their rarity. */
+/* Boss signature parts: the border keeps the rarity colour like any part; a thin gold ring outside it
+   (with a gap) and slow gold rays behind the icon say "signature". */
 .tile.sig {
-  border-color: #ffd36b;
-  background:
-    radial-gradient(circle at 50% 46%, #ffb02055, transparent 70%),
-    linear-gradient(#2a2312, #120e06);
-  box-shadow: inset 0 0 0 1px #ffe08a55, inset 0 0 0 3px #00000066, inset 0 0 0 4px #ffd36b33, 0 0 12px #ffb02066, 0 2px 0 #0008;
+  outline: 2px solid #ffd36b; outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px #ffffff12, inset 0 -6px 10px #0006, 0 0 10px #ffb02044, 0 2px 0 #0008;
 }
-.tile.sig:hover { box-shadow: inset 0 0 0 1px #ffe08a88, 0 0 18px #ffb020aa, 0 4px 0 #0008; }
+.tile.sig:hover { box-shadow: inset 0 0 0 1px #ffffff20, 0 0 14px color-mix(in srgb, var(--rc) 60%, transparent), 0 0 18px #ffb02066, 0 4px 0 #0008; }
 .tile.sig::before {
   content: ''; position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, #ffd36b30 0 12deg, transparent 12deg 30deg);
@@ -757,7 +755,9 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .tile.sig .ticon { position: relative; filter: drop-shadow(0 2px 1px #000) drop-shadow(0 0 3px #ffb02088); }
 .tile.sig .tlv { color: #ffe08a; }
 @keyframes sigSpin { to { transform: rotate(360deg); } }
-.tt-icon.sig { border-color: #ffd36b; background: radial-gradient(#ffb02066, transparent 70%), #1a1408; box-shadow: 0 0 10px #ffb02055; }
+.tt-icon.sig { outline: 1px solid #ffd36b; outline-offset: 2px; box-shadow: 0 0 10px #ffb02055; }
+.tt-card.sig { outline: 2px solid #ffd36b; outline-offset: 3px; }
+.tt-tag.tt-sigtag { left: auto; right: 10px; color: #2a1d04; background: #ffd36b; }
 .perk { color: #ffd36b; font-size: 12px; margin-top: 4px; }
 .tt-sub.sigsrc { color: #ffd36b; }
 .sigrow { padding: 5px 0; border-bottom: 1px solid #ffffff0f; font-size: 13px; }

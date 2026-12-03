@@ -1,11 +1,17 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
 // Game version shown in the sidebar and the changelog. Bump it when a release ships.
-export const VERSION = '0.5';
+export const VERSION = '0.51';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Optional headline',
 //   changes: ['One line per change', ...] }. The changelog modal (render.js changelogModal) reads this.
-export const CHANGELOG = [];
+export const CHANGELOG = [
+  { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes', changes: [
+    '✦ Boss signature parts now keep their rarity colour on the border, with a thin gold ring around it, so you can see at a glance how rare a signature part is. Their tooltip shows a gold ✦ SIGNATURE tag.',
+    '🪷 A freshly planted Sewer Lotus is visible again: its sprout was hidden behind the trough\'s rim.',
+    '🌹 Vault Rose graft: Max HP bonus lowered from +50% to +25% at full strength (hybrids with the rose scale down with it).',
+  ] },
+];
 
 export const TICK = 0.1;                 // seconds per simulation step
 export const KILLS_PER_STAGE = 1;          // one enemy per stage
@@ -419,7 +425,7 @@ export const GRAFT = {
   // Vault G (plan 5.4): stronger perks the zone plants don't give. They arrive after the last gate.
   ironbark: { perk: 'dmgTaken', base: 15, text: v => `Take −${v}% damage` },
   sunvine:  { perk: 'bossDmg',  base: 30, text: v => `+${v}% damage to bosses` },
-  rose:     { perk: 'hpPct',    base: 25, text: v => `+${v}% Max HP` },
+  rose:     { perk: 'hpPct',    base: 12.5, text: v => `+${v}% Max HP` },
 };
 export const graftable = it => !!it;
 export const graftPower = (it, s) => GRAFT_MIN + (1 - GRAFT_MIN) * Math.min(1, it.lvl / reforgeCap(s));

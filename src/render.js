@@ -74,7 +74,9 @@ on('newItem', markNew);
 // Touch screens have no hover, so the context menu carries the tooltip's stats.
 const noHover = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 
-function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+// `key` (default: the html itself) decides whether the element needs rebuilding: pass one that leaves out
+// parts that change on every render but don't need a redraw on their own (see renderCargo).
+function setHTML(el, html, key = html) { if (el._html !== key) { el.innerHTML = html; el._html = key; } }
 
 function statLines(it, compareTo) {
   const st = itemStats(it), cmp = compareTo ? itemStats(compareTo) : null;
@@ -124,20 +126,27 @@ function renderCargo() {
   const inSet = loadoutIds();
   const now = performance.now();
   for (const [id, t] of ui.shineAt) if (now - t >= SHINE_MS) ui.shineAt.delete(id);
-  let html = '';
+  // `key` is the grid without its one-shot animation hooks (new / fresh / --shd). --shd changes on every
+  // render while a part is fresh, so comparing the full html rebuilt all of Cargo ~2.5×/s for 3s after
+  // every drop: with a big hold that alone made the game lag. The hooks only matter when the grid
+  // is rebuilt for a real change, and the animations they start end on the tile's still look.
+  let html = '', key = '';
   for (const it of sorted) {
     const eq = state.equipped[it.slot];
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
     // A redraw mid-animation picks it up where it was (negative delay) instead of restarting or dropping it.
-    const fresh = ui.shineAt.has(it.id);
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`,
-      (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : '') + (fresh ? ' fresh' : ''), badges,
+    const fresh = ui.shineAt.has(it.id), isNew = ui.newIds.has(it.id);
+    const attrs = `data-action="itemMenu" data-id="${it.id}"`, unseen = it.unseen ? ' unseen' : '';
+    const tile = tileHTML(it, attrs, (isNew ? ' new' : '') + unseen + (fresh ? ' fresh' : ''), badges,
       fresh ? `;--shd:${-Math.round(now - ui.shineAt.get(it.id))}ms` : '');
+    html += tile;
+    key += fresh || isNew ? tileHTML(it, attrs, unseen, badges) : tile;
   }
-  for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
-  setHTML($('cargoGrid'), html);
+  let empty = '';
+  for (let i = state.inv.length; i < cargoMax(state); i++) empty += '<div class="tile empty"></div>';
+  setHTML($('cargoGrid'), html + empty, key + empty);
   ui.newIds.clear();
   $('cargoCount').textContent = `${state.inv.length} / ${cargoMax(state)}`;
 }

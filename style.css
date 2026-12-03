@@ -1902,13 +1902,16 @@ small.bay-bad, span.bay-bad { font-size: 11px; font-weight: 700; }
 .bay-st b { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .bay-st.none { opacity: .45; }
 .bay-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.bay-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; background: #ffffff06; font-size: 12px; }
+/* Each card is a subgrid with the same rows (title, text, …, button), so lines and buttons line up
+   across a row of cards; the last row (the button) sits at the bottom. */
+.bay-card { display: grid; grid-template-rows: subgrid; grid-row: span var(--rows, 1); align-content: start; row-gap: 6px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; background: #ffffff06; font-size: 12px; }
 .bay-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; }
 .bay-pips { display: inline-flex; gap: 3px; }
 .bay-pips i { width: 9px; height: 9px; border-radius: 2px; background: #ffffff1a; border: 1px solid #ffffff22; }
 .bay-pips i.on { background: #5fe07a; border-color: #5fe07a; }
 .bay-now { color: #c9d1da; }
 .bay-next { font-size: 12px; }
+.bay-cost-box { display: flex; flex-direction: column; gap: 4px; }
 .bay-cost { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 700; }
 .bay-c-text { line-height: 1.35; }
 .bay-fav { font-size: 11px; color: #ffd27a; }
@@ -1924,4 +1927,4 @@ small.bay-bad, span.bay-bad { font-size: 11px; font-weight: 700; }
   .bay-screen .op-back { order: 0; } .bay-screen .op-stage { order: 1; } .bay-screen .op-main { order: 2; } .bay-screen .bay-storage { order: 3; }
 }
 @media (max-width: 480px) { .bay-tab { font-size: 11px; padding: 7px 2px; gap: 4px; } .bay-routes { grid-template-columns: 1fr 1fr; } .bay-route-btn { padding: 6px; } .bay-rm { font-size: 20px; } }
-.bay-role { font-size: 12px; color: #ffd27a; margin-top: -3px; }
+.bay-role { font-size: 12px; color: #ffd27a; }

@@ -1337,16 +1337,16 @@ function bayUpgradesHTML() {
   const cards = Object.entries(MODULES).map(([k, M]) => {
     const l = mods[k];
     let next;
-    if (l >= MODULE_MAX) next = '<div class="bay-ok">✓ Fully upgraded</div>';
+    if (l >= MODULE_MAX) next = '<div class="bay-ok">✓ Fully upgraded</div><div></div><div></div>';
     else {
       const c = moduleCost(k, l + 1), z = MATZ(c.mat), have = ex.mats[c.mat] || 0, short = have < c.n, poor = state.scrap < c.scrap;
       const where = short ? `<small class="bay-bad">Need ${c.n - have} more: ${routeOpen(z) ? `send the Crawler to ${ZONES[z].icon} ${ZONES[z].name}` : `beat ${ZONES[z].boss.icon} ${ZONES[z].boss.name} first`}.</small>` : '';
       next = `<div class="bay-next"><span class="muted">Next level:</span> ${M.perk(l + 1)}</div>
-        <div class="bay-cost"><span class="${poor ? 'bay-bad' : ''}">🔩 ${fmt(c.scrap)}</span><span class="${short ? 'bay-bad' : ''}">${MATERIALS[z].icon} ${have}/${c.n} ${MATERIALS[z].name}</span></div>${where}
+        <div class="bay-cost-box"><div class="bay-cost"><span class="${poor ? 'bay-bad' : ''}">🔩 ${fmt(c.scrap)}</span><span class="${short ? 'bay-bad' : ''}">${MATERIALS[z].icon} ${have}/${c.n} ${MATERIALS[z].name}</span></div>${where}</div>
         <button class="primary wide" data-action="bayMod" data-m="${k}" ${canUpgradeModule(k) ? '' : 'disabled'}>⬆️ Upgrade to level ${l + 1}</button>`;
     }
     const pips = Array.from({ length: MODULE_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
-    return `<div class="bay-card"><div class="bay-card-head"><b>${M.icon} ${M.name}</b><span class="bay-pips">${pips}</span></div>
+    return `<div class="bay-card" style="--rows:6"><div class="bay-card-head"><b>${M.icon} ${M.name}</b><span class="bay-pips">${pips}</span></div>
       <div class="bay-role">${M.role}</div><div class="bay-now"><span class="muted">Now:</span> ${l ? M.perk(l) : 'not upgraded yet'}</div>${next}</div>`;
   }).join('');
   return `<p class="bay-intro">Make the Crawler better with scrap and materials. Upgrades take effect on the next run.</p>
@@ -1358,7 +1358,7 @@ function bayContactsHTML() {
     const C = CONTACTS[c], t = ex.trades[c], favs = C.fav.filter(z => z < ZONES.length);
     let body;
     if (t) {
-      body = `<div class="op-progress"><span>📦 Delivering <b>${t.n} ${matName(t.z)}</b> · <b data-trade-left="${c}"></b> left</span>
+      body = `<div></div><div class="op-progress"><span>📦 Delivering <b>${t.n} ${matName(t.z)}</b> · <b data-trade-left="${c}"></b> left</span>
         <div class="bar"><div class="fill" data-trade-fill="${c}"></div></div></div>`;
     } else {
       const pick = routes.includes(ex.pick[c]) ? ex.pick[c] : (C.fav.find(z => routes.includes(z)) ?? routes[routes.length - 1]);
@@ -1371,8 +1371,8 @@ function bayContactsHTML() {
         </div>
         <button class="primary wide" data-action="bayTrade" data-c="${c}" data-z="${pick}" ${price.ok ? '' : 'disabled'}>📡 Send the trade</button>`;
     }
-    const fav = favs.length ? `<div class="bay-fav">★ Pays ×${FAV_BONUS} for ${favs.map(matName).join(', ')}</div>` : '';
-    return `<div class="bay-card"><div class="bay-card-head"><b>${C.icon} ${C.name}</b></div>
+    const fav = `<div class="bay-fav">${favs.length ? `★ Pays ×${FAV_BONUS} for ${favs.map(matName).join(', ')}` : ''}</div>`;
+    return `<div class="bay-card" style="--rows:5"><div class="bay-card-head"><b>${C.icon} ${C.name}</b></div>
       <div class="muted bay-c-text">${C.text}</div>${fav}${body}</div>`;
   }).join('');
   const left = Object.keys(CONTACTS).length - ex.contacts.length;

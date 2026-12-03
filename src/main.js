@@ -63,7 +63,14 @@ document.addEventListener('click', ev => {
     }
     case 'retryBoss': travel(state.maxLvl); break;
     case 'toggleFarm': if (state.farm && state.farm === state.lvl) stopFarm(); else startFarm(); break;
-    case 'farmAt': startFarm(+el.dataset.lvl); $('modal').hidden = true; break;
+    case 'farmAt': {
+      // The tutorial's last step offers this too: then the bubble hands over to the objectives strip.
+      const last = el.id === 'coachFarm' && tutorialStep() === TUTORIAL[TUTORIAL.length - 1];
+      const from = $('coachBubble').getBoundingClientRect();
+      startFarm(+el.dataset.lvl); $('modal').hidden = true;
+      if (last) { tutorialStep(); handOffToObjective(from); }
+      break;
+    }
     case 'loadout': {
       const i = +el.dataset.i;
       if (loadoutEmpty(i)) { const r = el.getBoundingClientRect(); openLoadoutMenu(i, r.left, r.bottom + 4); return; }

@@ -642,6 +642,8 @@ export const TUTORIAL_DROPS = [
   { lvl: 3, slot: 'chassis', r: 1, name: TUTORIAL_JUNK },
   { lvl: 5, slot: 'arm', dmg: 'electric', r: 3, name: 'Mil-Spec Arc Welder', lines: ['atk', 'spd', 'crit'] },
 ];
+const atWarlord = (s, r) => !!(r.enemy && r.enemy.boss && r.enemy.lvl === 10) || (s.mastery[0] || 0) > 0;
+const warlordBeaten = s => (s.mastery[0] || 0) > 0;
 const hasJunk = s => s.inv.some(it => it.name === TUTORIAL_JUNK) || Object.values(s.equipped).some(it => it && it.name === TUTORIAL_JUNK);
 // Guided steps, in order. A step shows once `drops` fixed drops have happened (and `ready(state, rt)`,
 // if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
@@ -668,23 +670,26 @@ export const TUTORIAL = [
   { drops: 2, ready: (s, r) => (r.enemy && r.enemy.elite) || s.maxLvl > ELITE_STAGE, target: 'elite', ack: true, dim: true, icon: '★',
     text: 'Stage 5 of every zone holds an <b>elite</b>: a tougher enemy that shares the zone boss\'s weakness. The first one you beat always drops a part.',
     done: () => false },
-  { drops: 3, target: 'bossPip', ack: true, dim: true, icon: '💀',
-    text: 'The <b>Lawnmower Warlord</b> waits at stage 10. Like the Rat King it\'s weak to ⚡ Electric — and it resists ⚙️ Kinetic, your starter arm.',
-    done: () => false },
-  { drops: 3, target: 'electric', dim: true, icon: '⚡',
-    text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord fears. Click it, then <b>Equip</b>.',
+  // The Warlord steps wait for the Warlord itself: they show when it spawns (the fight holds while
+  // they're open) and step past on their own once it's beaten.
+  { drops: 3, ready: atWarlord, target: 'weakness', ack: true, dim: true, icon: '💀',
+    text: 'The <b>Lawnmower Warlord</b>! Its plate shows what it takes: it\'s <b>weak to ⚡ Electric</b> (×1.5) and resists ⚙️ Kinetic, your starter arm. Beat it within <b>30 s</b> or it escapes.',
+    done: warlordBeaten },
+  { drops: 3, ready: atWarlord, target: 'electric', pause: true, dim: true, icon: '⚡',
+    text: 'You need an <b>Electric arm</b> for this — and the Rat King dropped one. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
-  // Last step: on "Got it" the bubble flies into the objectives strip, which takes over from here.
-  { drops: 3, target: 'boss', ack: true, icon: '👑',
-    text: 'Beat the Warlord within <b>30 s</b> or it escapes — watch the timer. Lost? Scrappy falls back a stage, levels up and tries again; upgrade your parts in the meantime. Your <b>objective</b> keeps track from here.',
-    done: s => (s.mastery[0] || 0) > 0 },
+  // Last step, after the first lost Warlord fight (or skipped if it went down first try). "Got it" or
+  // the farm button sends the bubble into the objectives strip, which takes over from here.
+  { drops: 3, ready: s => (s.wall.lvl === 10 && s.wall.fails > 0) || warlordBeaten(s), target: 'stage9', ack: true, dim: true, icon: '🔁',
+    farm: 9, text: 'Not strong enough yet — that\'s normal. <b>Sit back at stage 9</b> for a while: farm it for levels and <b>better parts</b>, upgrade them, then tap the 💀 boss to try again. Bring ⚡ Electric!',
+    done: s => s.farm === 9 || warlordBeaten(s) },
 ];
 
 // Every slot holds a part: unlocks the loadout sets panel, for good (sim.js tick).
 export const fullKit = s => Object.keys(SLOTS).every(k => !!s.equipped[k]);
 
 // ---- Objectives strip (plan 3.4) ----
-// One goal at a time, shown once the tutorial reaches its last step (the Warlord). Each pays a small
+// One goal at a time, shown once the tutorial is over (its last step follows the first Warlord fight). Each pays a small
 // scrap reward; `unlocks` names a piece of UI that stays hidden until the strip reaches that goal
 // (render.js). Goals already done when reached complete at once. `lvl` sets the reward size.
 export const objReward = o => Math.round(2 * killScrap(o.lvl, true));
@@ -695,7 +700,7 @@ const bossGoal = z => ({
   done: s => (s.mastery[z] || 0) > 0,
 });
 export const OBJECTIVES = [
-  { ...bossGoal(0), hint: 'Beat it within 30 s or it escapes. Lost? Scrappy falls back, levels up and retries — upgrade parts meanwhile.' },
+  { ...bossGoal(0), hint: 'Weak to ⚡ Electric; beat it within 30 s or it escapes. Lost? Farm stage 9 for better parts and levels, then tap 💀 to retry.' },
   // The sets panel appears once every slot holds a part (fullKit), not when the strip gets here.
   { id: 'fullKit', lvl: 11, icon: '🧩', text: 'Equip a part in every slot',
     hint: 'Fill all five slots on your drone — Sensor, Arm, Utility, Core and Chassis — to unlock loadout sets.',

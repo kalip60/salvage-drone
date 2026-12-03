@@ -17,7 +17,7 @@ import {
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
 import { emit } from './events.js';
-import { gaReached } from './analytics.js';
+import { gaReached, gaBossFight } from './analytics.js';
 import { earn, spend, failed, cleared, bossFirstKill, tickTrack } from './track.js';
 import { fmt } from './util.js';
 
@@ -325,7 +325,7 @@ function onKill(s, e) {
     log(`${e.icon} <b>${e.name}</b> destroyed! +${fmt(scrap)} 🔩`, 'big');
     const nt = masteryTier(state.mastery[z]);
     if (nt > tier) { log(`🏅 ${e.name} mastery <b>${MASTERY_NAMES[nt]}</b> — better boss drops`, 'big'); emit('mastery', z, nt); }
-    if (first) { bossFirstKill(z, e.lvl); unlockStory('boss' + z); }
+    if (first) { gaBossFight(e, 'Win', s.dmgType); bossFirstKill(z, e.lvl); unlockStory('boss' + z); }
     if (first && z === 0) log('🏚️ <b>Outpost</b> unlocked — its Workshop retunes and re-forges parts.', 'big');
     if (first && z === HYDRO_ZONE) {
       // The Leviathan was guarding a seed: the first one, and the Outpost's greenhouse opens with it.
@@ -406,6 +406,7 @@ function onDeath() {
   log(`💀 Destroyed by ${rt.enemy.name}. Rebooting…`, 'bad');
   if (state.farm) { state.farm = 0; log('🔁 Farming stopped — this stage is too tough right now.', 'bad'); }
   state.deaths++;
+  if (!state.mastery[zoneOf(rt.enemy.lvl)]) gaBossFight(rt.enemy, 'Death', calcStats().dmgType);
   failed(rt.enemy.lvl, false);
   recordFailure(rt.enemy.lvl);
   emit('death');
@@ -427,6 +428,7 @@ function bossEscaped(e) {
   }
   log(`⏱️ <b>${e.name}</b> got away! Falling back to regroup.`, 'bad');
   state.bossEscapes++;
+  if (!state.mastery[zoneOf(e.lvl)]) gaBossFight(e, 'Escape', calcStats().dmgType);
   failed(e.lvl, true);
   recordFailure(e.lvl);
   emit('escape', e);

@@ -9,6 +9,8 @@
 //   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped (step)      value = play seconds
 //                Objective:04 · Achievement:<id> · Story:<id> · Outpost:<building>:L2
 //                Boss:Z03:FirstKill (drone level) · Boss:Z03:Mastery (tier) · Elite:Z02:FirstKill
+//                Boss:Z01:Death:Weak / Boss:Z01:Escape:Resisted (boss HP % left; arm vs the boss:
+//                Weak, Resisted or Neutral) · Boss:Z01:Win:Weak (seconds used), until the first kill
 //                Drone:Level (every 5th level) · Happening:<id> (score) · Session:Offline (s credited)
 //                Use:<action> (times used this session: fuse, reforge, retune, salvage, plant…)
 //   resource     scrap earned / spent by source and sink, batched every 5 minutes and at session end
@@ -101,6 +103,13 @@ export const gaReached = lvl => { progress('Start', lvl); frontier(); };
 export const gaCleared = lvl => progress('Complete', lvl);
 export const gaFailed = lvl => progress('Fail', lvl);
 export const gaBossFirstKill = zone => design(`Boss:${zoneId(zone)}:FirstKill`, state.level);
+// A boss fight before its first kill: how it ended, whether the arm matched, and how close it was.
+export function gaBossFight(e, outcome, dmgType) {
+  if (!e || !e.boss) return;
+  const arm = dmgType === e.weak ? 'Weak' : dmgType === e.resist ? 'Resisted' : 'Neutral';
+  const value = outcome === 'Win' ? Math.round((e.timeMax || 0) - (e.timeLeft || 0)) : Math.round(100 * Math.max(0, e.hp) / e.maxHp);
+  design(`Boss:${zoneId(zoneOf(e.lvl))}:${outcome}:${arm}`, value);
+}
 export const gaOffline = secs => { if (secs > 0) design('Session:Offline', Math.round(secs)); };
 const frontierZone = () => zoneId(Math.min(zoneOf(state.maxLvl), ZONES.length - 1));
 function frontier() { send(ga => ga.setCustomDimension01(frontierZone())); }

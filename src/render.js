@@ -304,7 +304,7 @@ export function renderHUD() {
       const wb = stageOf(w) === 10 ? ZONES[zoneOf(w)].boss : isElite(w) ? eliteOf(zoneOf(w)) : null;
       const ft = farmTarget(w);
       m += `<div class="chip wallchip">🧱 Wall at ${stageOf(w) === 10 ? 'the boss' : isElite(w) ? 'the elite' : 'stage ' + stageOf(w)} — ${wb ? `bring ${DMG[wb.weak].icon} ${DMG[wb.weak].name} or ` : ''}get better parts</div>`;
-      if (ft && state.farm !== ft.lvl && unlocked('farm')) {
+      if (ft && state.farm !== ft.lvl && (unlocked('farm') || zoneOf(w) === 0)) {   // the tutorial already pointed at stage 9 for the Warlord
         const what = ft.dmg && ft.armChance ? `${DMG[ft.dmg].icon} ${DMG[ft.dmg].name} arms` : 'better parts';
         const sig = ft.sig ? ` (and ✦ ${SIGNATURES[ft.sig].name})` : '';
         m += `<button class="chip farmchip" data-action="farmAt" data-lvl="${ft.lvl}">🔁 Farm ${stageLabel(ft.lvl)} for ${what}${sig}</button>`;
@@ -462,6 +462,7 @@ function coachTarget(step) {
       return { el: tile && tile.closest('.doll-slot').querySelector('.slot-cost') };
     }
     case 'bossPip': return { el: q('#pips .pip.boss') };
+    case 'stage9': return { el: q(`#pips .pip[data-lvl="${zoneOf(state.lvl) * 10 + 9}"]`) };
     case 'loadouts': return { el: $('loadouts') };
     case 'outpost': return { el: $('outpostBtn') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
@@ -524,6 +525,8 @@ export function positionCoach() {
     $('coachCount').textContent = tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
     $('coachText').innerHTML = step.text;
     $('coachAck').hidden = !step.ack;
+    $('coachFarm').hidden = !step.farm;   // a step can offer to farm a stage right away
+    if (step.farm) { $('coachFarm').dataset.lvl = step.farm; $('coachFarm').textContent = `🔁 Farm stage ${stageOf(step.farm)}`; }
     $('coachSkip').hidden = tip;   // a tip is a single bubble: "Got it" is all it needs
     if (newStep) bubble.classList.remove('enter'), void bubble.offsetWidth, bubble.classList.add('enter');
     if (r.top < 0 || r.bottom > innerHeight) t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });

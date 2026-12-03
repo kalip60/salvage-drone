@@ -1716,7 +1716,7 @@ export function changelogModal() {
         <ul>${(e.changes || []).map(c => `<li>${c}</li>`).join('')}</ul>
       </section>`).join('')
     : '<p class="muted">No changes logged yet.</p>';
-  showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`);
+  showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`, 'cl-box');
   if (CHANGELOG.length) state.clSeen = CHANGELOG[0].version;
   renderVersion();
 }

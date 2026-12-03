@@ -670,14 +670,14 @@ export const TUTORIAL = [
   { drops: 2, ready: (s, r) => (r.enemy && r.enemy.elite) || s.maxLvl > ELITE_STAGE, target: 'elite', ack: true, dim: true, icon: '★',
     text: 'Stage 5 of every zone holds an <b>elite</b>: a tougher enemy that shares the zone boss\'s weakness. The first one you beat always drops a part.',
     done: () => false },
-  // The Warlord steps wait for the Warlord itself: they show when it spawns (the fight holds while
-  // they're open) and step past on their own once it's beaten.
-  { drops: 3, ready: atWarlord, target: 'weakness', ack: true, dim: true, icon: '💀',
-    text: 'The <b>Lawnmower Warlord</b>! Its plate shows what it takes: it\'s <b>weak to ⚡ Electric</b> (×1.5) and resists ⚙️ Kinetic, your starter arm. Beat it within <b>30 s</b> or it escapes.',
-    done: warlordBeaten },
-  { drops: 3, ready: atWarlord, target: 'electric', pause: true, dim: true, icon: '⚡',
-    text: 'You need an <b>Electric arm</b> for this — and the Rat King dropped one. Click it, then <b>Equip</b>.',
+  // Right after the Rat King drops it (the fixed elite drop), while the Warlord is still ahead.
+  { drops: 3, target: 'electric', dim: true, icon: '⚡',
+    text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord at stage 10 fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
+  // Shown when the Warlord spawns (the fight holds while it's open); steps past once it's beaten.
+  { drops: 3, ready: atWarlord, target: 'weakness', ack: true, dim: true, icon: '💀',
+    text: 'The <b>Lawnmower Warlord</b>! Its plate shows what it takes: it\'s <b>weak to ⚡ Electric</b> (×1.5) and resists ⚙️ Kinetic. Bring the Electric arm and beat it within <b>30 s</b> or it escapes.',
+    done: warlordBeaten },
   // Last step, after the first lost Warlord fight (or skipped if it went down first try). "Got it" or
   // the farm button sends the bubble into the objectives strip, which takes over from here.
   { drops: 3, ready: s => (s.wall.lvl === 10 && s.wall.fails > 0) || warlordBeaten(s), target: 'stage9', ack: true, dim: true, icon: '🔁',

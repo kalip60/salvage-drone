@@ -1,7 +1,7 @@
 // Persistent game state, save/load, migrations and export/import.
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
-import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
+import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, OBJ_OLD_BOSS_FROM,STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES, MAT, MODULE_MAX, TOOLS, CONTACTS, runLength, FIRMWARE } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
 
@@ -214,6 +214,16 @@ export function migrate(data) {
   s.tut.tips = Array.isArray(s.tut.tips) ? s.tut.tips.filter(id => TIPS.some(t => t.id === id)) : [];
   s.obj = Object.assign(newState().obj, data.obj);
   s.obj.unlocks = Array.isArray(s.obj.unlocks) ? s.obj.unlocks.filter(u => OBJ_UNLOCKS.includes(u)) : [];
+  // Find the current goal by id, so goals added mid-list (and Chapter 2 being on or off) don't shift it.
+  const goalAt = id => OBJECTIVES.findIndex(g => g.id === id);
+  s.obj.i = Math.max(0, Math.floor(+s.obj.i || 0));
+  if (typeof s.obj.at === 'string') {
+    const j = goalAt(s.obj.at);
+    s.obj.i = j >= 0 ? j : Math.min(s.obj.i, OBJECTIVES.length);
+  } else if (s.obj.i >= OBJ_OLD_BOSS_FROM) {
+    const j = goalAt('boss' + (s.obj.i - 6));
+    s.obj.i = j >= 0 ? j + 1 : OBJECTIVES.length;
+  }
   const ids = a => Array.isArray(a) ? [...new Set(a.filter(id => STORY.some(e => e.id === id)))] : [];
   s.story = { got: ids(data.story && data.story.got), read: ids(data.story && data.story.read) };
   s.workshop = Object.assign(newState().workshop, data.workshop);

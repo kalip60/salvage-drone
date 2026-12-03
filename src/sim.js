@@ -542,6 +542,7 @@ export function objective() {
   while (o.i < OBJECTIVES.length) {
     const goal = OBJECTIVES[o.i];
     if (goal.unlocks && !o.unlocks.includes(goal.unlocks)) o.unlocks.push(goal.unlocks);
+    o.at = goal.id;   // migrate() finds the goal by id if the list changes
     if (!goal.done(state)) return goal;
     const r = objReward(goal);
     earn('objectives', r);
@@ -549,6 +550,7 @@ export function objective() {
     log(`🎯 Objective complete: <b>${goal.text}</b> +${fmt(r)} 🔩`, 'big');
     emit('objective', goal, r);
   }
+  o.at = 'done';
   return null;
 }
 

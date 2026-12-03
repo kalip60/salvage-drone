@@ -1000,8 +1000,31 @@ export const OBJECTIVES = [
   { id: 'workshop', lvl: 14, icon: '🛠️', text: 'Retune or re-forge a part',
     hint: 'Open 🏚️ Outpost in the sidebar: retune an arm to a new damage type, or re-forge an old part to your best item level.',
     done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },
-  ...ZONES.slice(1).map((_, i) => bossGoal(i + 1)),
+  ...ZONES.slice(1, 5).map((_, i) => bossGoal(i + 1)),
+  // Chapter 2 (only when it's live): each new system gets a goal once its boss opens it — the Bay with
+  // The Meltdown, Firmware with The Archivist. `exped`/`fw` may be missing in old saves being migrated.
+  ...(ZONES.length > 5 ? [
+    { id: 'crawler', lvl: 51, icon: '🚚', text: 'Send the Crawler on an expedition',
+      hint: 'Open 🏚️ Outpost → Expedition Bay. Pick a cleared zone, a run length and tools, then send it. Runs keep going offline.',
+      done: s => !!s.exped && (!!s.exped.run || s.exped.runs > 0) },
+    bossGoal(5),
+    { id: 'bayModule', lvl: 61, icon: '🛡️', text: 'Upgrade a Bay module',
+      hint: 'In the Expedition Bay, spend scrap and materials on Treads, Plating, Scanner or Cargo. Plating opens tougher routes.',
+      done: s => !!s.exped && Object.values(s.exped.mods || {}).some(l => l > 0) },
+    { id: 'trade', lvl: 61, icon: '📡', text: 'Trade with a Signal contact',
+      hint: 'In the Expedition Bay, send a contact scrap, spare parts, sap or seeds; materials come back after a timer.',
+      done: s => !!s.exped && (s.exped.traded > 0 || Object.keys(s.exped.trades || {}).length > 0) },
+    bossGoal(6),
+    { id: 'firmware', lvl: 71, icon: '💾', text: 'Install a Firmware patch',
+      hint: 'Open 💾 Firmware in the sidebar (or tap Scrappy under Equipment) and install a patch. Patches stay whatever gear you swap.',
+      done: s => !!s.fw && Object.values(s.fw.lv || {}).some(l => l > 0) },
+    ...ZONES.slice(7).map((_, i) => bossGoal(i + 7)),
+  ] : []),
 ];
+// Objectives used to be found only by index; Chapter 2's goals went in after The Meltdown (index 10).
+// Saves from before that, at index 10 or past it, had beaten boss i − 6: migrate() puts them on the goal
+// after it, so new goals they've already done pay out as they're reached.
+export const OBJ_OLD_BOSS_FROM = 10;
 // Every piece of progressive UI (render.js). 'loadouts' is earned by fullKit rather than by a goal.
 export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks), 'loadouts'];
 

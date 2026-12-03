@@ -379,6 +379,11 @@ A short list of goals with small scrap rewards that introduces the systems one a
 - **Save v6 → v7** adds `obj` (current goal, unlocked UI). Saves past the tutorial or the first boss
   unlock everything at once and skip goals already done, without rewards.
 - Later goals can point to new systems as they ship (first Outpost building, first plant…).
+- **Chapter 2 goals** (only while Chapter 2 is live), after The Meltdown: Send the Crawler on an
+  expedition → Beat Jackknife → Upgrade a Bay module → Trade with a Signal contact → Beat The Archivist
+  → Install a Firmware patch → the last three bosses. Hazard patches get a goal once C2.3 makes them do
+  something. The save now keeps the current goal's id (`obj.at`) and finds it by id on load, so new
+  goals can go in mid-list without a version bump; older saves past The Meltdown land on the first new goal.
 
 ### 3.5 Scrap rollers (active bonus) ✅
 

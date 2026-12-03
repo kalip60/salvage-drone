@@ -53,6 +53,7 @@ export const CHANGELOG = [
         '⚖️ Chapter 2 takes about 3 h 20 min to clear.',
         '🔁 The farm hint now points to a boss from the chapter you\'re stuck in.',
         '📋 The changelog is easier to read: each version folds open, and older ones start closed.',
+        '✨ A new part\'s shine now sweeps across it for 3 seconds before it settles into the still gleam.',
       ] },
     ] },
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes',

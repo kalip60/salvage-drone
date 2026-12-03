@@ -864,13 +864,14 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .tile:hover .tbetter { animation: nudge 1s ease-in-out infinite; }
 .tile .tset { position: absolute; right: 2px; top: 1px; font-size: 10px; filter: drop-shadow(0 0 2px #000); }
 .tile:has(.tup) .tset { top: 13px; }
-/* A part not looked at yet carries a still gleam until hovered or tapped. It sweeps in once when the part
-   arrives; it doesn't loop, because ~100 unseen parts each looping a shine made the whole game lag. */
+/* A part not looked at yet carries a still gleam until hovered or tapped. For its first 3 seconds the shine
+   sweeps across (three 1s passes, ending on the gleam); it never loops forever, because ~100 unseen parts
+   each looping a shine made the whole game lag. --shd resumes the sweep if Cargo redraws mid-shine. */
 .tile.unseen::after {
   content: ''; position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, #ffffff40 45%, transparent 60%) 50% 0 / 300% 100%;
 }
-.tile.new.unseen::after { animation: shimmerIn .9s ease-out; }
+.tile.shining.unseen::after { animation: shimmerIn 1s ease-in-out var(--shd, 0ms) 3; }
 .tile.empty { cursor: default; border-color: #252c33; background: #0d1114; box-shadow: inset 0 2px 6px #000a; }
 .tile.empty:hover { transform: none; box-shadow: inset 0 2px 6px #000a; }
 .tile.ghost { cursor: default; border-style: dashed; border-color: #3a444e; background: #0d1114; }

@@ -34,7 +34,7 @@ import { $, fmt, fmtTime } from './util.js';
 const fmtStat = (k, v) => fmt(v) + (STAT_INFO[k].suffix || '');
 
 // UI-only bookkeeping (never saved, never read by the simulation).
-const ui = { log: [], logDirty: false, newIds: new Set(), sceneZone: null, droneLook: null };
+const ui = { log: [], logDirty: false, newIds: new Set(), shineAt: new Map(), sceneZone: null, droneLook: null };
 
 on('log', (html, cls = '') => {
   ui.log.unshift(`<div class="${cls}">${html}</div>`);
@@ -63,8 +63,11 @@ function nextAchToast() {
   setTimeout(nextAchToast, 3800);
 }
 // New parts are flagged unseen (saved with the part) and shine in Cargo until looked at.
-on('loot', it => { ui.newIds.add(it.id); it.unseen = 1; });
-on('newItem', it => { ui.newIds.add(it.id); it.unseen = 1; });
+// For SHINE_MS after it arrives a new part's shine keeps sweeping, then it settles into the still gleam.
+const SHINE_MS = 3000;
+const markNew = it => { ui.newIds.add(it.id); ui.shineAt.set(it.id, performance.now()); it.unseen = 1; };
+on('loot', markNew);
+on('newItem', markNew);
 
 // Touch screens have no hover, so the context menu carries the tooltip's stats.
 const noHover = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
@@ -101,9 +104,9 @@ const masteryLabel = z => {
   return `Mastery ${MASTERY_NAMES[t]} · ${fmt(k)} kills${t < MASTERY.length ? ` (next at ${MASTERY[t]})` : ''}`;
 };
 
-function tileHTML(it, attrs = '', extra = '', badge = '') {
+function tileHTML(it, attrs = '', extra = '', badge = '', style = '') {
   const rar = RARITIES[it.r];
-  return `<div class="tile ${rar.id}${it.sig ? ' sig' : ''}${extra}" style="--rc:${rar.color}" ${attrs}>
+  return `<div class="tile ${rar.id}${it.sig ? ' sig' : ''}${extra}" style="--rc:${rar.color}${style}" ${attrs}>
     <span class="ticon">${itemSVG(it)}</span>
     <span class="tlv">L${it.lvl}</span>
     ${it.up ? `<span class="tup">+${it.up}</span>` : ''}
@@ -117,13 +120,19 @@ function tileHTML(it, attrs = '', extra = '', badge = '') {
 function renderCargo() {
   const sorted = [...state.inv].sort((a, b) => b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const inSet = loadoutIds();
+  const now = performance.now();
+  for (const [id, t] of ui.shineAt) if (now - t >= SHINE_MS) ui.shineAt.delete(id);
   let html = '';
   for (const it of sorted) {
     const eq = state.equipped[it.slot];
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`, (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : ''), badges);
+    // A redraw mid-shine picks the sweep up where it was (negative delay) instead of restarting or dropping it.
+    const shine = it.unseen && ui.shineAt.has(it.id);
+    html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`,
+      (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : '') + (shine ? ' shining' : ''), badges,
+      shine ? `;--shd:${-Math.round(now - ui.shineAt.get(it.id))}ms` : '');
   }
   for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);

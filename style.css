@@ -933,7 +933,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .dialog[hidden] { display: none; }
 .dialog-box { width: min(360px, calc(100% - 32px)); box-sizing: border-box; animation: dialogIn .14s ease-out; }
 .dialog-box h2 { font-size: 18px; }
-.dialog-box p { line-height: 1.45; overflow-wrap: anywhere; }
+.dialog-box p { line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .dialog-box [hidden] { display: none; }
 .dialog-input {
   width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 10px; border-radius: 7px;

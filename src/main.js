@@ -9,7 +9,7 @@ import {
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
   plantSeed, harvest, digUp, feed, graft, ownedPart,
 } from './sim.js';
-import { emit } from './events.js';
+import { emit, on } from './events.js';
 import { startSession } from './track.js';
 import { initAnalytics, setStatsEnabled, gaReached } from './analytics.js';
 import './fx.js';
@@ -24,7 +24,7 @@ import {
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
-import { askConfirm, askText } from './dialog.js';
+import { askConfirm, askText, showNotice } from './dialog.js';
 
 let saveTimer = null;
 
@@ -391,6 +391,14 @@ function start() {
   startUpdateCheck();
   dockMatchupOnPhones();
 }
+// The final boss's first kill ends Chapter 1: a thank-you, once the kill has had a moment to land.
+on('chapterEnd', boss => setTimeout(() => showNotice({
+  title: '🏁 Chapter 1 complete!',
+  text: `${boss.name} is scrap, and the dead city is yours. Thanks for playing!\n\n`
+    + 'This was Chapter 1 of the game, and there is more to come. Until then, keep farming the bosses '
+    + 'for better Precursor gear: every kill raises their mastery and improves their drops.',
+  ok: 'Keep playing',
+}), 1500));
 // Phones: the matchup chips (armour, wall, farm...) would cover the enemy in the short scene,
 // so they move to a strip under it. render.js writes to #matchup by id, so it updates wherever it is.
 function dockMatchupOnPhones() {

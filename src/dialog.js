@@ -33,7 +33,8 @@ function open({ title, text, ok = 'OK', cancel = 'Cancel', danger = false, input
   const okBtn = $('dialogOk'), cancelBtn = $('dialogCancel');
   okBtn.textContent = ok;
   okBtn.className = danger ? 'danger' : 'primary';
-  cancelBtn.textContent = cancel;
+  cancelBtn.textContent = cancel || '';
+  cancelBtn.hidden = !cancel;   // cancel: null → a notice with just the one button
   box.setAttribute('role', input ? 'dialog' : 'alertdialog');
   box.hidden = false;
 
@@ -52,6 +53,9 @@ function open({ title, text, ok = 'OK', cancel = 'Cancel', danger = false, input
 
 /** Yes/no question. Resolves true when confirmed. */
 export const askConfirm = opts => open(opts);
+
+/** A message with a single button. Resolves when dismissed. */
+export const showNotice = opts => open({ ok: 'OK', ...opts, cancel: null });
 
 /** Single-line text question. Resolves the typed text, or null when cancelled. */
 export const askText = opts => open({ ...opts, input: opts.input || {} });

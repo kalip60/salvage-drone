@@ -334,6 +334,7 @@ function onKill(s, e) {
       eliteSeedsAtOpen();
     }
     if (first && z === VAULT_ZONE) openVault();
+    if (first && z === ZONES.length - 1) emit('chapterEnd', e);   // the final boss: end of Chapter 1
   }
   let firstElite = false;
   if (e.elite) {
@@ -375,7 +376,7 @@ function stageCleared(e) {
       gaReached(state.maxLvl);
       if (e.boss) log(`🗺️ New zone unlocked: <b>${ZONES[zoneOf(state.maxLvl)].name}</b>`, 'big');
     } else if (e.boss) {
-      log('☢️ The Reactor falls silent. You have cleared the dead city — for now.', 'big');
+      log('☢️ The Reactor falls silent. <b>Chapter 1 complete</b> — thanks for playing! More is on the way; until then, farm the bosses for better Precursor gear.', 'big');
     }
   }
   if (state.farm === state.lvl) return;   // farm mode: repeat this stage

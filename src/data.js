@@ -1051,6 +1051,19 @@ export const TIPS = [
     text: `Your first <b>sap</b>! At the Outpost's <b>Workshop</b>, pick a part and use <b>🌿 Graft</b> (${GRAFT_SAP} sap of one plant): its perk grows into that part — signature parts too. One graft per part, and it's strongest on parts at your best item level.` },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
+  // Chapter 2's Exploration tour (`tour` numbers its bubbles). It starts for anyone who has beaten the
+  // Chapter 1 finale, saves from before it included. The first bubble points at the Outpost; the rest
+  // wait for the Expedition Bay to be on screen (`screen`), so the game never pauses on a bubble you can't see.
+  { id: 'exped', tour: 'Exploration', target: 'outpost', ready: s => expedOpen(s), ack: true, dim: true, icon: '📡',
+    text: `Welcome to <b>${CHAPTERS[1] ? CHAPTERS[1].name : 'Chapter 2'}</b>: <b>Exploration</b> is unlocked! The Comms Tower is back online and the Outpost has a new building, the 🚚 <b>Expedition Bay</b>. Open the <b>Outpost</b>, then the Bay, for a quick tour.` },
+  { id: 'bayCrawler', tour: 'Exploration', target: 'bayTab:crawler', screen: 'bay', ready: s => expedOpen(s) && s.tut.tips.includes('exped'), ack: true, dim: true, icon: '🚚',
+    text: 'This is the <b>Crawler</b>, a salvage hauler. Send it to any zone you\'ve beaten: pick the route, how long it stays out and which tools it packs. It brings back that zone\'s <b>material</b>, even while you\'re away.' },
+  { id: 'bayStorage', tour: 'Exploration', target: 'bayStorage', screen: 'bay', ready: s => expedOpen(s) && s.tut.tips.includes('bayCrawler'), ack: true, dim: true, icon: '📦',
+    text: 'Materials land in <b>Storage</b>. Every zone has its own one. Bosses and elites of a zone you\'ve beaten sometimes drop a little too.' },
+  { id: 'bayUpgrades', tour: 'Exploration', target: 'bayTab:upgrades', screen: 'bay', ready: s => expedOpen(s) && s.tut.tips.includes('bayStorage'), ack: true, dim: true, icon: '🧰',
+    text: `Spend materials on <b>Upgrades</b> for the Crawler: faster ${MODULES.treads.icon} Treads, ${MODULES.plating.icon} Plating for rougher routes, a better ${MODULES.scanner.icon} Scanner and more ${MODULES.cargo.icon} Cargo. Later in the chapter they also pay for 💾 <b>Firmware</b>, upgrades to Scrappy itself.` },
+  { id: 'bayContacts', tour: 'Exploration', target: 'bayTab:contacts', screen: 'bay', ready: s => expedOpen(s) && s.tut.tips.includes('bayUpgrades'), ack: true, dim: true, icon: '📶',
+    text: '<b>Contacts</b> are machines still out there on the radio. Trade them what you have spare (scrap, parts, sap, seeds) for materials. Pack the 📶 <b>Signal Booster</b> on a run to find more of them. That\'s the tour: happy hauling!' },
 ];
 
 // ---- Story logs (plan 3.6) ----

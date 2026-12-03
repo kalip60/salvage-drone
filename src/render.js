@@ -12,7 +12,7 @@ import {
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
-  fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT,
+  fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT, TIPS,
 } from './data.js';
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
@@ -482,6 +482,7 @@ function coachTarget(step) {
     case 'stage9': return { el: q(`#pips .pip[data-lvl="${zoneOf(state.lvl) * 10 + 9}"]`) };
     case 'loadouts': return { el: $('loadouts') };
     case 'outpost': return { el: $('outpostBtn') };
+    case 'bayStorage': return { el: q('.bay-storage') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
     case 'event': return { el: $('eventBanner'), clip: $('scene') };
     case 'elite':   // the elite itself while it's on screen, else its pip
@@ -489,6 +490,7 @@ function coachTarget(step) {
     case 'boss':   // during the fight, keep the bubble off the scene so the fight stays visible
       return stageOf(state.lvl) === 10 && rt.enemy ? { el: $('bossTimerBar'), avoid: $('scene'), below: true } : { el: q('#pips .pip.boss') };
   }
+  if (step.target.startsWith('bayTab:')) return { el: q(`.bay-tab[data-t="${step.target.slice(7)}"]`) };
   return {};
 }
 
@@ -539,7 +541,9 @@ export function positionCoach() {
     const newStep = !coach.key || !coach.key.startsWith(i + ':');
     coach.key = key;
     $('coachIcon').textContent = step.icon;
-    $('coachCount').textContent = tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
+    const tour = tip && step.tour && TIPS.filter(t => t.tour === step.tour);
+    $('coachCount').textContent = tour ? `${step.tour} ${tour.indexOf(step) + 1} / ${tour.length}`
+      : tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
     $('coachText').innerHTML = step.text;
     $('coachAck').hidden = !step.ack;
     $('coachFarm').hidden = !step.farm;   // a step can offer to farm a stage right away
@@ -1345,7 +1349,7 @@ function bayHTML(enter) {
     upgrades: canUp ? `<span class="bay-tb">${canUp}</span>` : '', contacts: trades ? `<span class="bay-tb busy">${trades}</span>` : '' };
   const tabs = BAY_TABS.map(([k, name]) => `<button class="bay-tab${tab === k ? ' on' : ''}" data-action="bayTab" data-t="${k}">${name}${badge[k]}</button>`).join('');
   const body = tab === 'upgrades' ? bayUpgradesHTML() : tab === 'contacts' ? bayContactsHTML() : ex.run ? bayRunHTML() : bayPlannerHTML();
-  return `<div class="op-screen bay-screen${enter ? ' op-enter' : ''}">
+  return `<div class="op-screen bay-screen${enter ? ' op-enter' : ''}" data-screen="bay">
     <div class="op-side">
       <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
       <div class="op-stage">${buildingSVG('bay', false, 0, { away: !!ex.run })}</div>

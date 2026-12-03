@@ -433,19 +433,26 @@ function start() {
   startUpdateCheck();
   dockMatchupOnPhones();
 }
-// A chapter's finale boss, first kill: the next chapter opens, or (on the last one this build has) a
-// thank-you, once the kill has had a moment to land.
+// A chapter's finale boss, first kill: the next chapter opens, once the kill has had a moment to land.
+// The thank-you comes with the Chapter 2 finale (THANKS_CH); a build without Chapter 2 says it's on the way.
 const CHAPTER_END = [
   boss => `${boss.name} is scrap, and the dead city is yours.`,
   boss => `${boss.name} is down, and Skyhook Station is open. Someone was waiting for Scrappy up here.`,
 ];
+const THANKS_CH = 1;
 on('chapterEnd', (boss, ch) => setTimeout(() => {
   const next = CHAPTERS[ch + 1], done = `${(CHAPTER_END[ch] || (() => ''))(boss)}`;
   showNotice(next ? {
     title: `🏁 ${CHAPTERS[ch].name} complete!`,
     text: `${done}\n\nThe Comms Tower is picking up a signal from the sky. ${next.name}: ${next.title} begins `
-      + `in ${ZONES[next.zones[0]].icon} ${ZONES[next.zones[0]].name}. Read the new 📼 log for the details.`,
+      + `in ${ZONES[next.zones[0]].icon} ${ZONES[next.zones[0]].name}. Read the new 📼 log for the details.`
+      + (ch === 0 ? '\n\nExploration is unlocked too: the 📡 tour will show you the Outpost\'s new 🚚 Expedition Bay.' : ''),
     ok: 'Onward',
+  } : ch < THANKS_CH ? {
+    title: `🏁 ${CHAPTERS[ch].name} complete!`,
+    text: `${done}\n\nChapter 2 is on the way. Until then, keep farming the bosses for better Precursor gear: `
+      + 'every kill raises their mastery and improves their drops.',
+    ok: 'Keep playing',
   } : {
     title: `🏁 ${CHAPTERS[ch].name} complete!`,
     text: `${done} Thanks for playing!\n\n`

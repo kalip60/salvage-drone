@@ -1266,8 +1266,35 @@ Zones 6–7 come before Firmware, so the Data Vault (2h08m) needs its own pass t
 - **Only zones 8–10 have a hazard** *(decided 2026-12-03)*: spores in the Overgrown Citadel, static in
   the Storm Array, vacuum on the Orbital Elevator. Highway Graveyard and Frozen Data Vault come before
   Firmware unlocks, so their dust and cold are background art only.
-- Without the matching hazard patch the drone is weaker there (e.g. −50% attack speed). Old gear still
-  works, but you need protection to use it. The patch sits in the ring the previous boss opens.
+- Without the matching hazard patch the drone is weaker there. Old gear still works, but you need
+  protection to use it. The patch sits in the ring the previous boss opens.
+
+**Shape *(decided 2026-12-03)*: each hazard is a small visible mechanic, not a flat debuff,** and each
+leans on a different stat so the two armour gates (9, 10) don't feel the same:
+
+| Zone | Hazard | Unpatched | Patched |
+|---|---|---|---|
+| 🏰 Citadel (repairs) | **Spore build-up** | Stacks grow during a fight, each −Regen; a slow DoT at full stacks. Stacks clear when a stage ends, so bosses (long fights) are the real wall and early stages stay farmable. | Spore Seals: no build-up |
+| ⛈️ Storm Array (armour) | **Static charge** | A meter fills, then an arc stuns Scrappy (~1.5 s) and hits it. | Grounding: no stun, and the arc charges Scrappy's next hit (electric bonus) |
+| 🛗 Orbital Elevator (armour) | **Vacuum** | No cooling: Attack Speed cut. | Pressure Seals restore the speed |
+
+- **Vacuum zone rule:** Thermal damage is weaker on the Elevator whether patched or not (fire needs
+  oxygen). It's a zone rule, not part of the gate.
+- **Patch bonus only on Grounding for now:** the other patches just remove the penalty. Try the
+  "patch also gives a small boon" pattern on one hazard before deciding whether all of them get one
+  (it adds power C2.2 tuning must count).
+- **Only the patch protects:** no grafts or perks that reduce a hazard (keeps the gate clear).
+- **The Crawler doesn't care:** expedition routes are gated by Plating only; hazards don't touch hauls.
+- **Soft gate target:** unpatched ≈ 2–3× the zone's patched time, never impossible. The sim reports both
+  per zone; bot policy stays "hazard patch first".
+- **One tick:** the hazard lives in the shared `tick()`, so offline boss farming and the sim get it too.
+- **Enemies (light touch):** Pollen Drones add a spore stack, Relay Totems speed the static meter, and
+  each boss gets one hazard move (e.g. Mother Thorn's spore burst). Elite modifiers stay in C2.4.
+- **UI:** a hazard chip in the HUD showing current strength (stacks / meter / slowed), a "🛡️ Protected"
+  badge once patched, a zone-map line ("Spores · Spore Seals in Firmware v1.0"), particles that follow
+  the motion setting.
+- **Scrappy's feelings:** cough / sparks / strained emotes while unprotected, a relieved line when the
+  patch installs.
 
 ### C2.4 Elite modifiers
 - Elites with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) on normal stages — extends

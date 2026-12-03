@@ -11,7 +11,7 @@ import {
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
-  CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
+  CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
 } from './data.js';
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
@@ -1018,7 +1018,8 @@ function refreshOutpost() {
   } else if (b === 'bay') {
     ui.opKey = null;
     setHTML($('ribbon'), '<span class="op-crumb" data-action="opBack" title="Back to the Outpost (Esc)">🏚️ Outpost</span><span class="op-sep">›</span><span>🚚</span>Expedition Bay');
-    const keep = ui.opScreenEnter ? 0 : view.querySelector('.op-main')?.scrollTop || 0;
+    const keep = ui.opScreenEnter || ui.bayTop ? 0 : view.querySelector('.op-main')?.scrollTop || 0;
+    ui.bayTop = false;
     setHTML(view, bayHTML(ui.opScreenEnter));
     const main = view.querySelector('.op-main');
     if (main && keep) main.scrollTop = keep;
@@ -1220,11 +1221,14 @@ function ghStoreHTML() {
     ${Object.keys(h.sap).length ? `<p class="muted ws-note">🌿 Graft it at the 🛠️ Workshop: ${GRAFT_SAP} sap of one plant puts its perk into a part.</p>` : ''}
   </div>`;
 }
-// ---- Expedition Bay (plan C2.1): the Crawler's planner (or its run), its modules, Signal contacts ----
-// The HTML only changes when something it shows changes; countdowns, bars and the Crawler's spot on the
-// route are set in place by bayTimers(), so a <select> or a button under the cursor stays put.
-const matChip = (id, n, cls = '') => { const M = MATERIALS.find(m => m.id === id); return `<span class="bay-mat${cls}" title="${M.name}">${M.icon} <b>${fmt(n)}</b> ${M.name}</span>`; };
+// ---- Expedition Bay (plan C2.1): three tabs — the Crawler (plan a run, or watch it), its upgrades, and
+// Signal contacts. Storage sits on the left with the Bay. The HTML only changes when something it shows
+// changes; countdowns, bars and the Crawler's spot on the route are set in place by bayTimers(), so a
+// <select> or a button under the cursor stays put.
+const MATZ = id => MATERIALS.findIndex(m => m.id === id);
+const matName = z => `${MATERIALS[z].icon} ${MATERIALS[z].name}`;
 const openRoutes = () => ZONES.map((_, z) => z).filter(routeOpen);
+const seedOfZoneSafe = z => BASE_SEEDS.find(k => SEEDS[k].zone === z);
 // The plan on the planner: the last run's (or the best full-haul route), kept in ui while you pick.
 export function bayPlan() {
   const ex = state.exped, routes = openRoutes(), mods = ex.mods;
@@ -1234,109 +1238,148 @@ export function bayPlan() {
   }
   const p = ui.bayPlan;
   if (!routes.includes(p.z)) p.z = routes[routes.length - 1];
-  p.tools = p.tools.slice(0, toolSockets(mods));
+  p.tools = p.tools.filter(t => t !== 'jars' || seedOfZoneSafe(p.z)).slice(0, toolSockets(mods));
   return p;
 }
+export function setBayTab(t) { if (ui.bayTab !== t) ui.bayTop = true; ui.bayTab = t; }
+const BAY_TABS = [
+  ['crawler', '🚚 Crawler'],
+  ['upgrades', '🧰 Upgrades'],
+  ['contacts', '📡 Contacts'],
+];
 function bayHTML(enter) {
-  const ex = state.exped, mods = ex.mods;
-  // Materials: every cleared zone's, even at 0, so you can see what there is to find.
-  const mats = MATERIALS.map((m, z) => (routeOpen(z) || ex.mats[m.id] ? matChip(m.id, ex.mats[m.id] || 0, ex.mats[m.id] ? '' : ' none') : '')).join('');
-  const modules = Object.entries(MODULES).map(([k, M]) => {
-    const l = mods[k];
-    let act;
-    if (l >= MODULE_MAX) act = '<div class="muted ws-note">Fully upgraded.</div>';
-    else {
-      const c = moduleCost(k, l + 1), mat = MATERIALS.find(m => m.id === c.mat), have = ex.mats[c.mat] || 0;
-      act = `<div class="muted bay-next">Level ${l + 1}: ${M.perk(l + 1)}</div>
-        <button class="mini wide" data-action="bayMod" data-m="${k}" ${canUpgradeModule(k) ? '' : 'disabled'}>⬆️ 🔩${fmt(c.scrap)} · <span class="${have < c.n ? 'bay-short' : ''}">${mat.icon} ${c.n}</span></button>`;
-    }
-    return `<div class="bay-mod"><div class="bay-mod-head"><b>${M.icon} ${M.name}</b><span class="bay-lv">LV ${l}</span></div>
-      ${l ? `<div class="bay-perk">${M.perk(l)}</div>` : ''}${act}</div>`;
-  }).join('');
+  const ex = state.exped, tab = ui.bayTab || 'crawler';
+  const canUp = Object.keys(MODULES).filter(canUpgradeModule).length, trades = Object.keys(ex.trades).length;
+  const badge = { crawler: ex.run ? '<span class="bay-tb busy">out</span>' : '<span class="bay-tb">ready</span>',
+    upgrades: canUp ? `<span class="bay-tb">${canUp}</span>` : '', contacts: trades ? `<span class="bay-tb busy">${trades}</span>` : '' };
+  const tabs = BAY_TABS.map(([k, name]) => `<button class="bay-tab${tab === k ? ' on' : ''}" data-action="bayTab" data-t="${k}">${name}${badge[k]}</button>`).join('');
+  const body = tab === 'upgrades' ? bayUpgradesHTML() : tab === 'contacts' ? bayContactsHTML() : ex.run ? bayRunHTML() : bayPlannerHTML();
   return `<div class="op-screen bay-screen${enter ? ' op-enter' : ''}">
     <div class="op-side">
       <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
       <div class="op-stage">${buildingSVG('bay', false, 0, { away: !!ex.run })}</div>
-      <div class="op-bld"><div class="op-bld-head"><b>🧰 Crawler modules</b><span class="muted">scrap + materials</span></div>${modules}</div>
+      ${bayStorageHTML()}
     </div>
     <div class="op-main panel">
-      <p class="ws-scrap">🔩 <b id="wsScrap"></b> scrap</p>
-      <div class="bay-mats">${mats}</div>
-      <h3 class="bay-h">🚚 The Crawler</h3>
-      ${ex.run ? bayRunHTML() : bayPlannerHTML()}
-      <h3 class="bay-h">📡 Signal contacts</h3>
-      ${bayContactsHTML()}
+      <div class="bay-tabs">${tabs}</div>
+      ${body}
     </div>
   </div>`;
 }
-// What a run is expected to bring back, as text.
-function previewText(p, z) {
-  const M = MATERIALS[z], bits = [`<b>~${fmt(Math.round(p.n))} ${M.icon} ${M.name}</b>`];
-  if (p.caches) bits.push(`${p.caches.toFixed(1)} sealed caches`);
-  if (p.seeds) bits.push(`${p.seeds.toFixed(1)} seeds`);
-  if (p.signals) bits.push(p.signals < 1 ? `${Math.round(p.signals * 100)}% chance of a signal` : `${p.signals.toFixed(1)} signals`);
-  return bits.join(' · ');
+// Storage: every material you have or can get, with where it comes from.
+function bayStorageHTML() {
+  const ex = state.exped, routes = openRoutes();
+  const rows = MATERIALS.map((m, z) => {
+    const n = ex.mats[m.id] || 0;
+    if (!n && !routes.includes(z)) return '';
+    return `<div class="bay-st${n ? '' : ' none'}" title="${escapeAttr(`${m.name}: from ${ZONES[z].name}`)}"><span>${m.icon} ${m.name}</span><small>${ZONES[z].icon}</small><b>${fmt(n)}</b></div>`;
+  }).join('');
+  return `<div class="op-bld bay-storage"><div class="op-bld-head"><b>📦 Storage</b><span class="muted">🔩 <b id="wsScrap"></b></span></div>
+    ${rows}<p class="muted bay-hint">Each zone has its own material. The Crawler brings it back; bosses and elites drop a little too.</p></div>`;
+}
+// A route's status in plain words: full haul, or how much it loses and why.
+function routeStatus(z, plating) {
+  const need = routePlating(z), f = routeFactor(z, plating);
+  if (f >= 1) return `<span class="bay-ok">✓ Full haul${f > 1 ? ` +${Math.round((f - 1) * 100)}%` : ''}</span>`;
+  return `<span class="bay-bad">⚠ ${Math.round(f * 100)}% haul · needs 🛡️ Plating ${need}</span>`;
+}
+// What a run brings back, as a list of rows.
+function haulRows(p, z) {
+  const rows = [[matName(z), `~${fmt(Math.round(p.n))}`, true]];
+  if (p.caches) rows.push(['🎁 Sealed caches (Prototype parts)', `~${p.caches.toFixed(1)}`]);
+  if (p.seeds) rows.push([`🌱 ${SEEDS[seedOfZoneSafe(z)].name} seeds`, `~${p.seeds.toFixed(1)}`]);
+  if (p.signals) rows.push(['📶 Signals (new contacts)', p.signals < 1 ? `${Math.round(p.signals * 100)}% chance` : `~${p.signals.toFixed(1)}`]);
+  return rows.map(([k, v, main]) => `<div class="bay-hr${main ? ' main' : ''}"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 function bayPlannerHTML() {
   const ex = state.exped, mods = ex.mods, plan = bayPlan(), sockets = toolSockets(mods);
-  const routes = openRoutes().map(z => {
-    const Z = ZONES[z], M = MATERIALS[z], need = routePlating(z), short = need > mods.plating;
-    return `<button class="bay-route-btn${plan.z === z ? ' on' : ''}" data-action="bayZone" data-z="${z}" title="${escapeAttr(`${Z.name}: ${M.name}. Needs Plating ${need}.`)}">
-      <span class="bay-rz">${Z.icon} ${Z.name}</span><span class="bay-rm">${M.icon} ${M.name}</span>
-      <span class="bay-rp${short ? ' short' : ''}">🛡️ ${need}</span></button>`;
+  const routes = openRoutes().map(z => `<button class="bay-route-btn${plan.z === z ? ' on' : ''}" data-action="bayZone" data-z="${z}">
+      <span class="bay-rm">${MATERIALS[z].icon}</span><span class="bay-rt"><b>${MATERIALS[z].name}</b><small>${ZONES[z].icon} ${ZONES[z].name}</small>${routeStatus(z, mods.plating)}</span></button>`).join('');
+  const lens = RUN_LENGTHS.map(r => {
+    const n = Math.round(runPreview(plan.z, r.id, plan.tools).n);
+    return `<button class="bay-len${plan.len === r.id ? ' on' : ''}" data-action="bayLen" data-len="${r.id}"><b>${r.name}</b><span>${fmtTime(routeTime(r.id))}</span><small>~${n} ${MATERIALS[plan.z].icon}</small></button>`;
   }).join('');
-  const lens = RUN_LENGTHS.map(r => `<button class="mini${plan.len === r.id ? ' on' : ''}" data-action="bayLen" data-len="${r.id}">${r.name} · ${fmtTime(routeTime(r.id))}</button>`).join('');
   const tools = Object.entries(TOOLS).map(([k, T]) => {
     const on = plan.tools.includes(k), noSeed = k === 'jars' && !seedOfZoneSafe(plan.z), full = !on && plan.tools.length >= sockets;
-    const why = noSeed ? ' (no known plants grow here)' : '';
-    return `<button class="bay-tool${on ? ' on' : ''}" data-action="bayTool" data-t="${k}" ${full || (noSeed && !on) ? 'disabled' : ''} title="${escapeAttr(T.text + why)}">
-      <b>${T.icon} ${T.name}</b><span>${T.text}${why}</span></button>`;
+    const off = full || noSeed;
+    const note = noSeed ? 'No plants grow on this route.' : '';
+    return `<button class="bay-tool${on ? ' on' : ''}" data-action="bayTool" data-t="${k}" ${off && !on ? 'disabled' : ''} title="${full ? 'Both slots are full: untick a tool first' : ''}">
+      <span class="bay-check">${on ? '✓' : ''}</span><span><b>${T.icon} ${T.name}</b><small>${note || T.text}</small></span></button>`;
   }).join('');
-  const p = runPreview(plan.z, plan.len, plan.tools), need = routePlating(plan.z);
-  const warn = p.factor < 1 ? `<p class="bay-warn">⚠️ Plating ${mods.plating}/${need}: this route is too hard, so the Crawler brings back only ${Math.round(p.factor * 100)}% (extras too). Upgrade 🛡️ Plating.</p>` : '';
-  return `<div class="ws-label">Route <span class="muted">· beaten zones; 🛡️ = Plating needed for a full haul</span></div><div class="bay-routes">${routes}</div>
-    <div class="ws-label">Length</div><div class="bay-row">${lens}</div>
-    <div class="ws-label">Tools <span class="muted">· ${plan.tools.length}/${sockets} sockets</span></div><div class="bay-tools">${tools}</div>
-    <p class="bay-preview">Expected: ${previewText(p, plan.z)}</p>${warn}
-    <button class="primary wide" data-action="baySend">🚚 Send the Crawler to ${ZONES[plan.z].icon} ${ZONES[plan.z].name} (${fmtTime(routeTime(plan.len))})</button>`;
+  const slots = Array.from({ length: sockets }, (_, i) => `<span class="bay-slot${plan.tools[i] ? ' on' : ''}">${plan.tools[i] ? TOOLS[plan.tools[i]].icon : ''}</span>`).join('');
+  const p = runPreview(plan.z, plan.len, plan.tools);
+  const warn = p.factor < 1 ? `<p class="bay-warn">⚠ This route is too rough for the Crawler's armour: it only brings back <b>${Math.round(p.factor * 100)}%</b>.
+    Upgrade 🛡️ Plating to level ${routePlating(plan.z)} in <a data-action="bayTab" data-t="upgrades">🧰 Upgrades</a>, or pick a route marked ✓.</p>` : '';
+  return `<p class="bay-intro">Send the Crawler to a zone you've beaten. It drives out, scavenges, and brings back that zone's material, even while you're away.</p>
+    <div class="bay-step"><span class="bay-n">1</span>Where to?</div><div class="bay-routes">${routes}</div>
+    <div class="bay-step"><span class="bay-n">2</span>How long?</div><div class="bay-lens">${lens}</div>
+    <div class="bay-step"><span class="bay-n">3</span>Pack tools <span class="bay-slots">${slots}</span><span class="muted bay-sub">${plan.tools.length} of ${sockets} slots</span></div>
+    <div class="bay-tools">${tools}</div>
+    <div class="bay-sum"><div class="bay-sum-head">Expected haul from ${ZONES[plan.z].icon} ${ZONES[plan.z].name} · back in ${fmtTime(routeTime(plan.len))}</div>
+      ${haulRows(p, plan.z)}${warn}
+      <button class="primary wide" data-action="baySend">🚚 Send the Crawler</button></div>`;
 }
-const seedOfZoneSafe = z => BASE_SEEDS.find(k => SEEDS[k].zone === z);
 function bayRunHTML() {
   const r = state.exped.run, Z = ZONES[r.z], p = runPreview(r.z, r.len, r.tools, r.mods);
   const tools = r.tools.length ? r.tools.map(t => `${TOOLS[t].icon} ${TOOLS[t].name}`).join(' · ') : 'no tools';
-  return `<div class="bay-run">
-      <div class="bay-trip"><span class="bay-end">🏚️ Outpost</span>
+  return `<p class="bay-intro">The Crawler is out on a run. When it's back, the haul goes straight into 📦 Storage and you can send it again.</p>
+    <div class="bay-run">
+      <div class="bay-trip"><span class="bay-end">🏚️<small>Outpost</small></span>
         <div class="bay-track"><div class="bay-crawler" id="bayCrawler">${crawlerSVG(true)}</div></div>
-        <span class="bay-end">${Z.icon} ${Z.name}</span></div>
-      <p><b id="bayLeg"></b> · back in <b data-run-left></b></p>
+        <span class="bay-end">${Z.icon}<small>${Z.name}</small></span></div>
+      <div class="bay-run-head"><b id="bayLeg"></b><span>back in <b data-run-left></b></span></div>
       <div class="op-progress"><div class="bar"><div class="fill" data-run-fill></div></div></div>
-      <p class="muted">${tools} · expected ${previewText(p, r.z)}</p>
-    </div>`;
+    </div>
+    <div class="bay-sum"><div class="bay-sum-head">Expected haul · ${tools}</div>${haulRows(p, r.z)}</div>`;
+}
+function bayUpgradesHTML() {
+  const ex = state.exped, mods = ex.mods;
+  const cards = Object.entries(MODULES).map(([k, M]) => {
+    const l = mods[k];
+    let next;
+    if (l >= MODULE_MAX) next = '<div class="bay-ok">✓ Fully upgraded</div>';
+    else {
+      const c = moduleCost(k, l + 1), z = MATZ(c.mat), have = ex.mats[c.mat] || 0, short = have < c.n, poor = state.scrap < c.scrap;
+      const where = short ? `<small class="bay-bad">Need ${c.n - have} more: ${routeOpen(z) ? `send the Crawler to ${ZONES[z].icon} ${ZONES[z].name}` : `beat ${ZONES[z].boss.icon} ${ZONES[z].boss.name} first`}.</small>` : '';
+      next = `<div class="bay-next"><span class="muted">Next level:</span> ${M.perk(l + 1)}</div>
+        <div class="bay-cost"><span class="${poor ? 'bay-bad' : ''}">🔩 ${fmt(c.scrap)}</span><span class="${short ? 'bay-bad' : ''}">${MATERIALS[z].icon} ${have}/${c.n} ${MATERIALS[z].name}</span></div>${where}
+        <button class="primary wide" data-action="bayMod" data-m="${k}" ${canUpgradeModule(k) ? '' : 'disabled'}>⬆️ Upgrade to level ${l + 1}</button>`;
+    }
+    const pips = Array.from({ length: MODULE_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
+    return `<div class="bay-card"><div class="bay-card-head"><b>${M.icon} ${M.name}</b><span class="bay-pips">${pips}</span></div>
+      <div class="bay-role">${M.role}</div><div class="bay-now"><span class="muted">Now:</span> ${l ? M.perk(l) : 'not upgraded yet'}</div>${next}</div>`;
+  }).join('');
+  return `<p class="bay-intro">Make the Crawler better with scrap and materials. Upgrades take effect on the next run.</p>
+    <div class="bay-cards">${cards}</div>`;
 }
 function bayContactsHTML() {
   const ex = state.exped, routes = openRoutes();
   const cards = ex.contacts.map(c => {
-    const C = CONTACTS[c], t = ex.trades[c], favs = C.fav.filter(z => z < ZONES.length).map(z => MATERIALS[z].icon).join(' ');
+    const C = CONTACTS[c], t = ex.trades[c], favs = C.fav.filter(z => z < ZONES.length);
     let body;
     if (t) {
-      const M = MATERIALS[t.z];
-      body = `<div class="op-progress"><span>Delivering <b>${t.n} ${M.icon} ${M.name}</b> — <b data-trade-left="${c}"></b> left</span>
+      body = `<div class="op-progress"><span>📦 Delivering <b>${t.n} ${matName(t.z)}</b> · <b data-trade-left="${c}"></b> left</span>
         <div class="bar"><div class="fill" data-trade-fill="${c}"></div></div></div>`;
     } else {
       const pick = routes.includes(ex.pick[c]) ? ex.pick[c] : (C.fav.find(z => routes.includes(z)) ?? routes[routes.length - 1]);
-      const price = tradePrice(c), opts = routes.map(z => `<option value="${z}"${z === pick ? ' selected' : ''}>${MATERIALS[z].icon} ${MATERIALS[z].name}${C.fav.includes(z) ? ' ★' : ''}</option>`).join('');
-      const have = C.wants === 'scrap' ? '' : ` <span class="muted">(you have ${fmt(price.have)})</span>`;
-      body = `<div class="bay-deal"><span>Pay <b class="${price.ok ? '' : 'bay-short'}">${price.text}</b>${have}</span>
-        <span>→ <select data-trade-pick="${c}">${opts}</select> <b>×${tradeGives(c, pick)}</b> in ${fmtTime(C.time)}</span>
-        <button class="mini" data-action="bayTrade" data-c="${c}" data-z="${pick}" ${price.ok ? '' : 'disabled'}>📡 Trade</button></div>`;
+      const price = tradePrice(c), opts = routes.map(z => `<option value="${z}"${z === pick ? ' selected' : ''}>${matName(z)}${C.fav.includes(z) ? ' ★' : ''}</option>`).join('');
+      const have = C.wants === 'scrap' ? '' : `<small class="${price.ok ? 'muted' : 'bay-bad'}">you have ${fmt(price.have)}</small>`;
+      body = `<div class="bay-deal">
+          <div class="bay-give"><span class="muted">You give</span><b class="${price.ok ? '' : 'bay-bad'}">${price.text}</b>${have}</div>
+          <div class="bay-arrow">→</div>
+          <div class="bay-give"><span class="muted">You get, in ${fmtTime(C.time)}</span><b>${tradeGives(c, pick)}×</b><select data-trade-pick="${c}">${opts}</select></div>
+        </div>
+        <button class="primary wide" data-action="bayTrade" data-c="${c}" data-z="${pick}" ${price.ok ? '' : 'disabled'}>📡 Send the trade</button>`;
     }
-    return `<div class="bay-contact"><div class="bay-c-head"><b>${C.icon} ${C.name}</b>${favs ? `<span class="muted" title="Pays ×${FAV_BONUS} for these">★ ×${FAV_BONUS}: ${favs}</span>` : ''}</div>
-      <div class="muted bay-c-text">${C.text}</div>${body}</div>`;
+    const fav = favs.length ? `<div class="bay-fav">★ Pays ×${FAV_BONUS} for ${favs.map(matName).join(', ')}</div>` : '';
+    return `<div class="bay-card"><div class="bay-card-head"><b>${C.icon} ${C.name}</b></div>
+      <div class="muted bay-c-text">${C.text}</div>${fav}${body}</div>`;
   }).join('');
   const left = Object.keys(CONTACTS).length - ex.contacts.length;
-  return `${ex.boost ? `<p class="bay-boost">📶 Strong signal: your next trade pays <b>+${Math.round((BOOST_BONUS - 1) * 100)}%</b>.</p>` : ''}
-    <div class="bay-contacts">${cards}</div>
-    ${left ? `<p class="muted ws-note">📶 ${left} more on the air. Take the Signal Booster on a run to pick them up.</p>` : ''}`;
+  return `<p class="bay-intro">Other machines are still out there. Trade them things you have spare for the material you're short on. One trade per contact at a time.</p>
+    ${ex.boost ? `<p class="bay-boost">📶 Strong signal: your next trade pays <b>+${Math.round((BOOST_BONUS - 1) * 100)}%</b>.</p>` : ''}
+    <div class="bay-cards">${cards}</div>
+    ${left ? `<p class="muted bay-hint">📶 ${left} more contact${left > 1 ? 's' : ''} on the air. Pack the Signal Booster on a Crawler run to find them.</p>` : ''}`;
 }
 // Countdowns, bars and the Crawler's spot: out to the zone for the first half, home for the second.
 function bayTimers(view) {

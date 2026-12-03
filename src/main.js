@@ -20,7 +20,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -160,6 +160,7 @@ document.addEventListener('click', ev => {
     case 'opPeekMenu': opPeek(el.dataset.b, ev.clientX + 4, ev.clientY + 4); return;
     case 'opBuild': startBuild(el.dataset.b); break;
     // Expedition Bay (plan C2.1)
+    case 'bayTab': setBayTab(el.dataset.t); break;
     case 'bayZone': bayPlan().z = +el.dataset.z; break;
     case 'bayLen': bayPlan().len = el.dataset.len; break;
     case 'bayTool': {

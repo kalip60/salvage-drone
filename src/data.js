@@ -543,10 +543,10 @@ export const scannerMult = l => 1 + 0.25 * l;       // tool extras ×
 export const THIRD_SOCKET = 3;                      // Scanner level that adds a third tool socket
 export const toolSockets = mods => (mods.scanner >= THIRD_SOCKET ? 3 : 2);
 export const MODULES = {
-  treads: { name: 'Treads', icon: '⛓️', perk: l => `Runs take <b>−${Math.round((1 - treadsTime(l)) * 100)}%</b> time` },
-  plating: { name: 'Plating', icon: '🛡️', perk: l => `Handles routes up to <b>${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].icon} ${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].name}</b> at full haul` },
-  scanner: { name: 'Scanner', icon: '📡', perk: l => `Tool extras <b>×${scannerMult(l).toFixed(2)}</b>${l >= THIRD_SOCKET ? ' · <b>3</b> tool sockets' : ` <span class="muted">(3 sockets at level ${THIRD_SOCKET})</span>`}` },
-  cargo: { name: 'Cargo', icon: '📦', perk: l => `Haul <b>+${Math.round((cargoMult(l) - 1) * 100)}%</b>` },
+  treads: { name: 'Treads', icon: '⛓️', role: 'Faster runs', perk: l => `Runs take <b>−${Math.round((1 - treadsTime(l)) * 100)}%</b> time` },
+  plating: { name: 'Plating', icon: '🛡️', role: 'Armour for rough routes: a full haul from tougher zones', perk: l => `Handles routes up to <b>${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].icon} ${ZONES[Math.min(ZONES.length - 1, 2 * l + 1)].name}</b> at full haul` },
+  scanner: { name: 'Scanner', icon: '📡', role: 'Tools find more, and a third tool slot', perk: l => `Tool extras <b>×${scannerMult(l).toFixed(2)}</b>${l >= THIRD_SOCKET ? ' · <b>3</b> tool sockets' : ` <span class="muted">(3 sockets at level ${THIRD_SOCKET})</span>`}` },
+  cargo: { name: 'Cargo', icon: '📦', role: 'Bigger hauls', perk: l => `Haul <b>+${Math.round((cargoMult(l) - 1) * 100)}%</b>` },
 };
 // Level l of a module costs scrap and one material. Treads and Scanner take the even zones' materials,
 // Plating and Cargo the odd ones', so each level needs a zone the Crawler can already reach.

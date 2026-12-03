@@ -21,7 +21,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, showChangelog, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -154,7 +154,7 @@ document.addEventListener('click', ev => {
     case 'openLogs': logsModal(el.dataset.id); return;
     case 'openWiki': closeMenu(); hideTip(); $('modal').hidden = true; showWiki(); return;
     case 'wikiTab': showWiki(el.dataset.t); return;
-    case 'openChangelog': changelogModal(); return;
+    case 'openChangelog': closeMenu(); hideTip(); $('modal').hidden = true; showChangelog(); return;
     case 'openOutpost': closeMenu(); hideTip(); $('modal').hidden = true; showOutpost(el.dataset.id, el.dataset.id ? 'workshop' : 'map'); return;
     case 'openExplore': showExplore(); return;
     case 'opOpen': showOutpost(null, el.dataset.b); return;
@@ -409,13 +409,8 @@ function start() {
     logsModal('wake');   // the boot log sets the scene before the first fight
     if (CHANGELOG.length) { state.clSeen = CHANGELOG[0].version; renderVersion(); }   // a new player has nothing to catch up on
   } else if (changelogUnseen()) {
-    // First load since a new changelog entry: show it, after the "While you were away" summary if there is one.
-    const modal = $('modal');
-    if (modal.hidden) changelogModal();
-    else {
-      const mo = new MutationObserver(() => { if (modal.hidden) { mo.disconnect(); changelogModal(); } });
-      mo.observe(modal, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    // First load since a new changelog entry: open its page (a "While you were away" summary stays on top of it).
+    showChangelog();
   }
 
   let last = performance.now(), acc = 0;

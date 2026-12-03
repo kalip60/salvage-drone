@@ -6,7 +6,7 @@ export const VERSION = '0.6';
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Headline',
 //   intro: 'Optional one-line summary', sections: [{ name: 'New', items: ['🎵 **Lead:** rest', ...] }] }
 //   (or a flat `changes: [...]` list instead of sections). A leading emoji becomes the line's icon and
-//   **text** is bold. The changelog modal (render.js changelogModal) reads this.
+//   **text** is bold. The changelog page (render.js showChangelog) reads this.
 // Auto-salvage is on when its filter can match something. (Older saves, before migration, hold a
 // number: the rarity index below which drops were salvaged.)
 export const autoSalvageOn = f => typeof f === 'number' ? f > 0

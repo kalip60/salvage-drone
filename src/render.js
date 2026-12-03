@@ -1075,7 +1075,7 @@ export function outpostBack() {
   showOutpost(null, 'map');
   return true;
 }
-// ui.view: 'explore' | 'outpost' | 'ach' | 'fw' | 'wiki' — which page fills the centre column.
+// ui.view: 'explore' | 'outpost' | 'ach' | 'fw' | 'wiki' | 'cl' — which page fills the centre column.
 export function setView(v) {
   if ((ui.view || 'explore') === v) return;
   ui.view = v;
@@ -1085,12 +1085,14 @@ export function setView(v) {
   $('achView').hidden = v !== 'ach';
   $('fwView').hidden = v !== 'fw';
   $('wikiView').hidden = v !== 'wiki';
+  $('clView').hidden = v !== 'cl';
   $('exploreView').hidden = v !== 'explore';
   $('exploreBtn').classList.toggle('active', v === 'explore');
   $('outpostBtn').classList.toggle('active', op);
   $('achBtn').classList.toggle('active', v === 'ach');
   $('fwBtn').classList.toggle('active', v === 'fw');
   $('wikiBtn').classList.toggle('active', v === 'wiki');
+  $('clBtn').classList.toggle('active', v === 'cl');
   ui.opKey = null;
   // Phone layout scrolls .app as one page: a new tab starts at its top, not wherever the last one was.
   document.querySelector('.app').scrollTop = 0;
@@ -1098,6 +1100,7 @@ export function setView(v) {
   if (v === 'ach') { setHTML($('ribbon'), '<span>🏆</span>Achievements'); $('achView').scrollTop = 0; }
   if (v === 'fw') { setHTML($('ribbon'), '<span>💾</span>Firmware'); $('fwView').scrollTop = 0; }
   if (v === 'wiki') setHTML($('ribbon'), '<span>📖</span>Wiki');
+  if (v === 'cl') { setHTML($('ribbon'), '<span>📋</span>Changelog'); $('clView').scrollTop = 0; }
 }
 export function opPeek(b, x, y) {
   const [title, text] = OP_PEEK[b];
@@ -1813,18 +1816,18 @@ export function settingsModal() {
       <button data-action="importSave">📥 Import</button>
     </div>
     <p class="muted" id="saveMsg" style="font-size:12px;min-height:1em"></p>
-    <button class="danger wide" data-action="resetSave">🗑 Wipe save and restart</button>
-    <h3>About</h3>
-    <button class="wide" data-action="openChangelog">📋 Changelog · v${VERSION}</button>`);
+    <button class="danger wide" data-action="resetSave">🗑 Wipe save and restart</button>`);
 }
 
 // Sidebar label; the version itself lives in data.js so the label and the changelog never disagree.
-// A NEW badge on it while the newest changelog entry hasn't been seen.
+// A NEW badge on it, and on the Changelog tab, while the newest changelog entry hasn't been seen.
 export function renderVersion() {
   const el = document.getElementById('version');
   if (!el) return;
   el.textContent = `v${VERSION}`;
   el.classList.toggle('new', changelogUnseen());
+  const badge = document.getElementById('clBadge');
+  if (badge) badge.hidden = !changelogUnseen();
 }
 
 // The newest changelog entry hasn't been seen (state.clSeen holds the newest version the player saw).
@@ -1839,7 +1842,8 @@ const clItem = c => {
 
 // Each version is a fold-out: the newest, and any the player hasn't seen yet, start open.
 // Entries newer than the last one seen get a NEW! badge; opening the changelog marks them all seen.
-export function changelogModal() {
+// Its own page in the centre column, like the Wiki (the drone keeps fighting).
+export function showChangelog() {
   const seen = CHANGELOG.findIndex(e => e.version === state.clSeen);
   const fresh = seen < 0 ? CHANGELOG.length : seen;
   const body = CHANGELOG.length
@@ -1858,7 +1862,9 @@ export function changelogModal() {
       </details>`;
     }).join('')
     : '<p class="muted">No changes logged yet.</p>';
-  showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`, 'cl-box');
+  setView('cl');
+  $('clBody').innerHTML = `<div class="ach-title">📋 Changelog <span class="muted">you are playing v${VERSION}</span></div><div class="cl-page">${body}</div>`;
+  $('clView').scrollTop = 0;
   if (CHANGELOG.length) state.clSeen = CHANGELOG[0].version;
   renderVersion();
 }

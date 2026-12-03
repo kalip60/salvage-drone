@@ -11,6 +11,7 @@ import {
 } from './sim.js';
 import { emit } from './events.js';
 import { startSession } from './track.js';
+import { initAnalytics, setStatsEnabled, gaReached } from './analytics.js';
 import './fx.js';
 import { calm } from './feelings.js';
 import './rollers.js';
@@ -277,6 +278,7 @@ document.addEventListener('change', ev => {
     applyMotion();
     $('motionNote').innerHTML = motionNote();
   }
+  if (ev.target.id === 'statsToggle') setStatsEnabled(ev.target.checked);
   if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
 });
 document.addEventListener('input', ev => {
@@ -345,6 +347,8 @@ function start() {
   }
   // Balance tracking: one session per page load, and the build it started on.
   if (!state.track.since.build) state.track.since.build = document.querySelector('meta[name="build"]')?.content || '';
+  initAnalytics();
+  if (firstBoot) gaReached(1);
   startSession(away);
   applyMotion();
   if (state.motion === 'system' && !state.motionNoted && systemReducesMotion()) {

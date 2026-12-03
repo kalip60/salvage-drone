@@ -17,6 +17,7 @@ import {
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
 import { emit } from './events.js';
+import { gaReached } from './analytics.js';
 import { earn, spend, failed, cleared, bossFirstKill, tickTrack } from './track.js';
 import { fmt } from './util.js';
 
@@ -371,6 +372,7 @@ function stageCleared(e) {
   if (state.lvl === state.maxLvl) {
     if (state.maxLvl < MAX_LVL) {
       state.maxLvl++;
+      gaReached(state.maxLvl);
       if (e.boss) log(`🗺️ New zone unlocked: <b>${ZONES[zoneOf(state.maxLvl)].name}</b>`, 'big');
     } else if (e.boss) {
       log('☢️ The Reactor falls silent. You have cleared the dead city — for now.', 'big');

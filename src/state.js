@@ -69,6 +69,7 @@ export function newState() {
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
     feelings: 'chat',   // Scrappy's feelings: 'chat' (emotes + bubbles) | 'emotes' | 'off'
+    stats: true,        // send anonymous play stats to GameAnalytics (analytics.js)
     musicVol: 0.5,
     sfxVol: 0.7,
     muted: false,
@@ -270,6 +271,7 @@ export function migrate(data) {
   s.ach = { got: Array.isArray(ag.got) ? [...new Set(ag.got.filter(id => ACHIEVEMENTS.some(a => a.id === id)))] : [], init: !!data.ach && ag.init !== false };
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
+  s.stats = s.stats !== false;
   return s;
 }
 

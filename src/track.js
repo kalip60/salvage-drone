@@ -1,6 +1,6 @@
 // Balance tracking: what a real player's run looked like, kept in the save (state.track) so an exported
 // save string doubles as a play report. tools/track.mjs prints it next to the sim's numbers.
-// Pure bookkeeping — never read by the game. Every list is capped so the save stays small.
+// Pure bookkeeping — never read by the game. Stage progress is also sent to GameAnalytics (analytics.js). Every list is capped so the save stays small.
 //
 //   since    { at, play, build }  when tracking started (epoch ms), playTime then (> 0 = an older save
 //            that only started tracking mid-run), and the build it started on
@@ -16,6 +16,7 @@
 //            start); when it fills up it keeps every other point and `every` doubles, so it spans the run
 
 import { state } from './state.js';
+import { gaCleared, gaFailed, gaBossFirstKill, gaOffline } from './analytics.js';
 
 const CURVE_MAX = 400, SESSIONS_MAX = 300;
 
@@ -62,11 +63,13 @@ export function spend(sink, n) {
 export function failed(lvl, escape) {
   const f = T().fails[lvl] ||= [0, 0];
   f[escape ? 1 : 0]++;
+  if (!T().stages[lvl]) gaFailed(lvl);   // farming a cleared stage isn't a progression failure
 }
 export function cleared(lvl) {
   if (T().stages[lvl]) return;
   const [d, e] = failsAt(lvl);
   T().stages[lvl] = [Math.round(state.playTime), state.level, d, e];
+  gaCleared(lvl);
 }
 // Gear as compact rows; dmg and sig only where they exist.
 const kit = () => Object.entries(state.equipped).filter(([, it]) => it)
@@ -74,6 +77,7 @@ const kit = () => Object.entries(state.equipped).filter(([, it]) => it)
 export function bossFirstKill(zone, lvl) {
   const [d, e] = failsAt(lvl);
   T().bosses[zone] = { play: Math.round(state.playTime), level: state.level, tries: d + e + 1, gear: kit() };
+  gaBossFirstKill(zone);
 }
 
 // ---- Time ----
@@ -91,4 +95,5 @@ export function startSession(offline = 0) {
   const t = T();
   t.sessions.push([Math.round(Date.now() / 1000), 0, Math.round(offline)]);
   if (t.sessions.length > SESSIONS_MAX) t.sessions.shift();
+  gaOffline(offline);
 }

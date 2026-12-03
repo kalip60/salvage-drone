@@ -782,13 +782,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
 .cargo-grid {
   flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; align-content: start;
-  /* A big hold (Cargo Depot: up to 200 parts) was re-laid-out and repainted with the rest of the page
-     on every update: full containment keeps that work inside the grid. Its size comes from the panel
-     here; narrow layouts, where it grows with its content, turn this off. */
-  contain: strict;
 }
-/* Tiles scrolled out of view stop their shine, ▲ nudge and signature rays (render.js marks them .far). */
-.cargo-grid .tile.far, .cargo-grid .tile.far *, .cargo-grid .tile.far::before, .cargo-grid .tile.far::after { animation: none; }
 .tile {
   --rc: #8a8f98; position: relative; aspect-ratio: 1; border-radius: 9px; cursor: pointer;
   display: grid; place-items: center; font-size: 28px;
@@ -1180,7 +1174,7 @@ html.reduce-motion .ach-toast.show { animation-name: achToastFade; }
   .app { display: flex; flex-direction: column; height: auto; }
   .sidebar { flex-wrap: wrap; }
   .si-label { display: none; }
-  .cargo-grid { max-height: 360px; contain: none; }
+  .cargo-grid { max-height: 360px; }
   .logp { min-height: 220px; }
   .unit { width: 160px; }
   .plate { min-width: 120px; max-width: 160px; }

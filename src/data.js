@@ -15,7 +15,6 @@ export const CHANGELOG = [
     '✦ Boss signature parts now keep their rarity colour on the border, with a thin gold ring around it, so you can see at a glance how rare a signature part is. Their tooltip shows a gold ✦ SIGNATURE tag.',
     '🪷 A freshly planted Sewer Lotus is visible again: its sprout was hidden behind the trough\'s rim.',
     '🌹 Vault Rose graft: Max HP bonus lowered from +50% to +25% at full strength (hybrids with the rose scale down with it).',
-    '📦 Fixed lag with a big, nearly full cargo hold: parts scrolled out of view no longer animate, and the cargo grid no longer re-renders with the rest of the screen.',
     '♻️ Auto-salvage now uses the same filter as the Salvage button: pick any rarities, ordinary parts, and ✦ signature parts (Keep, Spares, or All). Your old setting carries over.',
     '📋 New changelog entries get a NEW! badge, and the changelog opens by itself the first time you play after an update.',
   ] },

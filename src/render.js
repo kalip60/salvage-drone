@@ -807,7 +807,7 @@ function refreshFirmware() {
   setHTML($('fwSide'), patchCardHTML(ui.fwSel));
 }
 // The rings: v1.0 innermost. Nodes avoid the bottom of each ring, where its version label sits.
-const FW_R = [92, 132, 172, 212], FW_GAP = 26;
+const FW_R = [92, 132, 172, 212], FW_GAP = 26, FW_NR = 19;   // ring radii, gap at the bottom (degrees), node radius
 function fwRingsSVG(sel) {
   const rings = FW_RINGS.map((R, i) => {
     const open = ringOpen(state, i), r = FW_R[i], ids = PATCHES.filter(id => FIRMWARE[id].ring === i), n = ids.length;
@@ -815,15 +815,20 @@ function fwRingsSVG(sel) {
       const a = (90 + FW_GAP + (n > 1 ? k * (360 - 2 * FW_GAP) / (n - 1) : 180)) * Math.PI / 180;
       const x = 200 + r * Math.cos(a), y = 200 + r * Math.sin(a), P = FIRMWARE[id], l = patchLevel(id), max = patchMax(id);
       const why = patchBlock(id), st = !open ? 'locked' : why === 'max' ? 'max' : !why ? 'ready' : l ? 'part' : 'short';
-      const arc = max > 1 && l ? `<circle class="fw-arc" r="17" pathLength="100" stroke-dasharray="${l / max * 100} 100" transform="rotate(-90)"/>` : '';
-      const lv = max > 1 && open ? `<text class="fw-lv" y="27">${l}/${max}</text>` : '';
+      // Level progress: an arc around the node plus a badge beside it (both only on multi-level patches).
+      // Nodes on neighbouring rings line up, so the badge sits along the ring, pointing away from the bottom gap.
+      const arc = max > 1 && l ? `<circle class="fw-arc" r="${FW_NR}" pathLength="100" stroke-dasharray="${l / max * 100} 100" transform="rotate(-90)"/>` : '';
+      const dir = k < (n - 1) / 2 ? 1 : -1, bx = -Math.sin(a) * dir * (FW_NR + 12), by = Math.cos(a) * dir * (FW_NR + 12);
+      const lv = max > 1 && open ? `<g class="fw-lv" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><rect x="-15" y="-7" width="30" height="14" rx="7"/><text y="0.5">${l}/${max}</text></g>` : '';
       return `<g class="fw-node ${st} k-${P.kind}${sel === id ? ' sel' : ''}" data-action="fwSel" data-id="${id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-        <title>${escapeAttr(P.name)}</title><circle class="fw-nc" r="17"/>${arc}<text class="fw-ni" y="1">${open ? P.icon : '🔒'}</text>${lv}</g>`;
+        <title>${escapeAttr(P.name)}</title><circle class="fw-halo" r="${FW_NR + 6}"/><circle class="fw-nc" r="${FW_NR}"/>${arc}<text class="fw-ni" y="1">${open ? P.icon : '🔒'}</text>${lv}</g>`;
     }).join('');
     return `<circle class="fw-ring${open ? ' on' : ''}" cx="200" cy="200" r="${r}"/>
-      <g class="fw-ver${open ? ' on' : ''}" transform="translate(200 ${200 + r})"><rect x="-19" y="-9" width="38" height="18" rx="9"/><text y="1">v${R.v}</text></g>${nodes}`;
+      <g class="fw-ver${open ? ' on' : ''}" transform="translate(200 ${200 + r})"><rect x="-22" y="-10" width="44" height="20" rx="10"/><text y="1">v${R.v}</text></g>${nodes}`;
   }).join('');
-  return `<svg class="fw-svg" viewBox="-35 -35 470 470" aria-label="Firmware rings">${rings}</svg>`;
+  // A soft glow behind the rings lifts them off the dark panel.
+  const glow = `<defs><radialGradient id="fwGlow"><stop offset="0" stop-color="#5ee7ff" stop-opacity=".16"/><stop offset=".55" stop-color="#5ee7ff" stop-opacity=".05"/><stop offset="1" stop-color="#5ee7ff" stop-opacity="0"/></radialGradient></defs><circle cx="200" cy="200" r="235" fill="url(#fwGlow)"/>`;
+  return `<svg class="fw-svg" viewBox="-35 -35 470 470" aria-label="Firmware rings">${glow}${rings}</svg>`;
 }
 function patchCardHTML(id) {
   if (!id) return '';

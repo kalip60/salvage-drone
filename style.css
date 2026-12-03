@@ -1048,60 +1048,71 @@ button.doll-drone.fw-tap:hover { filter: drop-shadow(0 0 10px #5ee7ff66); }
 .ach-title .muted { font-family: var(--body); font-size: 13px; font-weight: 700; margin-left: 4px; }
 @media (max-width: 560px) { .ach-body { padding: 14px 12px 16px; } }
 /* ===== Firmware page (render.js showFirmware): rings around Scrappy, the picked patch's card beside them ===== */
-.fw-intro { font-size: 12px; margin: 0 0 8px; max-width: 70ch; }
+.fw-intro { font-size: 13px; color: #aab5c0; margin: 0 0 8px; max-width: 70ch; }
 .ach-sum.neg { color: #ffb4ab; background: #ff6b5e14; border-color: #ff6b5e55; }
-.fw-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 330px); gap: 16px; align-items: start; margin-top: 10px; }
+.fw-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 16px; align-items: start; margin-top: 10px; }
 .fw-rings { position: relative; width: 100%; max-width: 520px; aspect-ratio: 1; margin: 0 auto; }
 .fw-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .fw-drone { position: absolute; left: 39%; top: 39%; width: 22%; aspect-ratio: 142 / 132; animation: bob 2.2s ease-in-out infinite; pointer-events: none; }
-.fw-ring { fill: none; stroke: #ffffff14; stroke-width: 2; stroke-dasharray: 3 6; }
-.fw-ring.on { stroke: #5ee7ff44; stroke-dasharray: none; filter: drop-shadow(0 0 4px #5ee7ff33); }
-.fw-ver rect { fill: #11161a; stroke: #ffffff1f; }
-.fw-ver text { fill: var(--muted); font: 700 10px var(--body); text-anchor: middle; dominant-baseline: central; }
-.fw-ver.on rect { stroke: #5ee7ff66; }
-.fw-ver.on text { fill: #9fe9ff; }
+.fw-ring { fill: none; stroke: #ffffff2e; stroke-width: 2; stroke-dasharray: 4 6; }
+.fw-ring.on { stroke: #5ee7ff8c; stroke-width: 2.5; stroke-dasharray: none; filter: drop-shadow(0 0 5px #5ee7ff55); }
+.fw-ver rect { fill: #161c22; stroke: #ffffff3a; stroke-width: 1.5; }
+.fw-ver text { fill: #aab5c0; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
+.fw-ver.on rect { fill: #0f2a33; stroke: #5ee7ffaa; }
+.fw-ver.on text { fill: #c8f5ff; }
 .fw-node { cursor: pointer; }
-.fw-nc { fill: #161b20; stroke: #3e4a56; stroke-width: 2; transition: stroke .15s; }
-.fw-ni { font-size: 16px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.fw-lv { fill: var(--muted); font: 700 9px var(--body); text-anchor: middle; pointer-events: none; }
-.fw-arc { fill: none; stroke: #5ee7ff; stroke-width: 3; stroke-linecap: round; pointer-events: none; }
-.fw-node.locked { opacity: .45; }
-.fw-node.locked .fw-ni { font-size: 11px; }
-.fw-node.short .fw-ni, .fw-node.part .fw-ni { opacity: .8; }
-.fw-node.ready .fw-nc { stroke: var(--good); }
+.fw-halo { fill: none; stroke: none; }
+.fw-nc { fill: #1f2730; stroke: #8494a4; stroke-width: 2.5; transition: stroke .15s, fill .15s; }
+.fw-ni { font-size: 20px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.fw-lv { pointer-events: none; }
+.fw-lv rect { fill: #0d1114; stroke: #8494a4; stroke-width: 1.2; }
+.fw-lv text { fill: #e8ebef; font: 700 10.5px var(--body); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.fw-arc { fill: none; stroke: #5ee7ff; stroke-width: 3.5; stroke-linecap: round; pointer-events: none; }
+/* States: locked (dim, dashed), short (can't afford yet), part (some levels in), ready (can install), max. */
+.fw-node.locked { opacity: .7; }
+.fw-node.locked .fw-nc { fill: #14191e; stroke: #ffffff33; stroke-dasharray: 3 3; }
+.fw-node.locked .fw-ni { font-size: 13px; opacity: .75; }
+.fw-node.part .fw-nc { fill: #12303a; stroke: #3d8a9c; }
+.fw-node.part .fw-lv rect { stroke: #5ee7ff; }
+.fw-node.ready .fw-nc { fill: #16331f; stroke: var(--good); }
+.fw-node.ready .fw-lv rect { stroke: var(--good); }
+.fw-node.ready .fw-arc { stroke: var(--good); }
 .fw-node.ready { animation: fwReady 1.8s ease-in-out infinite; }
-@keyframes fwReady { 50% { filter: drop-shadow(0 0 5px #5fe07a99); } }
-.fw-node.max .fw-nc { fill: #2a2416; stroke: var(--amber); }
-.fw-node.max .fw-lv { fill: #ffd27a; }
-.fw-node.k-key .fw-nc { stroke-dasharray: 4 3; }
+@keyframes fwReady { 50% { filter: drop-shadow(0 0 6px #5fe07acc); } }
+.fw-node.max .fw-nc { fill: #3d3010; stroke: var(--amber); }
+.fw-node.max .fw-arc { stroke: var(--amber); }
+.fw-node.max .fw-lv rect { fill: #2a2110; stroke: var(--amber); }
+.fw-node.max .fw-lv text { fill: #ffd27a; }
+.fw-node.k-key:not(.locked) .fw-nc { stroke-dasharray: 5 3; }
 .fw-node.k-key.max .fw-nc { stroke-dasharray: none; }
-.fw-node.k-hazard:not(.locked) .fw-nc { fill: #1f1a10; }
-.fw-node:hover .fw-nc { stroke: #9fe9ff; }
-.fw-node.sel .fw-nc { stroke: #fff; stroke-width: 3; }
+.fw-node:hover .fw-nc { stroke: #c8f5ff; }
+.fw-node.sel .fw-halo { stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 0 6px #ffffffaa); }
+.fw-node.sel .fw-nc { stroke: #fff; }
 .fw-side { position: sticky; top: 0; }
-.fw-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.fw-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-color: #5ee7ff44; box-shadow: 0 6px 20px #0008, inset 0 1px 0 #5ee7ff22; }
 .fw-card-head { display: flex; align-items: center; gap: 10px; }
 .fw-card-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fw-card-head b { font-family: var(--head); font-weight: 400; font-size: 16px; }
-.fw-card-head small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+.fw-card-head b { font-family: var(--head); font-weight: 400; font-size: 17px; color: #fff; }
+.fw-card-head small { color: #9fb0bf; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
 .fw-ci { font-size: 26px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #5ee7ff12; border: 1px solid #5ee7ff44; flex: none; }
-.fw-lvl { font-weight: 700; font-size: 13px; color: #9fe9ff; white-space: nowrap; }
-.fw-lvl.done { color: var(--good); }
-.fw-flavour { margin: 0; font-size: 12px; color: var(--muted); font-style: italic; }
-.fw-lock { margin: 4px 0 0; font-size: 13px; }
-.fw-eff { font-size: 13px; }
-.fw-note { font-size: 11px; margin: 0; }
+.fw-lvl { font-weight: 700; font-size: 13px; color: #c8f5ff; white-space: nowrap; background: #5ee7ff1a; border: 1px solid #5ee7ff55; border-radius: 6px; padding: 1px 7px; }
+.fw-lvl.done { color: var(--good); background: #5fe07a1a; border-color: #5fe07a55; }
+.fw-flavour { margin: 0; font-size: 13px; color: #aab5c0; font-style: italic; }
+.fw-lock { margin: 4px 0 0; font-size: 14px; padding: 8px 10px; border-radius: 8px; background: #ffffff08; border: 1px dashed #ffffff2e; }
+.fw-eff { font-size: 14px; }
+.fw-eff .muted { color: #9fb0bf; }
+.fw-note { font-size: 12px; margin: 0; color: #9fb0bf; }
 .fw-opts { display: grid; gap: 6px; }
 .fw-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; position: relative; }
-.fw-opt small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.fw-opt small { font-size: 12px; font-weight: 600; color: #aab5c0; }
 .fw-opt.on { border-color: var(--amber); background: linear-gradient(135deg, #ffb02024, #ffffff05); }
 .fw-opt.on small { color: #ffd98a; }
 .fw-on { position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 700; color: var(--amber); text-transform: uppercase; letter-spacing: .5px; }
-.fw-cost { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: #0c1013; border: 1px solid #ffffff10; }
-.fw-mat { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; font-size: 13px; }
+.fw-cost { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border-radius: 8px; background: #0a0d10; border: 1px solid #ffffff26; }
+.fw-mat { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; font-size: 14px; }
 .fw-mat b { font-variant-numeric: tabular-nums; }
 .fw-mat.short b { color: var(--bad); }
-.fw-mat small { grid-column: 1 / -1; font-size: 11px; }
+.fw-mat small { grid-column: 1 / -1; font-size: 12px; }
 .fw-done { font-weight: 700; }
 @media (max-width: 900px) { .fw-layout { grid-template-columns: 1fr; } .fw-side { position: static; } }
 .ach-all { height: 8px; margin: 0 0 8px; }

@@ -63,7 +63,9 @@ function nextAchToast() {
   setTimeout(nextAchToast, 3800);
 }
 // New parts are flagged unseen (saved with the part) and shine in Cargo until looked at.
-// For SHINE_MS after it arrives a new part's shine keeps sweeping, then it settles into the still gleam.
+// For SHINE_MS after it arrives a part is "fresh": its animations (the shine sweep, a boss part's gold
+// rays) play, then settle into still pictures. Nothing on a part loops forever: ~150 boss parts each
+// spinning their rays made the whole game lag.
 const SHINE_MS = 3000;
 const markNew = it => { ui.newIds.add(it.id); ui.shineAt.set(it.id, performance.now()); it.unseen = 1; };
 on('loot', markNew);
@@ -128,11 +130,11 @@ function renderCargo() {
     const better = !eq || itemScore(it) > itemScore(eq);
     const badges = (better ? '<span class="tbetter" title="Better than equipped">▲</span>' : '') +
       (inSet.has(it.id) ? '<span class="tset" title="Used in a loadout">🔖</span>' : '');
-    // A redraw mid-shine picks the sweep up where it was (negative delay) instead of restarting or dropping it.
-    const shine = it.unseen && ui.shineAt.has(it.id);
+    // A redraw mid-animation picks it up where it was (negative delay) instead of restarting or dropping it.
+    const fresh = ui.shineAt.has(it.id);
     html += tileHTML(it, `data-action="itemMenu" data-id="${it.id}"`,
-      (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : '') + (shine ? ' shining' : ''), badges,
-      shine ? `;--shd:${-Math.round(now - ui.shineAt.get(it.id))}ms` : '');
+      (ui.newIds.has(it.id) ? ' new' : '') + (it.unseen ? ' unseen' : '') + (fresh ? ' fresh' : ''), badges,
+      fresh ? `;--shd:${-Math.round(now - ui.shineAt.get(it.id))}ms` : '');
   }
   for (let i = state.inv.length; i < cargoMax(state); i++) html += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html);

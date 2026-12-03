@@ -795,7 +795,9 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   position: absolute; left: 4px; top: 1px; font-size: 11px; color: #ffd36b; text-shadow: 0 0 4px #ffb020, 0 0 2px #000;
 }
 /* Boss signature parts: the border keeps the rarity colour like any part; a thin gold ring outside it
-   (with a gap) and slow gold rays behind the icon say "signature". */
+   (with a gap) and gold rays behind the icon say "signature". The rays spin down to a stop over the
+   first 3 seconds after the part drops (and turn while hovered), then stay still: a big hold of boss
+   parts each spinning forever made the whole game lag. */
 .tile.sig {
   outline: 2px solid #ffd36b; outline-offset: 2px;
   box-shadow: inset 0 0 0 1px #ffffff12, inset 0 -6px 10px #0006, 0 0 10px #ffb02044, 0 2px 0 #0008;
@@ -805,11 +807,14 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   content: ''; position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, #ffd36b30 0 12deg, transparent 12deg 30deg);
   mask: radial-gradient(circle, #000 30%, transparent 70%);
-  animation: sigSpin 14s linear infinite;
 }
+.tile.sig.fresh::before { animation: sigSpinIn 3s cubic-bezier(.2, .6, .35, 1) var(--shd, 0ms) both; }
+.tile.sig:hover::before { animation: sigSpin 14s linear infinite; }
 .tile.sig .ticon { position: relative; filter: drop-shadow(0 2px 1px #000) drop-shadow(0 0 3px #ffb02088); }
 .tile.sig .tlv { color: #ffe08a; }
 @keyframes sigSpin { to { transform: rotate(360deg); } }
+/* Ends a whole number of ray widths (30deg) round, so the still rays look the same as before the spin. */
+@keyframes sigSpinIn { from { transform: rotate(-180deg); } }
 .tt-icon.sig { outline: 1px solid #ffd36b; outline-offset: 2px; box-shadow: 0 0 10px #ffb02055; }
 .tt-card.sig { outline: 2px solid #ffd36b; outline-offset: 3px; }
 .tt-tag.tt-sigtag { left: auto; right: 10px; color: #2a1d04; background: #ffd36b; }
@@ -871,7 +876,7 @@ button.chip.farmchip:hover { border-color: #5ec8ff; background: #10283a; }
   content: ''; position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, #ffffff40 45%, transparent 60%) 50% 0 / 300% 100%;
 }
-.tile.shining.unseen::after { animation: shimmerIn 1s ease-in-out var(--shd, 0ms) 3; }
+.tile.fresh.unseen::after { animation: shimmerIn 1s ease-in-out var(--shd, 0ms) 3; }
 .tile.empty { cursor: default; border-color: #252c33; background: #0d1114; box-shadow: inset 0 2px 6px #000a; }
 .tile.empty:hover { transform: none; box-shadow: inset 0 2px 6px #000a; }
 .tile.ghost { cursor: default; border-style: dashed; border-color: #3a444e; background: #0d1114; }
@@ -1734,7 +1739,7 @@ button.op-hud.op-away { color: #9fd0ff; }
 .lt-sigtile { width: 64px; font-size: 34px; cursor: default; }
 .lt-sigtile:hover { transform: none; }
 .lt-sigtile.unknown .ticon { filter: brightness(0) drop-shadow(0 0 1px #ffd36b) drop-shadow(0 0 4px #ffb02088); opacity: .85; }
-.lt-sigtile.unknown::before { animation-duration: 40s; opacity: .5; }
+.lt-sigtile.unknown::before { opacity: .5; }
 .lt-q {
   position: absolute; inset: 0; display: grid; place-items: center; font: 900 22px var(--head);
   color: #ffd36b; text-shadow: 0 0 6px #ffb020, 0 0 2px #000;

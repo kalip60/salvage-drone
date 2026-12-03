@@ -7,7 +7,7 @@ import {
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
   coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
-  plantSeed, harvest, digUp, feed, graft, ownedPart, sendCrawler, upgradeModule, startTrade,
+  plantSeed, harvest, digUp, feed, graft, ownedPart, sendCrawler, upgradeModule, startTrade, installPatch, pickKey,
 } from './sim.js';
 import { emit, on } from './events.js';
 import { startSession } from './track.js';
@@ -20,7 +20,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -232,6 +232,16 @@ document.addEventListener('click', ev => {
     }
     case 'openStats': statsModal(); return;
     case 'openAch': closeMenu(); hideTip(); $('modal').hidden = true; showAchievements(); return;
+    case 'openFw': closeMenu(); hideTip(); $('modal').hidden = true; showFirmware(); return;
+    case 'fwSel': {
+      selectPatch(el.dataset.id);
+      renderPanels();
+      // One column (phones): the card sits under the rings, so bring it into view.
+      if (matchMedia('(max-width: 900px)').matches) $('fwSide').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+      return;
+    }
+    case 'fwInstall': installPatch(el.dataset.id); break;
+    case 'fwKey': pickKey(el.dataset.id, +el.dataset.o); break;
     case 'openSettings': settingsModal(); return;
     case 'resetSave':
       askConfirm({ title: 'Wipe your save?', text: 'You will start over from scratch. This cannot be undone.', ok: 'Wipe save', danger: true })
@@ -444,6 +454,14 @@ on('chapterEnd', (boss, ch) => setTimeout(() => {
     ok: 'Keep playing',
   });
 }, 1500));
+// Firmware v1.0 (plan C2.2): the Archivist's first kill installs it. Later rings get a log line only.
+on('firmware', i => { if (i === 0) setTimeout(() => showNotice({
+  title: '💾 Firmware v1.0 installed',
+  text: "The Data Vault kept SD-7's factory firmware on ice. Scrappy has loaded it.\n\n"
+    + 'Tap Scrappy (or 💾 Firmware in the sidebar) to install patches: permanent upgrades to the drone itself, '
+    + 'paid with scrap and materials from the Crawler. Each Chapter 2 boss opens a new ring.',
+  ok: 'Open Firmware',
+}).then(() => showFirmware()), 1500); });
 // Phones: the matchup chips (armour, wall, farm...) would cover the enemy in the short scene,
 // so they move to a strip under it. render.js writes to #matchup by id, so it updates wherever it is.
 function dockMatchupOnPhones() {

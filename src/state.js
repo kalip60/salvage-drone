@@ -2,7 +2,7 @@
 // `state` is a live binding: importers always see the current object, even after load() replaces it.
 
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
-  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES, MAT, MODULE_MAX, TOOLS, CONTACTS, runLength } from './data.js';
+  troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES, MAT, MODULE_MAX, TOOLS, CONTACTS, runLength, FIRMWARE } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
@@ -29,6 +29,10 @@ export const newHydro = () => ({ troughs: Array(TROUGHS).fill(null), seeds: {}, 
 // whether the next trade gets the Signal Booster's better rate.
 export const newExped = () => ({ mats: {}, mods: { treads: 0, plating: 0, scanner: 0, cargo: 0 }, run: null, last: null,
   contacts: [], trades: {}, pick: {}, boost: false, runs: 0, traded: 0 });
+
+// Firmware (plan C2.2): installed level by patch id, each installed keystone's picked option (0/1), and
+// how many rings the player has seen (the sidebar badge flags a new one).
+export const newFw = () => ({ lv: {}, key: {}, seen: 0 });
 
 export function newState() {
   return {
@@ -62,6 +66,7 @@ export function newState() {
     retune: null,                 // a paid retune waiting for the player's pick: { id, opts: [dmg, dmg] }
     hydro: newHydro(),            // Hydroponics (plan 5): troughs [{ sp, age } | null], seeds and sap by species
     exped: newExped(),            // Expeditions (plan C2.1); saves from before them start empty, no version bump
+    fw: newFw(),                  // Firmware (plan C2.2); saves from before it start empty, no version bump
     totalKills: 0,
     bossKills: 0,
     bossEscapes: 0,
@@ -247,6 +252,7 @@ export function migrate(data) {
   // A graft must name a species (signature parts have a socket too since plan 6.6).
   for (const it of [...s.inv, ...Object.values(s.equipped)]) if (it && it.graft && !SEEDS[it.graft]) delete it.graft;
   s.exped = cleanExped(data.exped);
+  s.fw = cleanFw(data.fw);
   s.autoFuse = Array.isArray(data.autoFuse) ? [...new Set(data.autoFuse.filter(r => Number.isInteger(r) && r >= 0 && r <= 4))].sort() : [];
   const r = data.retune;
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
@@ -305,6 +311,16 @@ function cleanExped(e) {
   d.boost = !!e.boost;
   d.runs = Math.floor(num(e.runs));
   d.traded = Math.floor(num(e.traded));
+  return d;
+}
+
+// Firmware: known patches only, whole levels up to each patch's max, keystone picks 0 or 1.
+function cleanFw(f) {
+  const d = newFw();
+  if (!f || typeof f !== 'object') return d;
+  for (const [id, l] of Object.entries(f.lv || {})) if (FIRMWARE[id] && Number.isFinite(+l) && +l >= 1) d.lv[id] = Math.min(FIRMWARE[id].max || 1, Math.floor(+l));
+  for (const [id, o] of Object.entries(f.key || {})) if (FIRMWARE[id] && FIRMWARE[id].kind === 'key' && (o === 0 || o === 1)) d.key[id] = o;
+  d.seen = Math.max(0, Math.floor(+f.seen || 0));
   return d;
 }
 

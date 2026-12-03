@@ -36,7 +36,8 @@ export const TRAVEL_TIME = 0.7;          // pause between enemies (the drone "fl
 export const BOSS_TIME = 30;             // seconds to kill a boss before it escapes
 export const WALL_FAILS = 3;             // failed attempts at one stage before we call it a wall
 export const BOSS_RESPAWN = 3;           // pause before a farmed boss comes back
-export const LOADOUT_COUNT = 3;
+export const LOADOUT_BASE = 3;           // gear sets you start with
+export const LOADOUT_COUNT = 4;          // kept in every save; Firmware's Spare Rack shows the fourth (loadoutSlots)
 export const LOADOUT_TRIGGERS = {
   never:  { name: 'Manual only',   icon: '' },
   normal: { name: 'Normal stages', icon: '⚔️' },
@@ -504,7 +505,7 @@ export const packCost = (k, s) => PACKS[k].kills * killScrap(s.maxLvl);
 // The Comms Tower comes back online with the Chapter 1 finale and opens the Expedition Bay. It ships dark
 // with Chapter 2. The Crawler is a tracked salvage hauler (not a fighter, no gear): send it on timed runs
 // to a cleared zone for that zone's material. Signal contacts trade spare things for materials. Materials
-// pay for the Crawler's modules now and the Upgrade Tree later (C2.2). Bosses and elites of a cleared zone
+// pay for the Crawler's modules and Firmware patches (C2.2). Bosses and elites of a cleared zone
 // rarely drop their zone's material too.
 export const EXPED_ZONE = CHAPTERS[0].zones[1];   // The Meltdown
 export const expedOpen = s => CH2_LIVE && (s.mastery[EXPED_ZONE] || 0) > 0;
@@ -529,7 +530,7 @@ export const RUN_LENGTHS = [
   { id: 'long', name: 'Long', t: 8 * 3600 },
 ];
 export const runLength = id => RUN_LENGTHS.find(r => r.id === id);
-export const HAUL_RATE = 10;                        // material per hour of run, before modules and tools
+export const HAUL_RATE = 60;                        // material per hour of run, before modules and tools
 export const routePlating = z => Math.floor(z / 2); // Plating a route needs; each level short halves the haul
 export const PLATING_SPARE = 0.1;                   // +10% haul per Plating level above what the route needs
 export const routeFactor = (z, plating) => {
@@ -582,6 +583,106 @@ export const tradeScrap = s => 2 * killScrap(Math.max(10, Math.floor((s.maxLvl -
 // Bosses and elites of a cleared zone rarely drop its material.
 export const MAT_DROP = { elite: 0.01, boss: 0.005 };
 export const MAT_DROP_N = [2, 4];
+
+// ---- Firmware (plan C2.2): Scrappy's own upgrade tree ----
+// Permanent upgrades on the drone itself (not its parts), paid with scrap and expedition materials. Each
+// node is a patch, each ring a version. The Archivist (zone 7) holds SD-7's old firmware: beating it
+// installs v1.0, and each later Chapter 2 boss opens the next ring. A ring's hazard patch is paid with the
+// material of the zone that opened it, and protects against the next zone's hazard (C2.3).
+// Kinds: 'stat' tracks (levels, a % on Max HP / Attack / Regen like achievements, points on the
+// percentage stats) · 'hazard' and 'qol' (one-off) · 'key' keystones (install once, then pick one of two
+// options and swap for free). Nothing is refunded: stat tracks and one-offs are permanent.
+export const FW_ZONE = 6;   // The Archivist
+export const FW_RINGS = [
+  { v: '1.0', zone: 6 },
+  { v: '2.0', zone: 7 },
+  { v: '3.0', zone: 8 },
+  { v: '4.0', zone: 9 },
+].filter(r => r.zone < ZONES.length);
+export const fwOpen = s => FW_ZONE < ZONES.length && (s.mastery[FW_ZONE] || 0) > 0;
+export const ringOpen = (s, i) => !!FW_RINGS[i] && (s.mastery[FW_RINGS[i].zone] || 0) > 0;
+const track = (ring, name, icon, stat, per, max, mats, text) => ({ ring, kind: 'stat', name, icon, stat, per, max, mats, text });
+export const FIRMWARE = {
+  // v1.0 — The Archivist. Its tracks take Chapter 1 materials too, so the old Crawler routes stay worth running.
+  atk1: track(0, 'Combat Routines', '⚔️', 'atk', 8, 10, ['shards', 'cryo'], 'Better targeting code: every hit lands harder.'),
+  hp1: track(0, 'Chassis Integrity', '❤️', 'hp', 8, 10, ['cells', 'rubber'], 'Stress maps for every weld on the frame.'),
+  scrap1: track(0, 'Salvage Heuristics', '🔩', 'scrap', 5, 5, ['copper', 'coolant'], 'Knows which bolts are worth keeping.'),
+  key1: { ring: 0, kind: 'key', name: 'Combat Core', icon: '🔑', mats: ['cryo'], n: 10, text: 'A spare socket on the main board. Pick a module; swap it any time.',
+    opts: [{ name: 'Overclocked Servos', icon: '⚙️', bonus: { spd: 20 } }, { name: 'Targeting Array', icon: '🎯', perks: { critDmg: 50 } }] },
+  uplink: { ring: 0, kind: 'qol', name: 'Long-Range Uplink', icon: '📡', mats: ['rareEarth', 'cryo'], n: 10, offline: 4 * 3600,
+    text: 'Scrappy keeps salvaging for longer while you are away.' },
+  spores: { ring: 0, kind: 'hazard', name: 'Spore Seals', icon: '🍄', zone: 7, mats: ['cryo'], n: 15,
+    text: 'Gaskets against the Overgrown Citadel\'s spores.' },
+  // v2.0 — Mother Thorn.
+  spd2: track(1, 'Servo Tuning', '⏱️', 'spd', 3, 10, ['resin', 'rubber'], 'Joints oiled, timings tightened.'),
+  regen2: track(1, 'Self-Repair', '➕', 'regen', 10, 10, ['resin', 'coolant'], 'Nanite paste in every seam.'),
+  crit2: track(1, 'Target Lock', '🎯', 'crit', 1, 10, ['resin', 'shards'], 'Finds the weak bolt and waits for it.'),
+  key2: { ring: 1, kind: 'key', name: 'Frame Mode', icon: '🔑', mats: ['resin'], n: 10, text: 'How Scrappy carries its weight. Swap any time.',
+    opts: [{ name: 'Glass Frame', icon: '🗡️', bonus: { atk: 25, hp: -20 } }, { name: 'Bulkhead', icon: '🛡️', bonus: { hp: 25, atk: -15 }, perks: { dmgTaken: 10 } }] },
+  rack: { ring: 1, kind: 'qol', name: 'Spare Rack', icon: '🗃️', mats: ['copper', 'resin'], n: 10, loadouts: 1,
+    text: 'Room in memory for a fourth gear set.' },
+  ground: { ring: 1, kind: 'hazard', name: 'Grounding', icon: '⚡', zone: 8, mats: ['resin'], n: 15,
+    text: 'Bleeds off the Storm Array\'s static before it fries a board.' },
+  // v3.0 — The Broadcaster.
+  atk3: track(2, 'Combat Routines II', '⚔️', 'atk', 8, 10, ['caps', 'cryo'], 'Patch notes: hits harder. Again.'),
+  hp3: track(2, 'Chassis Integrity II', '❤️', 'hp', 8, 10, ['caps', 'resin'], 'Reinforced where the last fight bent it.'),
+  find3: track(2, 'Deep Scan', '🔍', 'find', 5, 5, ['caps', 'rareEarth'], 'Spots the good parts under the junk.'),
+  key3: { ring: 2, kind: 'key', name: 'Damage Profile', icon: '🔑', mats: ['caps'], n: 10, text: 'Tune the arm drivers. Swap any time.',
+    opts: [{ name: 'Specialist', icon: '💥', perks: { weakDmg: 30 } }, { name: 'Generalist', icon: '🔧', perks: { resistUp: 50 } }] },
+  seals: { ring: 2, kind: 'hazard', name: 'Pressure Seals', icon: '🫧', zone: 9, mats: ['caps'], n: 15,
+    text: 'Keeps the air in (and the vacuum out) on the Orbital Elevator.' },
+  // v4.0 — Skyhook Sentinel: a lead-in to Chapter 3.
+  atk4: track(3, 'Combat Routines III', '⚔️', 'atk', 8, 10, ['cable', 'caps'], 'Written by SD-1. Scrappy is not sure how it feels about that.'),
+  hp4: track(3, 'Chassis Integrity III', '❤️', 'hp', 8, 10, ['cable', 'resin'], 'Station-grade alloy maps.'),
+  key4: { ring: 3, kind: 'key', name: 'Hunter Protocol', icon: '🔑', mats: ['cable'], n: 10, text: 'For the big ones. Swap any time.',
+    opts: [{ name: 'Boss Hunter', icon: '👑', perks: { bossDmg: 25 } }, { name: 'Long Fuse', icon: '⏱️', perks: { bossTime: 8 } }] },
+};
+for (const k in FIRMWARE) FIRMWARE[k].id = k;
+export const PATCHES = Object.keys(FIRMWARE).filter(k => FW_RINGS[FIRMWARE[k].ring] && FIRMWARE[k].mats.every(m => MAT[m]));
+export const patchMax = id => FIRMWARE[id].max || 1;
+// Level l of a patch costs scrap (a few kills of the ring's boss, rising per level: the big Chapter 2 sink
+// now that the buildings are maxed) and a little material (stat tracks FW_MAT + l of each; one-offs a
+// fixed amount).
+export const FW_SCRAP = { stat: 1.5, key: 3, qol: 2, hazard: 3 };
+export const FW_GROW = 1.4;
+export const FW_MAT = 2;
+export function patchCost(id, l) {
+  const P = FIRMWARE[id], z = FW_RINGS[P.ring].zone;
+  const n = P.kind === 'stat' ? FW_MAT + l : P.n;
+  return { scrap: FW_SCRAP[P.kind] * killScrap((z + 1) * 10, true) * Math.pow(FW_GROW, l - 1), mats: P.mats.map(mat => ({ mat, n })) };
+}
+// What a patch does at level l, in words.
+export function patchEffect(id, l = 1) {
+  const P = FIRMWARE[id];
+  if (P.kind === 'stat') return `+${P.per * l}% ${STAT_INFO[P.stat].icon} ${STAT_INFO[P.stat].name}`;
+  if (P.kind === 'hazard') return `Protects against the hazard in ${ZONES[P.zone].icon} ${ZONES[P.zone].name}`;
+  if (P.offline) return `Offline salvaging lasts <b>${(OFFLINE_CAP + P.offline) / 3600} h</b> instead of ${OFFLINE_CAP / 3600} h`;
+  if (P.loadouts) return `<b>+${P.loadouts}</b> gear set`;
+  return '';
+}
+export const keyOptText = o => [
+  ...Object.entries(o.bonus || {}).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}`),
+  ...Object.entries(o.perks || {}).map(([k, v]) => PERKS[k].text(v)),
+].join(' · ');
+// Stat → bonus from the patches installed (like achBonus), and the keystones' perks.
+export function fwBonus(s) {
+  const b = {}, perks = {}, fw = s.fw;
+  if (!fw) return { b, perks };
+  for (const id of PATCHES) {
+    const P = FIRMWARE[id], l = fw.lv[id] || 0;
+    if (!l) continue;
+    if (P.kind === 'stat') b[P.stat] = (b[P.stat] || 0) + P.per * l;
+    if (P.kind === 'key') {
+      const o = P.opts[fw.key[id] || 0];
+      for (const k in o.bonus || {}) b[k] = (b[k] || 0) + o.bonus[k];
+      for (const k in o.perks || {}) perks[k] = (perks[k] || 0) + o.perks[k];
+    }
+  }
+  return { b, perks };
+}
+export const offlineCap = s => OFFLINE_CAP + PATCHES.filter(id => FIRMWARE[id].offline && s.fw && s.fw.lv[id]).reduce((a, id) => a + FIRMWARE[id].offline, 0);
+export const loadoutSlots = s => LOADOUT_BASE + PATCHES.filter(id => FIRMWARE[id].loadouts && s.fw && s.fw.lv[id]).reduce((a, id) => a + FIRMWARE[id].loadouts, 0);
+export const hasPatch = (s, id) => !!(s.fw && s.fw.lv[id]);
 // The cross odds of this plant's harvest at Hydroponics level l.
 export const crossOdds = (t, l) => mutChance(l) + (t && t.pollen ? POLLEN_PACK : 0);
 
@@ -702,6 +803,7 @@ export const PERKS = {
   weakDmg:  { icon: '💥', text: v => `+${v}% damage when hitting a weakness` },
   bossTime: { icon: '⏱️', text: v => `Bosses take ${v}s longer to escape` },
   dmgTaken: { icon: '🛡️', text: v => `Take ${v}% less damage` },
+  resistUp: { icon: '🔧', text: v => `Resisted hits lose ${v}% less damage` },
 };
 // Two named parts per zone boss. Signature arms keep a fixed damage type of their own; from the Dead
 // Mall on it isn't the next boss's weakness (plan 6.6), so a signature player retunes it at the Workshop.
@@ -992,6 +1094,7 @@ export const STORY = [
     'Evacuee transfer: 1,140 from Westgate Mall, 9,862 in total. All boarded the elevator in 412 cars.',
     'One more file, flagged urgent: <i>DECOMMISSION ORDER — SD-7 — REASON: [REDACTED] — STATUS: NOT CARRIED OUT</i>.',
     'Signed: Salvage Ops. The same people who are calling Scrappy home.',
+    'Filed next to it, still frozen: <b>SD-7 FIRMWARE IMAGE v1.0</b>, the factory build. Scrappy loads it. Old code, but it remembers how to grow.',
   ]),
   bossLog(7, 'Mother Thorn // Conservatory caretaker', [
     'The Citadel was the city\'s botanical garden. Mother Thorn kept it alive alone, and kept everything else out.',

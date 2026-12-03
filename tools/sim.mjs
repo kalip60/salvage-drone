@@ -2,7 +2,7 @@
 // Headless balance simulator. Runs the real game simulation (src/sim.js) with a bot player.
 //
 //   node tools/sim.mjs [--hours 48] [--seed 1] [--policy active|idle|returning|all]
-//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro] [--no-exped]
+//                      [--report 60] [--csv out.csv] [--quiet] [--no-outpost] [--no-hydro] [--no-exped] [--no-fw]
 //                      [--seeds 1-8]   several seeds → one summary table (median and range)
 //                      [--bot optimiser|sig|casual|all] [--no-power] [--knockouts (with --seeds)]
 //                      [--bal '{"xpGrowth":1.25}']   override data.js BAL tuning knobs for a sweep
@@ -45,6 +45,7 @@ import {
   outpostOpen, reforgeCap, reforgeCost, hydroOpen, SEEDS, GRAFT_SAP, graftable, canCross, hybridOf, isHybrid,
   troughNB, plantProgress, rescaleStats, killScrap, ROLLER_FIRST, ROLLER_EVERY, ROLLER_TIME, ROLLER_GOLD,
   EVENT_FIRST, EVENT_EVERY, EVENT_WARN, eventOf, RUSH, expedOpen, routeFactor, moduleCost, MODULES, MODULE_MAX, MAT,
+  fwOpen, FIRMWARE, PATCHES, patchCost, patchMax,
 } from '../src/data.js';
 import { state, setState, newState } from '../src/state.js';
 import * as sim from '../src/sim.js';
@@ -63,6 +64,7 @@ const RETRY = +(args.retry || 600);      // --retry s: while farming at a gate, 
 const OUTPOST = !args['no-outpost'];   // --no-outpost: the bot ignores the Outpost (pre-4.4 behaviour)
 const HYDRO = !args['no-hydro'];       // --no-hydro: the bot ignores the greenhouse and grafts (pre-5.5 behaviour)
 const EXPED = !args['no-exped'];       // --no-exped: the bot never sends the Crawler (pre-C2.1 behaviour)
+const FIRMWARE_ON = !args['no-fw'];    // --no-fw: the bot never installs Firmware patches (pre-C2.2 behaviour)
 const TAPS = args.taps != null ? +args.taps : null;
 const RUSHES = TAPS != null && !args['no-rush'];
 if (args.rushpay != null) RUSH.pay = +args.rushpay;
@@ -351,18 +353,61 @@ function spendStep(t, frontier) {
 }
 
 // Expeditions (plan C2.1): buy every module it can afford (Plating first), then send the Crawler for the
-// material the cheapest next module is shortest of, on a route it can run at full haul (else the
-// furthest such route). Drill + Cutter. `len`: 'mid' while online, 'long' before going offline.
-function expedStep(len = 'mid') {
+// material it is shortest of for its next module levels and Firmware patches (a route the Crawler is too
+// light for still brings back part of a haul); with nothing wanted, the furthest full-haul route. Drill +
+// Cutter. `len`: 'short' while online (an active player checks back often), 'long' before going offline.
+function expedStep(len = 'short') {
   if (!EXPED || !expedOpen(state)) return;
   const e = state.exped;
   for (const m of ['plating', 'cargo', 'treads', 'scanner']) while (sim.upgradeModule(m)) run.modules++;
   if (e.run) return;
   const full = ZONES.map((_, z) => z).filter(z => sim.routeOpen(z) && routeFactor(z, e.mods.plating) >= 1);
   if (!full.length) return;
-  const wants = Object.keys(MODULES).filter(m => e.mods[m] < MODULE_MAX).map(m => moduleCost(m, e.mods[m] + 1))
-    .filter(c => full.includes(MAT[c.mat].zone)).sort((a, b) => (e.mats[a.mat] || 0) / a.n - (e.mats[b.mat] || 0) / b.n);
+  const wants = [...Object.keys(MODULES).filter(m => e.mods[m] < MODULE_MAX).map(m => moduleCost(m, e.mods[m] + 1)), ...fwWants()]
+    .filter(c => sim.routeOpen(MAT[c.mat].zone)).map(c => ({ ...c, k: ((e.mats[c.mat] || 0) + 1) / c.n / Math.min(1, routeFactor(MAT[c.mat].zone, e.mods.plating)) }))
+    .sort((a, b) => a.k - b.k);
   sim.sendCrawler(wants.length ? MAT[wants[0].mat].zone : full[full.length - 1], len, ['drill', 'cutter']);
+}
+
+// Firmware (plan C2.2): hazard patches first, then the patch that makes the next gate easiest per scrap (the
+// cheapest when none helps, e.g. Scrap Gain); each installed keystone gets the option that makes the gate
+// easiest. fwWants: the materials of the patches it's saving for
+// (every hazard patch, and the cheapest next level of each other patch), for the Crawler's route.
+const nextPatches = () => PATCHES.filter(id => !['locked', 'max'].includes(sim.patchBlock(id)));
+function fwWants() {
+  if (!FIRMWARE_ON || !fwOpen(state)) return [];
+  return nextPatches().flatMap(id => patchCost(id, sim.patchLevel(id) + 1).mats);
+}
+function firmwareStep(frontier) {
+  if (!FIRMWARE_ON || !fwOpen(state)) return;
+  const gate = zoneOf(frontier) * 10 + 10, hardNow = () => hardness(gate, sim.calcStats(bestGear(gate)));
+  const scrapCost = id => patchCost(id, sim.patchLevel(id) + 1).scrap;
+  // How much easier the gate gets with one more level of this patch (tried on the real state, then undone).
+  const gain = (id, h0) => {
+    const fw = state.fw, l = fw.lv[id], k = fw.key[id];
+    fw.lv[id] = (l || 0) + 1;
+    if (FIRMWARE[id].kind === 'key') fw.key[id] = k ?? 0;
+    const h = hardNow();
+    if (l) fw.lv[id] = l; else delete fw.lv[id];
+    if (k == null) delete fw.key[id];
+    return Math.max(0, h0 - h);
+  };
+  for (let n = 0; n < 100; n++) {
+    // Only patches it has the materials for; among those, a hazard patch first, else the best gain per scrap.
+    // If that one is short of scrap, it saves up.
+    const next = nextPatches().filter(id => sim.patchBlock(id) !== 'mats'), haz = next.filter(id => FIRMWARE[id].kind === 'hazard');
+    const h0 = hardNow(), val = id => gain(id, h0) / scrapCost(id);
+    const id = haz.length ? haz.sort((a, b) => scrapCost(a) - scrapCost(b))[0]
+      : next.sort((a, b) => val(b) - val(a) || scrapCost(a) - scrapCost(b))[0];
+    const s0 = state.scrap;
+    if (!id || !sim.installPatch(id)) break;   // save up for it
+    run.patches++;
+    run.scrapSpent.firmware += s0 - state.scrap;
+  }
+  for (const id of PATCHES.filter(k => FIRMWARE[k].kind === 'key' && sim.patchLevel(k))) {
+    const h = FIRMWARE[id].opts.map((_, o) => { state.fw.key[id] = o; return hardness(gate, sim.calcStats(bestGear(gate))); });
+    state.fw.key[id] = h[1] < h[0] ? 1 : 0;
+  }
 }
 
 function botCheck(t) {
@@ -397,6 +442,7 @@ function botCheck(t) {
   outpostStep();
   greenhouseStep(bossLvl);
   expedStep();
+  firmwareStep(frontier);
 
   if (BOT.smartUp) { spendStep(t, frontier); } else for (;;) {
     // Casual: upgrades cheapest first while one costs ≤ its share of scrap.
@@ -477,7 +523,7 @@ function simulate(policyName, seed = SEED) {
   sim.giveStarterKit();
   sim.resetRuntime();
   sim.spawn();
-  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, modules: 0, crawlerRuns: 0, mats: { crawler: 0, drops: 0 }, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, income: { kills: 0, rollers: 0, rush: 0 }, killLog: [], rush: [], rollers: 0, rollerParts: 0, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
+  run = { retunes: 0, retuneHits: 0, reforges: 0, builds: 0, scrapSpent: { upgrade: 0, retune: 0, reforge: 0, build: 0, hydro: 0, firmware: 0 }, plants: 0, harvests: 0, hybrids: 0, grafts: 0, graftLog: [], stuckUps: 0, stuckGates: 0, modules: 0, patches: 0, crawlerRuns: 0, mats: { crawler: 0, drops: 0 }, origin: {}, escapes: 0, sigs: 0, finished: false, lastRetry: -Infinity, income: { kills: 0, rollers: 0, rush: 0 }, killLog: [], rush: [], rollers: 0, rollerParts: 0, rows: [], milestones: {}, walls: [], gates: [], gate: null, farmT: null };
 
   const end = HOURS * 3600;
   let t = 0, nextCheck = 0, nextReport = 0, lastMax = state.maxLvl, lastProgressT = 0;
@@ -551,7 +597,7 @@ function simulate(policyName, seed = SEED) {
   const eq = Object.values(state.equipped).filter(Boolean);
   const drone = { level: state.level, up: Math.round(eq.reduce((n, it) => n + it.up, 0) / (eq.length || 1)), sigs: eq.filter(it => it.sig).length };
   return { policy: botNames.length > 1 ? `${botName}/${policyName}` : policyName, t, ...run, fused: state.workshop.fused, donors: state.workshop.donors || 0,
-    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone, ach: state.ach.got.length, mods: { ...state.exped.mods } };
+    outpost: { ...state.outpost }, found: state.hydro.found.length, end: drone, ach: state.ach.got.length, mods: { ...state.exped.mods }, fw: { ...state.fw.lv } };
 }
 
 // ---------------- Report ----------------
@@ -644,6 +690,7 @@ if (args.seeds) {
     if (HYDRO) console.log(`  grafts made: ${Object.entries(gl).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none'}`);
     if (TAPS != null) console.log(tapsLine(rs));
     if (EXPED && rs.some(r => r.crawlerRuns)) console.log(`  expeditions per run: ${med(rs.map(r => r.crawlerRuns))} Crawler runs · materials ${med(rs.map(r => r.mats.crawler))} from the Crawler + ${med(rs.map(r => r.mats.drops))} dropped · ${med(rs.map(r => r.modules))} module levels (${Object.keys(MODULES).map(m => `${m[0].toUpperCase()}${med(rs.map(r => r.mods[m]))}`).join(' ')})`);
+    if (FIRMWARE_ON && rs.some(r => r.patches)) console.log(`  firmware per run: ${med(rs.map(r => r.patches))} patch levels · ${PATCHES.map(id => [id, med(rs.map(r => r.fw[id] || 0))]).filter(([, l]) => l).map(([id, l]) => `${id} ${l}${patchMax(id) > 1 ? '' : '✓'}`).join(' · ')}`);
     console.log(`  scrap spent: ${Object.entries(sp).map(([k, v]) => `${k} ${(v / all * 100).toFixed(1)}%`).join(' ')}`);
     (medRun[p] ||= {})[bn] = med(rs.map(r => (r.finished ? r.t : HOURS * 3600)));
     (notDone[p] ||= {})[bn] = rs.length - done.length;

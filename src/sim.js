@@ -15,6 +15,7 @@ import {
   VAULT_ZONE, VAULT_SEEDS, PACKS, packCost, GROW_PACK, achBonus, CHAPTERS, chapterOf, isFinale,
   EXPED_ZONE, expedOpen, MATERIALS, MAT, runLength, routeFactor, treadsTime, cargoMult, scannerMult, toolSockets, MODULES, MODULE_MAX,
   moduleCost, TOOLS, DRILL_BONUS, CACHE_MIN_R, CACHE_PRECURSOR, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
+  FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, fwBonus, ringOpen, offlineCap, loadoutSlots,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
@@ -143,11 +144,14 @@ export function calcStats(equipped = state.equipped, level = state.level) {
   }
   s.scrap += bookScrap(state);
   // Achievements: a % of Max HP, Attack and Regen; points on the stats that already are percentages.
-  const ach = achBonus(state);
-  for (const k of ['crit', 'find', 'scrap', 'xp', 'spd']) s[k] += ach[k] || 0;
-  s.regen *= 1 + (ach.regen || 0) / 100;
-  s.hp *= 1 + ((perks.hpPct || 0) + (ach.hp || 0)) / 100;
-  s.atk *= 1 + ((perks.atkPct || 0) + (ach.atk || 0)) / 100;
+  // Firmware (plan C2.2) works the same way, as its own multiplier, and its keystones add perks.
+  const ach = achBonus(state), fw = fwBonus(state);
+  for (const k in fw.perks) perks[k] = (perks[k] || 0) + fw.perks[k];
+  for (const k of ['crit', 'find', 'scrap', 'xp', 'spd']) s[k] += (ach[k] || 0) + (fw.b[k] || 0);
+  const fwMult = k => Math.max(0.1, 1 + (fw.b[k] || 0) / 100);
+  s.regen *= (1 + (ach.regen || 0) / 100) * fwMult('regen');
+  s.hp *= (1 + ((perks.hpPct || 0) + (ach.hp || 0)) / 100) * fwMult('hp');
+  s.atk *= (1 + ((perks.atkPct || 0) + (ach.atk || 0)) / 100) * fwMult('atk');
   s.perks = perks;
   s.crit = Math.min(s.crit, 75);
   s.dmgType = equipped.arm ? equipped.arm.dmg : 'kinetic';
@@ -184,7 +188,7 @@ export function hitDamage(s, e) {
   let mult = 1, tag = '';
   const p = s.perks || {};
   if (s.dmgType === e.weak) { mult = BAL.weakMult * (1 + (p.weakDmg || 0) / 100); tag = 'weak'; }
-  else if (s.dmgType === e.resist) { mult = 0.6; tag = 'resist'; }
+  else if (s.dmgType === e.resist) { mult = 0.6 + 0.4 * Math.min(100, p.resistUp || 0) / 100; tag = 'resist'; }
   // Armoured bosses (plan 6.6): only their weakness gets through properly.
   if (e.armor && s.dmgType !== e.weak) { mult *= BAL.armor; tag = 'resist'; }
   if (e.boss && p.bossDmg) mult *= 1 + p.bossDmg / 100;
@@ -341,6 +345,8 @@ function onKill(s, e) {
       expedInit();
       log('📡 The <b>Comms Tower</b> is back online: the 🚚 <b>Expedition Bay</b> is open at the Outpost. Send the Crawler out for materials.', 'big');
     }
+    const ring = FW_RINGS.findIndex(r => r.zone === z);
+    if (first && ring >= 0) fwRingOpened(ring);
     if (first && isFinale(z)) {
       // A chapter's finale boss: the next chapter (if this build has it) opens with its first log.
       if (z < ZONES.length - 1) unlockStory('signal');
@@ -1066,6 +1072,51 @@ export function expedTick(dt) {
   for (const c of Object.keys(e.trades)) if ((e.trades[c].left -= dt) <= 0) out.trades.push(tradeBack(c));
   return out.runs.length || out.trades.length ? out : null;
 }
+// ============================================================
+//  Firmware (plan C2.2): patches on the drone itself
+// ============================================================
+const FW = () => state.fw;
+export const patchLevel = id => FW().lv[id] || 0;
+function fwRingOpened(i) {
+  const R = FW_RINGS[i];
+  if (i === 0) log(`💾 <b>Firmware v${R.v} installed.</b> Tap Scrappy (or 💾 Firmware in the sidebar) to patch the drone with scrap and materials.`, 'big');
+  else log(`💾 <b>Firmware v${R.v}</b>: a new ring of patches is open.`, 'big');
+  emit('firmware', i);
+}
+// Why a patch can't be installed right now: 'locked' (its ring isn't open), 'max', 'mats', 'scrap'; null = it can.
+export function patchBlock(id) {
+  const P = FIRMWARE[id];
+  if (!P || !PATCHES.includes(id) || !ringOpen(state, P.ring)) return 'locked';
+  const l = patchLevel(id);
+  if (l >= patchMax(id)) return 'max';
+  const c = patchCost(id, l + 1);
+  if (c.mats.some(m => (EX().mats[m.mat] || 0) < m.n)) return 'mats';
+  if (state.scrap < c.scrap) return 'scrap';
+  return null;
+}
+export function installPatch(id) {
+  if (patchBlock(id)) return false;
+  const P = FIRMWARE[id], l = patchLevel(id) + 1, c = patchCost(id, l);
+  spend('firmware', c.scrap);
+  for (const m of c.mats) takeMat(m.mat, m.n);
+  FW().lv[id] = l;
+  if (P.kind === 'key' && FW().key[id] == null) FW().key[id] = 0;
+  clampHp();
+  log(`💾 Patch installed: ${P.icon} <b>${P.name}</b>${patchMax(id) > 1 ? ` level ${l}` : ''}.`);
+  emit('patch', id, l);
+  return true;
+}
+// Keystones: pick one of the two options; free to swap once installed.
+export function pickKey(id, o) {
+  const P = FIRMWARE[id];
+  if (!P || P.kind !== 'key' || !patchLevel(id) || !P.opts[o] || FW().key[id] === o) return false;
+  FW().key[id] = o;
+  clampHp();
+  log(`💾 ${P.name}: switched to ${P.opts[o].icon} <b>${P.opts[o].name}</b>.`);
+  emit('patch', id, 1);
+  return true;
+}
+
 // ---- Crawler modules: scrap + one material per level ----
 export function canUpgradeModule(m) {
   const l = EX().mods[m];
@@ -1231,7 +1282,7 @@ export function clearLoadout(i) {
 // tweaks to the active set are respected until the next stage type.
 function autoSwitchLoadout() {
   const want = stageOf(state.lvl) === 10 ? 'boss' : 'normal';
-  const i = state.loadouts.findIndex((l, j) => l.trigger === want && !loadoutEmpty(j));
+  const i = state.loadouts.findIndex((l, j) => j < loadoutSlots(state) && l.trigger === want && !loadoutEmpty(j));
   if (i >= 0 && i !== state.activeLoadout) applyLoadout(i);
 }
 
@@ -1255,7 +1306,7 @@ export function offlineProgress(now = Date.now()) {
   const hydro = ripePlants() ? { ripe: ripePlants() } : null;
   // The Crawler and the trades too (plan C2.1).
   const exped = expedTick(Math.max(0, (now - state.lastSave) / 1000));
-  const elapsed = Math.min(OFFLINE_CAP, (now - state.lastSave) / 1000);
+  const elapsed = Math.min(offlineCap(state), (now - state.lastSave) / 1000);
   // No fighting to report: still say what the Crawler and the contacts brought back.
   const quiet = () => (exped ? { elapsed, quiet: true, kills: 0, scrap: 0, levels: 0, found: 0, kept: 0, built, hydro, exped } : null);
   if (elapsed < 60) return quiet();

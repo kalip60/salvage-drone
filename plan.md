@@ -1150,8 +1150,8 @@ MODULES, TOOLS, CONTACTS, RUN_LENGTHS), logic in `sim.js` (Expeditions section),
   "Coming in Chapter 2" otherwise. The first two contacts (Mail-Sorter Bot, Forklift Caravan) come with it.
 - **One material per zone:** Copper, Coolant, Rare Earth, Data Shards, Fuel Cells, Tread Rubber, Cryo Gel,
   Spore Resin, Capacitors, Carbon Cable.
-- **Runs:** Short 20 min · Medium 2 h · Long 8 h, to any zone whose boss is beaten. **10 material per hour**
-  before modules; Drill +50%. A route needs **Plating ⌊zone/2⌋**: each level short halves the haul and the
+- **Runs:** Short 20 min · Medium 2 h · Long 8 h, to any zone whose boss is beaten. **60 material per hour**
+  (10 at first; raised in C2.2 to pay for Firmware) before modules; Drill +50%. A route needs **Plating ⌊zone/2⌋**: each level short halves the haul and the
   extras, each level over adds +10%. The haul is rolled when it's back, with the modules it left with.
   Runs and trades count down online and offline (real time, uncapped); the haul unloads itself.
 - **Modules** (levels 0–5, instant): Treads −8% run time/level · Plating (routes) · Scanner ×1.25 extras/level,
@@ -1171,8 +1171,9 @@ MODULES, TOOLS, CONTACTS, RUN_LENGTHS), logic in `sim.js` (Expeditions section),
   warning) or the run (the Crawler driving out and back along a dotted route), and the contact cards.
   Welcome-back lists runs, trades and dropped materials (and shows even when Scrappy couldn't fight).
   Scrappy's `crawler` mood when it's back. Statistics: runs, trades, contacts.
-- **Sim:** the bot buys every module it can (Plating first) and sends Medium runs (Long before an offline
-  gap) with Drill + Cutter for the material its cheapest next module is shortest of. `--no-exped` turns it off.
+- **Sim:** the bot buys every module it can (Plating first) and sends Short runs while active (Long before an
+  offline gap; Medium at first, changed in C2.2) with Drill + Cutter for the material it is shortest of for its
+  next modules and Firmware patches, on a partial-haul route if need be. `--no-exped` turns it off.
 
 **Measured (seeds 1–4, `--ch2`, active):** full run 10h 4m vs 10h 29m without expeditions (seed noise:
 materials buy no power until C2.2). Per run: 3 Crawler runs, 96 materials from the Crawler + 56 dropped,
@@ -1202,7 +1203,7 @@ vehicle, not a fighter, and it doesn't take gear.
 - **Yield scales with the route's difficulty and the Crawler's modules,** so time sets the pace but
   strength sets the amount (principle 6). A route that's too hard for it gives a partial haul and never
   loses anything (principle 4).
-- One Crawler at the start; a second one from a Firmware patch.
+- One Crawler at the start; a second one from a Firmware patch (later, see C2.2 open).
 - Maybe later: a choice card on some returns ("take 40 Copper, or crack the cache for a blueprint?").
 
 **Signal contacts (the side channel).** The Comms Tower picks up other surviving machines (a forklift
@@ -1217,12 +1218,60 @@ material, like seeds do. It's a small trickle so active players are never fully 
 Crawler stays the main source.
 
 **Open:**
-- Bay module and tool numbers, run lengths and yields: retune with the sim once C2.2 gives materials a
-  use (the bot has a Crawler policy now).
+- ~~Yields: retune once C2.2 gives materials a use~~ → haul ×6 in C2.2. Module and tool numbers, and run
+  lengths, are unchanged.
 
-### C2.2 Firmware (Scrappy's upgrade tree)
+### C2.2 Firmware (Scrappy's upgrade tree) ✅ (shipped dark with Chapter 2; no save bump)
 Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap. Each node is a
 **patch**, each ring is a **version**.
+
+**Shipped:** `state.fw` ({ lv, key, seen }, filled in by `migrate()` → `cleanFw`), data in `data.js`
+(`FIRMWARE`, `FW_RINGS`, `patchCost`, `fwBonus`), logic in `sim.js` (Firmware section: `patchBlock`,
+`installPatch`, `pickKey`), the screen in `render.js` (`showFirmware`).
+- **20 patches** over 4 rings. v1.0: Combat Routines (+8% ⚔️/level ×10, Data Shards + Cryo Gel), Chassis
+  Integrity (+8% ❤️ ×10, Fuel Cells + Tread Rubber), Salvage Heuristics (+5% 🔩 ×5, Copper + Coolant), Combat
+  Core keystone (Overclocked Servos +20% Atk Speed / Targeting Array crits +50%), Long-Range Uplink (offline
+  cap 8 → 12 h), Spore Seals. v2.0: Servo Tuning (+3% ⏱️), Self-Repair (+10% ➕), Target Lock (+1% 🎯),
+  Frame Mode keystone (Glass Frame +25% ⚔️ −20% ❤️ / Bulkhead +25% ❤️ −15% ⚔️, 10% less damage), Spare
+  Rack (a 4th gear set), Grounding. v3.0: Combat Routines II, Chassis Integrity II, Deep Scan (+5% 🔍),
+  Damage Profile keystone (Specialist +30% `weakDmg` / Generalist: new `resistUp` perk, resisted hits
+  ×0.8 instead of ×0.6), Pressure Seals. v4.0: Combat Routines III, Chassis Integrity III, Hunter Protocol
+  keystone (Boss Hunter +25% `bossDmg` / Long Fuse +8 s boss timer).
+- **Stats:** Firmware is its own multiplier on Max HP / Attack / Regen (×(1 + sum/100), never below ×0.1),
+  points on the percentage stats; keystone perks add to the part perks.
+- **Cost:** level l = 1.5 kills' scrap of the ring's boss × 1.4^(l−1) and 2 + l of each of its two materials;
+  keystones 3 kills + 10, utility 2 kills + 10, hazard patches 3 kills + 15 of the ring's material.
+  Materials turned out to be the real limit (see below), so they're kept small; scrap is the sink.
+- **Unlock:** the Archivist's first kill logs "Firmware v1.0 installed" and shows a notice with an Open
+  Firmware button; its boss log gained a line about the factory firmware image. Later rings log a line.
+  Old saves past those bosses just have the rings open (they follow `mastery`).
+- **UI:** 💾 Firmware in the sidebar (hidden until open, ! for a ring not seen yet); tapping Scrappy on the
+  equipment doll (or its 💾 v1.0 chip) opens it. The page: Scrappy in the middle with a ring per version
+  (locked rings show 🔒 nodes and the boss that opens them), nodes marked ready / part-done / maxed with a
+  level arc, and the picked patch's card (now / next, scrap and materials with where to get them, Install;
+  keystone options to pick and swap). The totals sit at the top. One column on phones.
+- **Hazard patches** install and show their zone, but do nothing until C2.3 adds the hazards (the card says so).
+- **Sim:** the bot installs hazard patches first, then the patch that eases the next gate most per scrap, and
+  picks each keystone option by the gate; the Crawler goes for what modules and patches need. `--no-fw`.
+
+**Measured (seeds 1–8, `--ch2`, active):**
+
+| | Chapter 1 | Full run | Chapter 2 | Zones 8–10 (after Firmware) |
+|---|---|---|---|---|
+| Optimiser, no Firmware (`--no-fw`) | 3h23m | 10h33m (7h33m–15h10m) | ~7h10m | ~4h47m |
+| Optimiser | 3h23m | **8h33m** (7h49m–11h13m) | ~5h10m | **~2h27m** |
+| Sig | 3h19m | 8h24m (5h45m–43h15m) | ~5h05m | ~1h44m |
+
+Per run (optimiser): 18 Crawler runs, ~610 materials + 50 dropped, 11 module levels, **23 patch levels**
+(atk1 3, hp1 6, spd2 3, crit2 1, both keystones, Uplink, Spore Seals, Grounding); Firmware takes ~11% of
+scrap. Returning (8 seeds): only 6 Crawler runs and 6 patch levels, still not done in 40 h (as before).
+Tried and dropped: halving the Archivist's HP moved the wall to Mother Thorn (full run 8h53m).
+
+**Open:**
+- Chapter 2 is ~5 h, not 3–4 h: the Highway + Data Vault (before Firmware, ~2h40m) still need their pass.
+- Returning players get few materials (Long runs only): look at Long-run yields or trades for them.
+- Not built yet: a second Crawler, auto-equip and a 6th equipment slot (the QoL ideas below), Firmware art
+  beyond emoji nodes.
 
 **Unlock** *(decided 2026-12-03)*: beating 🗄️ **The Archivist** (zone 7, Chapter 2's second boss).
 The Frozen Data Vault holds SD-7's old firmware next to its decommission order; the Archivist's boss log

@@ -12,6 +12,7 @@ import {
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
+  fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT,
 } from './data.js';
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
@@ -19,7 +20,7 @@ import {
   rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
   ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
-  routeOpen, routeTime, runPreview, canUpgradeModule, tradePrice, tradeGives,
+  routeOpen, routeTime, runPreview, canUpgradeModule, tradePrice, tradeGives, patchLevel, patchBlock,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
 import { outpostMapSVG, buildingSVG, crawlerSVG } from './outpost.js';
@@ -142,13 +143,15 @@ function renderDoll() {
     return `<div class="doll-slot">${tile}<span class="slot-label">${SLOTS[slot].name}</span>${costHTML}</div>`;
   };
   const html = `<div class="doll-col">${slotHTML('sensor')}${slotHTML('arm')}${slotHTML('utility')}</div>
-    <div class="doll-center"><div class="doll-drone">${droneSVG(droneLook(), 'doll')}</div></div>
+    <div class="doll-center">${fwOpen(state)
+      ? `<button class="doll-drone fw-tap" data-action="openFw" title="Firmware: patch Scrappy">${droneSVG(droneLook(), 'doll')}</button><span class="fw-chip" data-action="openFw">💾 v${FW_RINGS[fwVersion()].v}</span>`
+      : `<div class="doll-drone">${droneSVG(droneLook(), 'doll')}</div>`}</div>
     <div class="doll-col">${slotHTML('core')}${slotHTML('chassis')}</div>`;
   setHTML($('doll'), html);
 }
 
 function renderLoadouts() {
-  const html = state.loadouts.map((l, i) => {
+  const html = state.loadouts.slice(0, loadoutSlots(state)).map((l, i) => {
     const empty = loadoutEmpty(i), missing = loadoutMissing(i).length;
     const trig = LOADOUT_TRIGGERS[l.trigger];
     const parts = Object.keys(l.parts).map(k => {
@@ -166,6 +169,7 @@ function renderLoadouts() {
     </div>`;
   }).join('');
   setHTML($('loadouts'), html);
+  $('loadouts').style.setProperty('--sets', loadoutSlots(state));
 }
 
 export const escapeHTML = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -348,8 +352,11 @@ export function renderPanels() {
   renderLogsBadge();
   $('outpostBtn').hidden = !outpostOpen(state);
   $('outpostBadge').hidden = !state.retune;
+  $('fwBtn').hidden = !fwOpen(state);
+  $('fwBadge').hidden = !fwOpen(state) || state.fw.seen >= fwVersion() + 1;
   if (ui.view === 'outpost') refreshOutpost();
   if (ui.view === 'ach') refreshAchievements();
+  if (ui.view === 'fw') refreshFirmware();
   renderBulkSalvage();
 }
 
@@ -770,6 +777,82 @@ function refreshAchievements() {
     </div>
     ${cats}`);
 }
+// ---- Firmware (plan C2.2): its own view in the centre column. Scrappy sits in the middle with one ring
+// of patches per version around it (locked rings show what's coming); the card beside it shows the picked
+// patch: what it does now and next, its cost, and Install. Keystones pick one of two options, free to swap.
+// The rings, the drone and the card are separate blocks, so a scrap tick only redraws what changed.
+const fwVersion = () => Math.max(0, FW_RINGS.map((_, i) => ringOpen(state, i)).lastIndexOf(true));
+const KIND_NAME = { stat: 'Stat track', key: 'Keystone', qol: 'Utility', hazard: 'Hazard protection' };
+export function showFirmware(id) {
+  if (id) ui.fwSel = id;
+  setView('fw');
+  refreshFirmware();
+}
+export function selectPatch(id) { if (PATCHES.includes(id)) ui.fwSel = id; }
+function refreshFirmware() {
+  const fw = state.fw, top = fwVersion();
+  fw.seen = Math.max(fw.seen, top + 1);
+  if (!PATCHES.includes(ui.fwSel)) ui.fwSel = PATCHES.find(id => FIRMWARE[id].ring === top);
+  const body = $('fwBody');
+  if (!body.firstChild) body.innerHTML = '<div class="fw-head" id="fwHead"></div><div class="fw-layout"><div class="fw-rings"><div id="fwRings"></div><div class="fw-drone" id="fwDrone"></div></div><div class="fw-side" id="fwSide"></div></div>';
+  const { b, perks } = fwBonus(state);
+  const total = [...STAT_KEYS.filter(k => b[k]).map(k => `<span class="ach-sum${b[k] < 0 ? ' neg' : ''}">${b[k] > 0 ? '+' : '−'}${Math.abs(b[k])}% ${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span>`),
+    ...Object.entries(perks).map(([k, v]) => `<span class="ach-sum">${PERKS[k].icon} ${PERKS[k].text(v)}</span>`)].join('');
+  const installed = PATCHES.reduce((n, id) => n + patchLevel(id), 0), all = PATCHES.reduce((n, id) => n + patchMax(id), 0);
+  setHTML($('fwHead'), `<div class="ach-title">💾 Firmware <span class="muted">v${FW_RINGS[top].v} · ${installed} / ${all} patch levels</span></div>
+    <p class="muted fw-intro">Patches upgrade Scrappy itself, whatever parts it wears. Pay with 🔩 scrap and materials from the 🚚 Expedition Bay. Each boss of Chapter 2 opens the next ring.</p>
+    <div class="ach-total">${total || '<span class="muted">Nothing installed yet. Pick a patch on the rings.</span>'}</div>`);
+  setHTML($('fwRings'), fwRingsSVG(ui.fwSel));
+  setHTML($('fwDrone'), droneSVG(droneLook(), 'fw'));
+  setHTML($('fwSide'), patchCardHTML(ui.fwSel));
+}
+// The rings: v1.0 innermost. Nodes avoid the bottom of each ring, where its version label sits.
+const FW_R = [92, 132, 172, 212], FW_GAP = 26;
+function fwRingsSVG(sel) {
+  const rings = FW_RINGS.map((R, i) => {
+    const open = ringOpen(state, i), r = FW_R[i], ids = PATCHES.filter(id => FIRMWARE[id].ring === i), n = ids.length;
+    const nodes = ids.map((id, k) => {
+      const a = (90 + FW_GAP + (n > 1 ? k * (360 - 2 * FW_GAP) / (n - 1) : 180)) * Math.PI / 180;
+      const x = 200 + r * Math.cos(a), y = 200 + r * Math.sin(a), P = FIRMWARE[id], l = patchLevel(id), max = patchMax(id);
+      const why = patchBlock(id), st = !open ? 'locked' : why === 'max' ? 'max' : !why ? 'ready' : l ? 'part' : 'short';
+      const arc = max > 1 && l ? `<circle class="fw-arc" r="17" pathLength="100" stroke-dasharray="${l / max * 100} 100" transform="rotate(-90)"/>` : '';
+      const lv = max > 1 && open ? `<text class="fw-lv" y="27">${l}/${max}</text>` : '';
+      return `<g class="fw-node ${st} k-${P.kind}${sel === id ? ' sel' : ''}" data-action="fwSel" data-id="${id}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+        <title>${escapeAttr(P.name)}</title><circle class="fw-nc" r="17"/>${arc}<text class="fw-ni" y="1">${open ? P.icon : '🔒'}</text>${lv}</g>`;
+    }).join('');
+    return `<circle class="fw-ring${open ? ' on' : ''}" cx="200" cy="200" r="${r}"/>
+      <g class="fw-ver${open ? ' on' : ''}" transform="translate(200 ${200 + r})"><rect x="-19" y="-9" width="38" height="18" rx="9"/><text y="1">v${R.v}</text></g>${nodes}`;
+  }).join('');
+  return `<svg class="fw-svg" viewBox="-35 -35 470 470" aria-label="Firmware rings">${rings}</svg>`;
+}
+function patchCardHTML(id) {
+  if (!id) return '';
+  const P = FIRMWARE[id], R = FW_RINGS[P.ring], open = ringOpen(state, P.ring), l = patchLevel(id), max = patchMax(id), Z = ZONES[R.zone];
+  const head = `<div class="fw-card-head"><span class="fw-ci">${P.icon}</span><div><b>${P.name}</b><small>v${R.v} · ${KIND_NAME[P.kind]}</small></div>
+    ${max > 1 ? `<span class="fw-lvl">${l} / ${max}</span>` : l ? '<span class="fw-lvl done">✓ Installed</span>' : ''}</div><p class="fw-flavour">${P.text}</p>`;
+  if (!open) return `<div class="fw-card panel">${head}<p class="fw-lock">🔒 Beat ${Z.boss.icon} <b>${Z.boss.name}</b> to open Firmware v${R.v}.</p></div>`;
+  let what = '';
+  if (P.kind === 'key') {
+    const pick = state.fw.key[id] ?? -1;
+    what = `<div class="fw-opts">${P.opts.map((o, i) => `<button class="fw-opt${l && pick === i ? ' on' : ''}" ${l ? `data-action="fwKey" data-id="${id}" data-o="${i}"` : 'disabled'}>
+      <b>${o.icon} ${o.name}</b><small>${keyOptText(o)}</small>${l && pick === i ? '<span class="fw-on">Active</span>' : ''}</button>`).join('')}</div>
+      <p class="muted fw-note">${l ? 'Swap between them any time, for free.' : 'Install the socket, then pick one. You can swap later for free.'}</p>`;
+  } else if (P.kind === 'stat') what = `<div class="fw-eff"><span class="muted">Now:</span> ${l ? patchEffect(id, l) : 'not installed'}</div>${l < max ? `<div class="fw-eff"><span class="muted">Next:</span> <b>${patchEffect(id, l + 1)}</b></div>` : ''}`;
+  else what = `<div class="fw-eff">${patchEffect(id)}${P.kind === 'hazard' ? ' <span class="muted">(hazards arrive in a later update)</span>' : ''}</div>`;
+  let buy = '';
+  if (l < max) {
+    const c = patchCost(id, l + 1), poor = state.scrap < c.scrap;
+    const mats = c.mats.map(m => {
+      const have = state.exped.mats[m.mat] || 0, M = MAT[m.mat], short = have < m.n;
+      const where = short ? `<small class="bay-bad">${routeOpen(M.zone) ? `Crawler route: ${ZONES[M.zone].icon} ${ZONES[M.zone].name}` : `beat ${ZONES[M.zone].boss.name} first`}</small>` : '';
+      return `<div class="fw-mat${short ? ' short' : ''}"><span>${M.icon} ${M.name}</span><b>${fmt(have)} / ${m.n}</b>${where}</div>`;
+    }).join('');
+    const label = P.kind === 'stat' ? (l ? `⬆️ Upgrade to level ${l + 1}` : '💾 Install level 1') : P.kind === 'key' ? '💾 Install the socket' : '💾 Install';
+    buy = `<div class="fw-cost"><div class="fw-mat${poor ? ' short' : ''}"><span>🔩 Scrap</span><b>${fmt(c.scrap)}</b></div>${mats}</div>
+      <button class="primary wide" data-action="fwInstall" data-id="${id}" ${patchBlock(id) ? 'disabled' : ''}>${label}</button>`;
+  } else if (P.kind !== 'key') buy = '<div class="bay-ok fw-done">✓ Fully installed</div>';
+  return `<div class="fw-card panel">${head}${what}${buy}</div>`;
+}
 // Loot table for one stage: drop chance, what kinds of part, and rarity odds.
 const pct = p => (p >= 0.1 ? (p * 100).toFixed(0) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
 const SLOT_ORDER = ['arm', 'chassis', 'core', 'sensor', 'utility'];
@@ -948,15 +1031,18 @@ function setView(v) {
   if (op) ui.opEnter = true;
   $('outpostView').hidden = !op;
   $('achView').hidden = v !== 'ach';
+  $('fwView').hidden = v !== 'fw';
   $('exploreView').hidden = v !== 'explore';
   $('exploreBtn').classList.toggle('active', v === 'explore');
   $('outpostBtn').classList.toggle('active', op);
   $('achBtn').classList.toggle('active', v === 'ach');
+  $('fwBtn').classList.toggle('active', v === 'fw');
   ui.opKey = null;
   // Phone layout scrolls .app as one page: a new tab starts at its top, not wherever the last one was.
   document.querySelector('.app').scrollTop = 0;
   if (v === 'explore') setHTML($('ribbon'), '<span>🧭</span>Explore');
   if (v === 'ach') { setHTML($('ribbon'), '<span>🏆</span>Achievements'); $('achView').scrollTop = 0; }
+  if (v === 'fw') { setHTML($('ribbon'), '<span>💾</span>Firmware'); $('fwView').scrollTop = 0; }
 }
 export function opPeek(b, x, y) {
   const [title, text] = OP_PEEK[b];

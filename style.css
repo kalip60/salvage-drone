@@ -589,6 +589,7 @@ html.reduce-motion .emu-b.weak.hit { animation: none; }
 .roller {
   position: absolute; left: 0; bottom: calc(9% + 4px); z-index: 7; padding: 0; border: 0; background: none;
   box-shadow: none; border-radius: 0; text-shadow: none;   /* none of the generic button chrome: no frame */
+  transition: none;   /* rollers.js moves it every frame; the button transform transition slid it in from the left */
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   filter: drop-shadow(0 3px 2px #000a);
 }

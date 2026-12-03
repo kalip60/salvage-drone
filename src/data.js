@@ -20,6 +20,7 @@ export const CHANGELOG = [
     '📦 Fixed lag with a big cargo hold full of new parts: a new part\'s shine now sweeps in once and stays as a still gleam, and the green ▲ only bobs while you hover the part.',
     '💀 The tutorial now meets you at the Lawnmower Warlord: when it spawns, the fight pauses to show its weakness and what you need to beat it. Lose the first fight and it suggests sitting back at stage 9 to farm better parts, with a one-click 🔁 Farm button.',
     '💾 Importing a save works again when the string starts with a lowercase "sd1:" (some apps change its case when you paste it).',
+    '🛞 Scrap rollers appear on the right and roll left toward the drone again, instead of first sliding in from the left edge.',
   ] },
 ];
 

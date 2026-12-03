@@ -157,7 +157,7 @@ on('loadout', () => { if (batch) batch.loadout = true; });
 // ---- E.3 More moments -------------------------------------------------------------------------
 // Farming a beaten boss repeats every few seconds, so only frontier fights get the boss moments.
 const farming = e => state.farm === e.lvl;
-on('spawn', e => { if (e.boss && !farming(e)) feel('alarm'); });
+on('spawn', e => { if (e.boss && !state.mastery[zoneOf(e.lvl)]) feel('alarm'); });
 // Only the first kill of each boss gets the cheer; mastery has already counted this kill.
 on('kill', e => { if (e.boss && state.mastery[zoneOf(e.lvl)] === 1) feel('proud'); });
 on('escape', e => { if (!farming(e)) feel('grumble'); });

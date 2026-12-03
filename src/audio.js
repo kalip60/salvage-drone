@@ -208,12 +208,14 @@ const sfxKill = e => sfx('kill', 0.1, t => {
   noise({ t, dur: 0.35 * big, peak: 0.35, type: 'lowpass', f0: 4000, f1: 150, q: 1 });
   tone({ t, type: 'sawtooth', f0: 300, f1: 40, sweep: 0.3 * big, dur: 0.3 * big, peak: 0.15, filter: 1500 });
   tone({ t, type: 'sine', f0: 90, f1: 35, sweep: 0.25, dur: 0.3 * big, peak: 0.5 });
-  if (e.boss) {
+  // The victory jingle is for the first kill only (mastery has already counted this one).
+  if (e.boss && state.mastery[zoneOf(e.lvl)] === 1) {
     [0, 4, 7, 12].forEach((n, i) => tone({ t: t + 0.25 + i * 0.09, type: 'square', f0: mtof(72 + n), dur: 0.25, peak: 0.07, filter: 3500, send: 0.4 }));
   }
 });
 const sfxSpawn = e => {
-  if (!e.boss) return sfx('spawn', 0.2, t => tone({ t, type: 'triangle', f0: 330, f1: 520, sweep: 0.08, dur: 0.08, peak: 0.05 }));
+  // The boss siren only warns about a boss we haven't beaten yet; a beaten one gets the normal blip.
+  if (!e.boss || state.mastery[zoneOf(e.lvl)]) return sfx('spawn', 0.2, t => tone({ t, type: 'triangle', f0: 330, f1: 520, sweep: 0.08, dur: 0.08, peak: 0.05 }));
   sfx('bossSpawn', 1, t => {
     for (let i = 0; i < 3; i++) {
       tone({ t: t + i * 0.32, type: 'sawtooth', f0: 440, f1: 330, sweep: 0.28, dur: 0.28, peak: 0.08, filter: 2200 });

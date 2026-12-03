@@ -223,7 +223,7 @@ function renderHazard() {
   let txt, bar = null, cls = safe ? 'safe' : '';
   if (h.id === 'spores') {
     const n = fighting ? z.stacks : 0;
-    txt = safe ? 'Protected' : n >= SPORE_MAX ? `${n}/${SPORE_MAX} burning!` : `${n}/${SPORE_MAX} · −${n * SPORE_REGEN}% ➕`;
+    txt = safe ? 'Protected' : n >= SPORE_MAX ? `${n}/${SPORE_MAX} burning!` : n ? `${n}/${SPORE_MAX} · −${n * SPORE_REGEN}% ➕` : `0/${SPORE_MAX}`;
     if (!safe) { bar = n / SPORE_MAX; if (n >= SPORE_MAX) cls = 'hot'; }
   } else if (h.id === 'static') {
     const m = fighting ? Math.min(1, z.meter) : 0;
@@ -521,6 +521,7 @@ function coachTarget(step) {
     case 'bossPip': return { el: q('#pips .pip.boss') };
     case 'stage9': return { el: q(`#pips .pip[data-lvl="${zoneOf(state.lvl) * 10 + 9}"]`) };
     case 'loadouts': return { el: $('loadouts') };
+    case 'hazard': return { el: $('hazardChip') };   // plan C2.3: the chip under Scrappy's health bar
     case 'outpost': return { el: $('outpostBtn') };
     case 'bayStorage': return { el: q('.bay-storage') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
@@ -583,8 +584,8 @@ export function positionCoach() {
     $('coachIcon').textContent = step.icon;
     const tour = tip && step.tour && TIPS.filter(t => t.tour === step.tour);
     $('coachCount').textContent = tour ? `${step.tour} ${tour.indexOf(step) + 1} / ${tour.length}`
-      : tip ? 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
-    $('coachText').innerHTML = step.text;
+      : tip ? step.label || 'New feature' : `Tutorial ${i + 1} / ${TUTORIAL.length}`;
+    $('coachText').innerHTML = typeof step.text === 'function' ? step.text(state) : step.text;
     $('coachAck').hidden = !step.ack;
     $('coachFarm').hidden = !step.farm;   // a step can offer to farm a stage right away
     if (step.farm) { $('coachFarm').dataset.lvl = step.farm; $('coachFarm').textContent = `🔁 Farm stage ${stageOf(step.farm)}`; }

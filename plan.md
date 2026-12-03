@@ -1378,6 +1378,9 @@ bot's checks count it too), runtime state in `rt.hz` (not saved; cleared when a 
   purge. Scrappy coughs (full spores, Spore Burst), jolts on each arc, strains in the vacuum, and is
   relieved when a hazard patch installs (plus a 🛡️ log line). Objectives: install each hazard patch before
   its zone's boss.
+- **Hazard tip:** the first fight in each hazard zone pauses on the chip (a "Hazard" coach bubble, one per zone)
+  and explains the hazard and its patch; the words change once the patch is in. Saves that already beat the
+  zone's boss skip it ( hazard_*, a tip's  may be a function of the state).
 - **Sim:** `--no-hazard-patch` (the bot never installs them), and a "time in zone" line per zone.
 
 **Measured (seeds 1–16, `--ch2`, active, optimiser):** full run **5h33m** (4h36m–6h59m) patched vs 5h46m

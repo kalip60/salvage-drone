@@ -1156,7 +1156,27 @@ export const TIPS = [
     text: `Spend materials on <b>Upgrades</b> for the Crawler: faster ${MODULES.treads.icon} Treads, ${MODULES.plating.icon} Plating for rougher routes, a better ${MODULES.scanner.icon} Scanner and more ${MODULES.cargo.icon} Cargo. Later in the chapter they also pay for 💾 <b>Firmware</b>, upgrades to Scrappy itself.` },
   { id: 'bayContacts', tour: 'Exploration', target: 'bayTab:contacts', screen: 'bay', ready: s => expedOpen(s) && s.tut.tips.includes('bayUpgrades'), ack: true, dim: true, icon: '📶',
     text: '<b>Contacts</b> are machines still out there on the radio. Trade them what you have spare (scrap, parts, sap, seeds) for materials. Pack the 📶 <b>Signal Booster</b> on a run to find more of them. That\'s the tour: happy hauling!' },
+  // Hazards (plan C2.3): the first fight in each hazard zone pauses on the chip under Scrappy's health bar
+  // and explains the hazard and its patch. Saves that already beat the zone's boss skip it. `text` is a
+  // function here: it reads differently once the patch is in.
+  ...Object.values(HAZARDS).filter(h => h.zone < ZONES.length).map(h => ({
+    id: 'hazard_' + h.id, label: 'Hazard', target: 'hazard', ack: true, dim: true, icon: h.icon,
+    ready: (s, r) => !!(r && r.enemy && r.enemy.zone === h.zone && r.rebootT <= 0) && !(s.mastery[h.zone] > 0),
+    text: s => hazardTip(h, hasPatch(s, h.patch)),
+  })),
 ];
+// The words of a hazard's tip, protected or not.
+function hazardTip(h, safe) {
+  const P = FIRMWARE[h.patch], Z = ZONES[h.zone], where = `${P.icon} <b>${P.name}</b> in 💾 Firmware v${FW_RINGS[P.ring].v}`;
+  const what = {
+    spores: 'Spores build up while Scrappy fights: every stack cuts <b>Regen</b>, and at 10 stacks Scrappy starts to <b>burn</b>. They clear when the fight ends, so long boss fights hurt most.',
+    static: 'Static builds up while Scrappy fights, then an <b>arc stuns</b> Scrappy and hits it. Relay Totems charge it faster.',
+    vacuum: 'There\'s no air to cool Scrappy\'s servos: <b>Attack Speed is halved</b>.',
+  }[h.id];
+  const rule = h.id === 'vacuum' ? ` And fire needs air: 🔥 Thermal hits weaker up here, sealed or not.` : '';
+  if (safe) return `${h.icon} <b>${Z.name}</b> has a hazard: <b>${h.name}</b>. ${what} Good thing ${where} is installed: Scrappy is <b>protected</b>${h.bonus ? `, and ${h.bonus.replace(/^Grounded: /, '')}` : ''}. The chip under Scrappy's health bar shows the hazard.${rule}`;
+  return `${h.icon} <b>${Z.name}</b> fights back: <b>${h.name}</b>! ${what} The chip under Scrappy's health bar shows how bad it is. Install ${where} to protect Scrappy${h.bonus ? ` (it even turns arcs into charged hits)` : ''}.${rule}`;
+}
 
 // ---- Story logs (plan 3.6) ----
 // Short terminal entries about what happened to the city. `wake` unlocks at first boot; `boss<z>`

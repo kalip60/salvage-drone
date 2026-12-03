@@ -7,7 +7,7 @@ import {
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, MASTERY_NAMES, masteryTier,
   TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
-  storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, needsDonor, donorOk, BUILDINGS, BUILD_TIME, buildCost, buildCap,
+  storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, needsDonor, donorOk, BUILDINGS, buildCost, buildCap,
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups, STAT_KEYS, lineCount, lineValue, rescaleStats,
   BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
   hydroOpen, seedOfZone, seedChance, SEED_DROP, GRAFT_SAP, graftable, graftPerks, RUST_STACKS, HASTE_TIME,
@@ -240,7 +240,7 @@ export function fightEstimate(lvl, s = calcStats()) {
 export function tick(dt) {
   state.playTime += dt;
   tickTrack(dt);
-  buildTick(dt);
+  buildTick();
   hydroTick(dt);
   expedTick(dt);
   checkAchievements(dt);
@@ -590,12 +590,14 @@ export function stopFarm() {
   log('🔁 Farming stopped');
 }
 
-// Where to farm to get past a wall at `lvl`: the most recent beaten boss that drops arms of the type
-// the wall boss is weak to (≥ 10% of its drops), else the most recent beaten boss, else stage 9 of
-// the wall's zone. Returns { lvl, dmg, armChance, sig } or null.
+// Where to farm to get past a wall at `lvl`: the most recent beaten boss of this chapter that drops arms
+// of the type the wall boss is weak to (≥ 10% of its drops), else the most recent beaten boss, else
+// stage 9 of the wall's zone. Returns { lvl, dmg, armChance, sig } or null. Only this chapter's bosses
+// count for the arm: a boss a chapter back drops parts far below the wall and little scrap, so farming
+// the latest boss and retuning (plus re-forge) gets there sooner.
 export function farmTarget(lvl) {
   if (!lvl) return null;
-  const z = zoneOf(lvl);
+  const z = zoneOf(lvl), c0 = (CHAPTERS[chapterOf(z)] || CHAPTERS[0]).zones[0];
   const weak = stageOf(lvl) === 10 ? ZONES[z].boss.weak : null;
   const armChance = l => weak ? (lootTable(l).parts.find(p => p.slot === 'arm' && p.dmg === weak) || { chance: 0 }).chance : 0;
   const bosses = [];
@@ -604,7 +606,7 @@ export function farmTarget(lvl) {
     if (bl !== lvl && isCleared(bl)) bosses.push(bl);
   }
   const sigArm = l => Object.keys(SIGNATURES).find(k => SIGNATURES[k].zone === zoneOf(l) && SIGNATURES[k].dmg === weak) || null;
-  const good = weak && bosses.find(l => armChance(l) >= 0.1);
+  const good = weak && bosses.find(l => zoneOf(l) >= c0 && armChance(l) >= 0.1);
   if (good) return { lvl: good, dmg: weak, armChance: armChance(good), sig: sigArm(good) };
   if (bosses.length) return { lvl: bosses[0], dmg: null, armChance: 0, sig: null };
   const st9 = z * 10 + 9;
@@ -841,33 +843,32 @@ export function fuse(ids, auto = false) {
 // ============================================================
 //  Outpost buildings (plan 4.3)
 // ============================================================
-// Every building can be under construction at once: state.builds = { [b]: seconds left }. Time counts
-// in tick() and in offlineProgress, so it keeps building while the game is closed.
+// Upgrades are instant (Chapter 2 balance pass): pay the scrap, get the level. state.builds only holds
+// constructions from saves made while upgrades still took time; buildTick finishes them at once.
 export function canBuild(b) {
   const l = state.outpost[b];
   return !!BUILDINGS[b] && !(b in state.builds) && l < buildCap(state) && state.scrap >= buildCost(l + 1);
 }
 export function startBuild(b) {
   if (!canBuild(b)) return false;
-  const next = state.outpost[b] + 1;
-  spend('build', buildCost(next));
-  state.builds[b] = BUILD_TIME[next];
-  log(`🏗️ Building ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name} level ${next}</b>`);
+  spend('build', buildCost(state.outpost[b] + 1));
+  levelBuilding(b);
   return true;
 }
-// Advance every construction by `dt` seconds; finishes each (and says so) when its time is up.
-// Returns the ones that finished: [{ b, l }].
-export function buildTick(dt) {
+function levelBuilding(b) {
+  const l = ++state.outpost[b];
+  // Hydroponics (plan 5.4): a bigger grid; planted troughs keep their row and column.
+  if (b === 'hydro') state.hydro.troughs = regridTroughs(state.hydro.troughs, troughCount(l));
+  log(`🏗️ ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
+  emit('built', b, l);
+  return { b, l };
+}
+// Finishes any construction an old save still has under way. Returns the ones that finished: [{ b, l }].
+export function buildTick() {
   const done = [];
   for (const b of Object.keys(state.builds)) {
-    if ((state.builds[b] -= dt) > 0) continue;
     delete state.builds[b];
-    const l = ++state.outpost[b];
-    // Hydroponics (plan 5.4): a bigger grid; planted troughs keep their row and column.
-    if (b === 'hydro') state.hydro.troughs = regridTroughs(state.hydro.troughs, troughCount(l));
-    log(`🏗️ ${BUILDINGS[b].icon} <b>${BUILDINGS[b].name}</b> upgraded to <b>level ${l}</b>!`, 'big');
-    emit('built', b, l);
-    done.push({ b, l });
+    done.push(levelBuilding(b));
   }
   return done;
 }
@@ -1014,7 +1015,7 @@ export const routeTime = (len, mods = EX().mods) => Math.round(runLength(len).t 
 // What a run brings back on average: { mat, n, factor, caches, seeds, signals }. `factor` is the
 // Plating multiplier (< 1: the route is too hard and the haul and extras shrink).
 export function runPreview(z, len, tools, mods = EX().mods) {
-  const h = runLength(len).t / 3600, f = routeFactor(z, mods.plating), x = h * scannerMult(mods.scanner) * Math.min(1, f);
+  const h = runLength(len).h, f = routeFactor(z, mods.plating), x = h * scannerMult(mods.scanner) * Math.min(1, f);
   return {
     mat: MATERIALS[z].id, factor: f,
     n: HAUL_RATE * h * cargoMult(mods.cargo) * (tools.includes('drill') ? 1 + DRILL_BONUS : 1) * f,
@@ -1306,8 +1307,8 @@ export const OFFLINE_RATE = 0.5;
 const OFFLINE_MAX_DROPS = 1000;
 
 export function offlineProgress(now = Date.now()) {
-  // Construction runs on real time, uncapped (the 8 h cap is for loot).
-  const done = buildTick(Math.max(0, (now - state.lastSave) / 1000));
+  // An old save's construction finishes at once (upgrades are instant now).
+  const done = buildTick();
   const built = done.length ? done : null;
   // Plants grow on real time too, and wait once ripe.
   hydroTick(Math.max(0, (now - state.lastSave) / 1000));

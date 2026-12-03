@@ -1364,11 +1364,6 @@ button.op-hud.op-away { color: #9fd0ff; }
 .op-away { top: 10px; right: 10px; color: #9fd0ff; border-color: #4aa8ff55; }
 .op-away .op-go { color: var(--text); padding: 1px 7px; border-radius: 5px; background: #ffffff14; }
 .op-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; box-shadow: 0 0 6px #ff5a4e; animation: blink 1s steps(1) infinite; }
-.op-crews { position: absolute; z-index: 2; bottom: 10px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.op-crews > .op-hud { position: static; }
-.op-crew.idle { color: var(--muted); }
-.op-crew-bar { width: 110px; height: 9px; border-radius: 5px; background: #000; border: 1px solid var(--edge-hi); overflow: hidden; }
-.op-crew-bar .fill { display: block; height: 100%; width: 0; background: repeating-linear-gradient(-45deg, #ffb020 0 6px, #c07800 6px 12px); transition: width .4s linear; }
 .op-plot { cursor: pointer; outline: none; }
 .op-plot .op-lift { transition: transform .15s ease, filter .15s ease; }
 .op-plot:hover .op-lift, .op-plot:focus-visible .op-lift { transform: translateY(-4px); filter: drop-shadow(0 0 1.5px #ffd27a) drop-shadow(0 0 10px #ffb02088); }

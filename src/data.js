@@ -12,6 +12,7 @@ export const autoSalvageOn = f => typeof f === 'number' ? f > 0
 
 export const CHANGELOG = [
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes', changes: [
+    '🏗️ Outpost buildings now upgrade instantly: pay the scrap and the new level is ready, no build timer. Anything still under construction finishes as soon as you load the game.',
     '✦ Boss signature parts now keep their rarity colour on the border, with a thin gold ring around it, so you can see at a glance how rare a signature part is. Their tooltip shows a gold ✦ SIGNATURE tag.',
     '🪷 A freshly planted Sewer Lotus is visible again: its sprout was hidden behind the trough\'s rim.',
     '🌹 Vault Rose graft: Max HP bonus lowered from +50% to +25% at full strength (hybrids with the rose scale down with it).',
@@ -351,11 +352,10 @@ export const donorOk = (it, d) => d !== it && d.id !== it.id && d.slot === it.sl
 export const reforgeCost = (it, cap, wl = 0) => BAL.forgeBase * Math.pow(1.13, cap - 1) * (it.r + 1) * Math.pow(Math.max(0, cap - it.lvl), BAL.forgeExp) * toolDiscount(wl);
 
 // ---- Outpost buildings (plan 4.3): the scrap sink ----
-// Levels make the tools better, never the drone. Any number can be under construction at once; each takes real time and
-// keeps building offline. The level cap is the number of bosses beaten, so saved-up scrap can't run
-// ahead of progress. BUILD_TIME[n] is the time to reach level n; buildCost(n) its scrap.
+// Levels make the tools better, never the drone. An upgrade is instant (no build timer since the Chapter 2
+// balance pass). The level cap is the number of bosses beaten, so saved-up scrap can't run ahead of
+// progress. buildCost(n) is the scrap for level n.
 export const BUILD_MAX = 5;
-export const BUILD_TIME = [0, 10 * 60, 30 * 60, 60 * 60, 2 * 3600, 4 * 3600];
 export const buildCost = n => BAL.buildKills * killScrap(n * 10, true);   // ~BAL.buildKills kills of the n-th boss
 export const buildCap = s => Math.min(BUILD_MAX, ZONES.filter((_, z) => (s.mastery[z] || 0) > 0).length);
 export const toolDiscount = wl => 1 - 0.1 * wl;                 // Workshop: −10% retune / re-forge cost per level
@@ -523,14 +523,16 @@ export const MATERIALS = [
   { id: 'cable', name: 'Carbon Cable', icon: '🪢' },
 ].slice(0, ZONES.length);
 export const MAT = Object.fromEntries(MATERIALS.map((m, z) => [m.id, { ...m, zone: z }]));
-// Run lengths: short for active play, long to fit the 8 h offline cap. Treads shorten the real time.
+// Run lengths: short for active play, long for time away. `t` is the real time (Treads shorten it); `h` is
+// the hours of haul it brings back (HAUL_RATE and the tool rates count per haul hour). Since the Chapter 2
+// balance pass a run takes half its haul hours, so materials come in twice as fast.
 export const RUN_LENGTHS = [
-  { id: 'short', name: 'Short', t: 20 * 60 },
-  { id: 'mid', name: 'Medium', t: 2 * 3600 },
-  { id: 'long', name: 'Long', t: 8 * 3600 },
+  { id: 'short', name: 'Short', t: 10 * 60, h: 1 / 3 },
+  { id: 'mid', name: 'Medium', t: 3600, h: 2 },
+  { id: 'long', name: 'Long', t: 4 * 3600, h: 8 },
 ];
 export const runLength = id => RUN_LENGTHS.find(r => r.id === id);
-export const HAUL_RATE = 60;                        // material per hour of run, before modules and tools
+export const HAUL_RATE = 60;                        // material per haul hour (RUN_LENGTHS h), before modules and tools
 export const routePlating = z => Math.floor(z / 2); // Plating a route needs; each level short halves the haul
 export const PLATING_SPARE = 0.1;                   // +10% haul per Plating level above what the route needs
 export const routeFactor = (z, plating) => {
@@ -644,7 +646,7 @@ export const patchMax = id => FIRMWARE[id].max || 1;
 // now that the buildings are maxed) and a little material (stat tracks FW_MAT + l of each; one-offs a
 // fixed amount).
 export const FW_SCRAP = { stat: 1.5, key: 3, qol: 2, hazard: 3 };
-export const FW_GROW = 1.4;
+export const FW_GROW = 1.2;
 export const FW_MAT = 2;
 export function patchCost(id, l) {
   const P = FIRMWARE[id], z = FW_RINGS[P.ring].zone;

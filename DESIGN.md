@@ -92,7 +92,8 @@ button appears; the scene shows a 🧱 wall hint with the boss's weakness.
 - **Boss drops are +5 item levels** above the boss stage, so the previous boss is the place to gear
   up for the next gate. Drone levels add little (+5% HP/ATK per level); parts carry the power.
 - **🔁 Farm mode:** repeat any cleared stage or beaten boss (3 s boss respawn, no retreat on escape).
-  The wall hint names a farm target (the boss that drops the arm type the wall is weak to).
+  The wall hint names a farm target (the latest boss of the chapter that drops the arm type the wall is
+  weak to, else the latest boss beaten).
 - Pacing: a full run of today's content is **~2 h of active play** (idle targets still to be set).
 
 ## Tutorial
@@ -157,7 +158,8 @@ about parts, never raw stats.
   the compound (the drone keeps fighting; a chip shows where, and 🧭 goes back). Fixed plots inside a
   scrap wall: Workshop, Recycler, the Drone Dock with Scrappy in its current parts (tap = back to
   Explore), the Cargo Depot, Hydroponics (locked until the Tunnel Leviathan falls) and a locked Expedition Bay for a later phase. Level badges:
-  green ring = can upgrade now, amber dashes = under construction (plus scaffolding and a crane); an
+  green ring = can upgrade now (upgrades are instant; the old construction look, amber dashes plus
+  scaffolding and a crane, only shows for a moment on a save that had one under way); an
   alert shows a waiting retune offer, full fusion sets, or a full cargo hold. Tapping a building opens its screen (picture,
   building card, tools); Esc or the ribbon goes back to the map. Art: `src/outpost.js`, in the Suburb
   dusk palette with the drone's shading.
@@ -197,7 +199,7 @@ about parts, never raw stats.
 - **Cargo Depot:** the one building that buys raw room, not choices: cargo holds 30 parts, +34 per Depot
   level, 200 at level 5 (`cargoMax` in data.js). Crates pile up beside the shed as it levels.
 
-- **Buildings:** the Workshop, Recycler and Cargo Depot level up (1–5) for scrap and real time, several at once, up to
+- **Buildings:** the Workshop, Recycler and Cargo Depot level up (1–5) for scrap, instantly, up to
   the number of bosses beaten. Workshop: −10% tool costs per level, 3 retune offers from level 4.
   Recycler: fused parts +1 item level per level (never past your best), 4% per level to keep an input.
 

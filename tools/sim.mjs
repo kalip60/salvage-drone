@@ -129,6 +129,12 @@ function bestGear(lvl, pool = owned(), level = state.level) {
     const hard = arm => hardness(lvl, sim.calcStats({ ...gear, arm }, level));
     const arms = slotPool(pool, 'arm');
     if (arms.length) gear.arm = arms.sort((a, b) => hard(a) - hard(b))[0];
+    // Signature first, but not into a fight no signature arm wins when an ordinary arm would (an armoured
+    // boss on the way back up from farming, say).
+    if (BOT.sigFirst && gear.arm && hard(gear.arm) >= 1) {
+      const any = pool.filter(it => it.slot === 'arm').sort((a, b) => hard(a) - hard(b))[0];
+      if (any && hard(any) < 1) gear.arm = any;
+    }
   }
   return gear;
 }
@@ -237,7 +243,14 @@ function outpostStep() {
   // offered, else the best offer for this boss (or keep the current type).
   let arm = bestGear(bossLvl).arm;
   const ft = sim.farmTarget(bossLvl), farmArm = ft && stageOf(ft.lvl) === 10 ? bestGear(ft.lvl).arm : null;
-  const spare = slotPool(owned(), 'arm').filter(it => it !== farmArm)
+  // Nor the best arm against an armoured boss between the farm target and the gate: farming sends it back
+  // below that boss, and without the arm it can't get past it again (auto-advance would loop on it for hours).
+  const keepArms = new Set(ft ? ZONES.map((_, z) => z * 10 + 10).filter(l => l > ft.lvl && l < bossLvl && ZONES[zoneOf(l)].boss.armor)
+    .map(l => bestGear(l).arm).filter(Boolean) : []);
+  // The farm arm is fair game when it's the only one and the farm boss isn't armoured (any type farms it).
+  const cands = slotPool(owned(), 'arm').filter(it => !keepArms.has(it));
+  const free = cands.filter(it => it !== farmArm);
+  const spare = (free.length || !ft || ZONES[zoneOf(ft.lvl)].boss.armor ? free : cands)
     .sort((a, b) => hard(a, boss.weak) - hard(b, boss.weak))[0];
   const s0 = state.scrap;
   if (BOT.retune && spare && arm && !state.retune && spare.dmg !== boss.weak && hard(spare, boss.weak) < 0.9 * hard(arm, arm.dmg) &&
@@ -339,6 +352,25 @@ function spendStep(t, frontier) {
         const stats = rescaleStats(it.stats, it.lvl, cap);
         buys.push({ kind: 'reforge', it, cost: reforgeCost(it, cap, wl), h: with_(it, { ...it, lvl: cap, stats }) });
       }
+      // The best spare arm of the gate boss's weakness: re-forged, it may beat the arm it wears now (a
+      // player who reads the objective strip would try that before grinding with a neutral arm).
+      const weak = ZONES[zoneOf(gate)].boss.weak;
+      const wArm = slotPool(owned(), 'arm').filter(it => it.dmg === weak && it !== g0.arm && it.lvl < cap)
+        .sort((a, b) => itemScore(b) - itemScore(a))[0];
+      if (BOT.reforge === 'arm' && wArm && !['max', 'donor'].includes(sim.reforgeBlock(wArm, cap))) {
+        const stats = rescaleStats(wArm.stats, wArm.lvl, cap);
+        buys.push({ kind: 'reforge', it: wArm, cost: reforgeCost(wArm, cap, wl), h: hardG({ ...g0, arm: { ...wArm, lvl: cap, stats } }) });
+      }
+    }
+    // Firmware (plan C2.2): a patch it has the materials for, judged the same way (tried on the real state).
+    if (FIRMWARE_ON && fwOpen(state)) for (const id of nextPatches().filter(id => FIRMWARE[id].kind !== 'hazard' && sim.patchBlock(id) !== 'mats')) {
+      const fw = state.fw, l = fw.lv[id], k = fw.key[id];
+      fw.lv[id] = (l || 0) + 1;
+      if (FIRMWARE[id].kind === 'key') fw.key[id] = k ?? 0;
+      const h = hardG(g0);
+      if (l) fw.lv[id] = l; else delete fw.lv[id];
+      if (k == null) delete fw.key[id];
+      buys.push({ kind: 'patch', id, cost: patchCost(id, (l || 0) + 1).scrap, h });
     }
     if (!buys.length) return;
     const val = b => (h0 - b.h) / b.cost;
@@ -347,6 +379,7 @@ function spendStep(t, frontier) {
     if (!best || best.cost > state.scrap) return;   // save up for it
     const s0 = state.scrap;
     if (best.kind === 'upgrade') { sim.upgrade(best.it.slot); run.scrapSpent.upgrade += s0 - state.scrap; }
+    else if (best.kind === 'patch') { if (!sim.installPatch(best.id)) return; run.patches++; run.scrapSpent.firmware += s0 - state.scrap; }
     else if (sim.reforge(best.it.id)) { run.reforges++; run.scrapSpent.reforge += s0 - state.scrap; }
     else return;
   }
@@ -397,8 +430,9 @@ function firmwareStep(frontier) {
     // If that one is short of scrap, it saves up.
     const next = nextPatches().filter(id => sim.patchBlock(id) !== 'mats'), haz = next.filter(id => FIRMWARE[id].kind === 'hazard');
     const h0 = hardNow(), val = id => gain(id, h0) / scrapCost(id);
+    // smartUp bots weigh the other patches against upgrades and re-forge in spendStep.
     const id = haz.length ? haz.sort((a, b) => scrapCost(a) - scrapCost(b))[0]
-      : next.sort((a, b) => val(b) - val(a) || scrapCost(a) - scrapCost(b))[0];
+      : BOT.smartUp ? null : next.sort((a, b) => val(b) - val(a) || scrapCost(a) - scrapCost(b))[0];
     const s0 = state.scrap;
     if (!id || !sim.installPatch(id)) break;   // save up for it
     run.patches++;

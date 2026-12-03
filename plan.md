@@ -187,7 +187,7 @@ Steps 1–5 shipped; step 6 (boss traits, mid-zone elites, set bonuses) is still
 - **🔁 Farm** button on any cleared stage or beaten boss: the drone repeats it instead of
   advancing. A farmed boss respawns after 3 s (`BOSS_RESPAWN`); if it escapes there's no retreat.
   Dying stops farming. Travelling elsewhere stops farming.
-- `farmTarget(wall)` picks the most recent beaten boss whose drops are ≥ 10% arms of the type the
+- `farmTarget(wall)` picks the most recent beaten boss (of the wall's chapter, since the Chapter 2 balance pass) whose drops are ≥ 10% arms of the type the
   wall boss is weak to (else the latest beaten boss, else stage 9 of that zone). The wall chip
   gets a **🔁 Farm Tunnel Leviathan for 🔥 Thermal arms** button. The loot modal has a Farm button.
 
@@ -1163,7 +1163,7 @@ MODULES, TOOLS, CONTACTS, RUN_LENGTHS), logic in `sim.js` (Expeditions section),
   "Coming in Chapter 2" otherwise. The first two contacts (Mail-Sorter Bot, Forklift Caravan) come with it.
 - **One material per zone:** Copper, Coolant, Rare Earth, Data Shards, Fuel Cells, Tread Rubber, Cryo Gel,
   Spore Resin, Capacitors, Carbon Cable.
-- **Runs:** Short 20 min · Medium 2 h · Long 8 h, to any zone whose boss is beaten. **60 material per hour**
+- **Runs:** Short 20 min · Medium 2 h · Long 8 h of haul (since the Chapter 2 balance pass they take half that: 10 min · 1 h · 4 h), to any zone whose boss is beaten. **60 material per haul hour**
   (10 at first; raised in C2.2 to pay for Firmware) before modules; Drill +50%. A route needs **Plating ⌊zone/2⌋**: each level short halves the haul and the
   extras, each level over adds +10%. The haul is rolled when it's back, with the modules it left with.
   Runs and trades count down online and offline (real time, uncapped); the haul unloads itself.
@@ -1322,6 +1322,42 @@ the last one gave you (no loop where a zone's own material opens it).
 **Tuning:** C2.1 hauls (~150 materials per full run) are far below several hundred per ring: raise
 Crawler yields (and/or drops) in this step. Sim bot policy: hazard patch first, then the cheapest patch.
 Zones 6–7 come before Firmware, so the Data Vault (2h08m) needs its own pass to reach Chapter 2 in 3–4 h.
+
+### C2 balance pass ✅ *(2026-12-03)*: Chapter 2 in 3–4 h
+Goal: Chapter 2 back to 3–4 h; try faster expeditions first, then instant building upgrades (Chapter 1
+may drop to 2–3 h).
+- **Expeditions take half the time:** Short 10 min · Medium 1 h · Long 4 h, same haul and extras per run
+  (`RUN_LENGTHS` has `t`, the real time, and `h`, the haul hours). On its own this made the run *slower*
+  (10h29m): with plenty of materials the bot poured 56% of its scrap into Firmware stat tracks instead of
+  re-forge. Materials weren't the limit; the walls were.
+- **Buildings upgrade instantly** (no build timer; `BUILD_TIME` and the crew HUD are gone). An old save's
+  construction in progress finishes on load. This is most of Chapter 1's drop (≈3h → ≈2h30m).
+- **Farm hint stays in the chapter:** `farmTarget` only sends you to a boss of the wall's chapter for the
+  weakness arm, else to the latest boss beaten. For the Archivist it used to say Santa-Tron (stage 30):
+  parts 40 levels low and ~130× less scrap, so the Vault took ~2 h. Now Jackknife + retune: ~20 min.
+- **Sim bot fixes** (they were measuring bot mistakes, not the game):
+  - Firmware patches compete with upgrades and re-forge in `spendStep` on the same "gate easier per
+    scrap" scale (hazard patches still first); no more buying patches that don't help.
+  - The optimiser also re-forges its best spare arm of the gate's weakness (it only re-forged the arm it
+    wore, so it ground Mother Thorn for hours with a neutral arm next to a Corrosive Precursor one).
+  - Retune keeps the best arm against an armoured boss between the farm target and the gate. Retuning
+    the only Thermal arm for Mother Thorn left the bot looping on the Archivist on the way back up
+    (escape → fall back → advance) for 6+ hours. A sig bot may retune its farm arm when it's the only
+    one and the farm boss isn't armoured, and wears an ordinary arm where no signature arm can win.
+
+**Measured (active, `--ch2`):**
+
+| | Chapter 1 | Chapter 2 | Full run |
+|---|---|---|---|
+| Optimiser before (seeds 1–8) | 3h23m | ~5h | 8h25m (7h29m–10h41m) |
+| **Optimiser after (seeds 1–16)** | **2h27m** (2h19m–3h23m) | **~3h20m** | **5h46m** (4h23m–7h31m) |
+| Sig before (seeds 1–8) | ~3h20m | — | ~12h (5h39m–44h50m) |
+| Sig after (seeds 1–8) | ~4h15m | ~3h20m | ~6h40m (5h2m–10h27m), all done |
+
+Optimiser Chapter 2 zones (median): Highway 25m · Data Vault 15m · Citadel 51m · Storm Array 34m ·
+Elevator 1h14m. Per run: 21 Crawler runs, ~820 materials, 10 module levels, 27 patch levels; Firmware
+takes ~9% of scrap. Returning (seeds 1–8, 60 h): 5/8 finish (median 44 h), was none in 40 h.
+- Hazards (C2.3) aren't in yet: they will add time to zones 8–10, so re-measure after them.
 
 ### C2.3 Hazards
 - The zones themselves are C2.0; this step adds their environments.

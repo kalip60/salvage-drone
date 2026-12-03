@@ -584,7 +584,7 @@ export function farmTarget(lvl) {
 function addLoot(it, keep = false) {
   const rar = RARITIES[it.r];
   if (it.r > state.life.bestR) state.life.bestR = it.r;
-  if (it.r < state.autoSalvage && !it.sig && !keep) {
+  if (!keep && autoSalvages(it)) {
     earn('salvage', salvageValue(it)); state.salvaged++;
     return;
   }
@@ -664,6 +664,16 @@ export function salvageFiltered(f = state.salvageFilter) {
   state.salvaged += gone.size;
   log(`♻️ Salvaged ${gone.size} parts for ${fmt(total)} 🔩`);
   emit('salvage', Math.min(6, gone.size));
+}
+// Auto-salvage (state.autoSalvage, the same kind of filter as the Salvage button's): is this new drop
+// scrapped on arrival? "Spares" salvages a ✦ part only when you already own a copy at least as good.
+export function autoSalvages(it, f = state.autoSalvage) {
+  if (!f || !f.rar.includes(it.r)) return false;
+  if (!it.sig) return f.plain;
+  if (f.sig === 'all') return true;
+  if (f.sig !== 'extra') return false;
+  const score = itemScore(it);
+  return [...Object.values(state.equipped), ...state.inv].some(x => x && x !== it && x.sig === it.sig && itemScore(x) >= score);
 }
 // Ordinary parts up to rarity r (the balance sim's cleanup).
 export const salvageBelow = r => salvageFiltered({ rar: RARITIES.slice(0, r + 1).map((_, i) => i), plain: true, sig: 'keep' });
@@ -1120,7 +1130,7 @@ export function offlineProgress(now = Date.now()) {
   const candidates = [];
   let salvagedScrap = 0, salvagedN = 0;
   for (const it of rolled) {
-    if (it.r < state.autoSalvage && !it.sig) { salvagedScrap += salvageValue(it); salvagedN++; } else candidates.push(it);
+    if (autoSalvages(it)) { salvagedScrap += salvageValue(it); salvagedN++; } else candidates.push(it);
   }
   candidates.sort((a, b) => !!b.sig - !!a.sig || b.r - a.r || itemScore(b) - itemScore(a));
   // Signature parts that don't fit replace the weakest ordinary parts in cargo.

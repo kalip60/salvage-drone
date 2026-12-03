@@ -33,7 +33,7 @@ export function newState() {
     maxLvl: 1,       // highest unlocked stage
     kills: 0,
     autoAdvance: true,
-    autoSalvage: 0,  // salvage drops with rarity index below this
+    autoSalvage: { rar: [], plain: true, sig: 'keep' },   // new drops matching this filter are salvaged on arrival (sim.autoSalvages)
     salvageFilter: { rar: [0, 1], plain: true, sig: 'keep' },  // what the cargo Salvage button scraps (sim.bulkSalvageList)
     equipped: emptyParts(),
     inv: [],
@@ -72,6 +72,7 @@ export function newState() {
     musicVol: 0.5,
     sfxVol: 0.7,
     muted: false,
+    clSeen: '',         // newest changelog version the player has seen; a newer one opens the changelog on load
     lastSave: Date.now(),
   };
 }
@@ -109,7 +110,7 @@ const MIGRATIONS = {
     const played = !s.tut || s.tut.skipped || s.tut.step >= TUTORIAL.length || (s.maxLvl || 1) > 10;
     s.obj = { i: 0, unlocks: played ? [...OBJ_UNLOCKS] : [] };
     if (played) {
-      const sv = { mastery: {}, loadouts: [], farm: 0, autoSalvage: 0, ...s };
+      const sv = { mastery: {}, loadouts: [], farm: 0, autoSalvage: null, ...s };
       while (s.obj.i < OBJECTIVES.length && OBJECTIVES[s.obj.i].done(sv)) s.obj.i++;
     }
   },
@@ -241,15 +242,19 @@ export function migrate(data) {
   s.retune = r && Array.isArray(r.opts) && r.opts.length ? { id: r.id, opts: [...r.opts] } : null;
   // Older saves had a single "up to rarity" picker (salvageUpTo); it becomes the rarity list.
   const up = Number.isInteger(data.salvageUpTo) ? Math.max(0, Math.min(4, data.salvageUpTo)) : 1;
-  const sf = data.salvageFilter || {};
-  s.salvageFilter = {
-    rar: Array.isArray(sf.rar)
-      ? [...new Set(sf.rar.filter(r => Number.isInteger(r) && r >= 0 && r < RARITIES.length))].sort()
-      : Array.from({ length: up + 1 }, (_, i) => i),
-    plain: sf.plain !== false,
-    sig: ['keep', 'extra', 'all'].includes(sf.sig) ? sf.sig : 'keep',
-  };
+  const filter = (f, rar) => ({
+    rar: Array.isArray(f.rar) ? [...new Set(f.rar.filter(r => Number.isInteger(r) && r >= 0 && r < RARITIES.length))].sort() : rar,
+    plain: f.plain !== false,
+    sig: ['keep', 'extra', 'all'].includes(f.sig) ? f.sig : 'keep',
+  });
+  s.salvageFilter = filter(data.salvageFilter || {}, Array.from({ length: up + 1 }, (_, i) => i));
   delete s.salvageUpTo;
+  // Auto-salvage used to be a number (salvage ordinary drops below that rarity index); it is now the
+  // same kind of filter as the Salvage button's. No version bump.
+  const as = data.autoSalvage;
+  s.autoSalvage = as && typeof as === 'object' ? filter(as, [])
+    : filter({}, Array.from({ length: Math.max(0, Math.min(RARITIES.length, Math.floor(+as || 0))) }, (_, i) => i));
+  s.clSeen = typeof data.clSeen === 'string' ? data.clSeen : '';
   s.track = cleanTrack(data.track, +s.playTime || 0);
   // Lifetime counters: non-negative numbers. Saves from before them count scrap from the balance
   // track and the best rarity they hold; crits and the rest start at 0.

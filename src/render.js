@@ -9,7 +9,7 @@ import {
   BUILDINGS, BUILD_MAX, BUILD_TIME, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
-  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, EVENTS,
+  growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
 } from './data.js';
 import { achBonusText } from './achievements.js';
@@ -268,7 +268,7 @@ export function renderHUD() {
   // Progressive UI: hidden until the objectives strip reaches it (always shown while it's in use).
   fb.hidden = !unlocked('farm') && !farming;
   $('loadouts').hidden = !unlocked('loadouts');
-  $('autoSalvageBox').hidden = !unlocked('autoSalvage') && !state.autoSalvage;
+  $('autoSalvageBox').hidden = !unlocked('autoSalvage') && !autoSalvageOn(state.autoSalvage);
   fb.disabled = !canFarm && !farming;
   fb.classList.toggle('on', !!farming);
   fb.textContent = farming ? '🔁 Farming' : '🔁 Farm';
@@ -351,11 +351,6 @@ export function renderPanels() {
   $('outpostBadge').hidden = !state.retune;
   if (ui.view === 'outpost') refreshOutpost();
   if (ui.view === 'ach') refreshAchievements();
-  const sel = $('autoSalvage');
-  if (document.activeElement !== sel) {
-    const opts = ['Off', ...RARITIES.slice(1, 5).map(r => `< ${r.name}`)];
-    setHTML(sel, opts.map((o, i) => `<option value="${i}" ${state.autoSalvage === i ? 'selected' : ''}>${o}</option>`).join(''));
-  }
   renderBulkSalvage();
 }
 
@@ -387,41 +382,56 @@ function renderBulkSalvage() {
   $('salvageFilterBtn').classList.toggle('open', isFilterOpen());
   $('cargoAlertSalvage').title = title;
   $('cargoAlertLabel').textContent = ` Clear ${n}`;
-  if (isFilterOpen()) setHTML($('ctx'), salvageFilterHTML());
+  // Auto-salvage: the same filter, applied to new drops as they land.
+  const a = state.autoSalvage, aOn = autoSalvageOn(a), ab = $('autoSalvageBtn');
+  const aBadge = !aOn || a.sig === 'keep' ? '' : `<span class="sf-badge ${a.sig}">✦</span>`;
+  setHTML(ab, `<span class="as-label">Auto</span>${FUNNEL}<span class="sf-sum-txt">${!aOn ? 'Off' : a.plain ? rarSummary(a.rar) : '✦ only'}</span>${aBadge}`);
+  ab.classList.toggle('on', aOn);
+  ab.classList.toggle('open', isFilterOpen('auto'));
+  ab.title = aOn ? `Auto-salvage new drops: ${[a.plain && 'ordinary', a.sig === 'extra' && 'spare ✦', a.sig === 'all' && '✦'].filter(Boolean).join(' + ')} parts, ${a.rar.map(r => RARITIES[r].name).join(', ')}` : 'Auto-salvage is off: choose which new drops are scrapped the moment they land';
+  if (isFilterOpen('salvage')) setHTML($('ctx'), salvageFilterHTML('salvage'));
+  if (isFilterOpen('auto')) setHTML($('ctx'), salvageFilterHTML('auto'));
 }
-const isFilterOpen = () => !$('ctx').hidden && $('ctx').dataset.kind === 'salvage';
-function salvageFilterHTML() {
-  const f = state.salvageFilter, list = bulkSalvageList();
+const isFilterOpen = (kind = 'salvage') => !$('ctx').hidden && $('ctx').dataset.kind === kind;
+const AUTO_SIG_HINT = {
+  keep: 'New ✦ signature parts are always kept.',
+  extra: 'A new ✦ part is salvaged only if you already have a copy at least as good (equipped counts).',
+  all: 'Every new ✦ part of these rarities is salvaged the moment it drops. Careful!',
+};
+// The filter popover. kind 'salvage': the Salvage button's filter, with counts from cargo and the
+// button. kind 'auto': the auto-salvage filter for new drops (data-t="auto" on its controls).
+function salvageFilterHTML(kind) {
+  const auto = kind === 'auto', f = auto ? state.autoSalvage : state.salvageFilter, t = auto ? ' data-t="auto"' : '';
+  const list = auto ? [] : bulkSalvageList();
   const total = list.reduce((a, it) => a + salvageValue(it), 0);
   const sigs = list.filter(it => it.sig).length;
-  const count = g => bulkSalvageList({ ...f, ...g }).length;
+  const count = g => auto ? '' : `<span class="sf-n">${bulkSalvageList({ ...f, ...g }).length}</span>`;
   const chips = RARITIES.map((x, i) => {
-    const on = f.rar.includes(i), c = count({ rar: [i] });
-    return `<button class="sf-chip${on ? ' on' : ''}" style="--rc:${x.color}" data-action="sfRar" data-r="${i}" aria-pressed="${on}">
-      <span class="sf-dot"></span>${x.name}<span class="sf-n">${c}</span></button>`;
+    const on = f.rar.includes(i);
+    return `<button class="sf-chip${on ? ' on' : ''}" style="--rc:${x.color}" data-action="sfRar"${t} data-r="${i}" aria-pressed="${on}">
+      <span class="sf-dot"></span>${x.name}${count({ rar: [i] })}</button>`;
   }).join('');
-  const seg = SIG_MODES.map(m => {
-    const c = m.id === 'keep' ? 0 : count({ plain: false, sig: m.id });
-    return `<button class="${f.sig === m.id ? 'on ' : ''}${m.id}" data-action="sfSig" data-m="${m.id}" aria-pressed="${f.sig === m.id}">${m.name}${m.id === 'keep' ? '' : `<span class="sf-n">${c}</span>`}</button>`;
-  }).join('');
-  return `<div class="ctx-title">${FUNNEL} Salvage filter</div>
+  const seg = SIG_MODES.map(m => `<button class="${f.sig === m.id ? 'on ' : ''}${m.id}" data-action="sfSig"${t} data-m="${m.id}" aria-pressed="${f.sig === m.id}">${m.name}${m.id === 'keep' ? '' : count({ plain: false, sig: m.id })}</button>`).join('');
+  const foot = auto
+    ? `<div class="sf-preview">${autoSalvageOn(f) ? 'New drops that match are salvaged as they land.' : '<span class="muted">Off: nothing is salvaged automatically.</span>'}</div>
+      <div class="sf-note">Parts already in cargo are left alone. Guaranteed elite drops are always kept.</div>`
+    : `<div class="sf-preview">${list.length ? `<b>${list.length}</b> part${list.length === 1 ? '' : 's'} → <b class="sf-scrap">+🔩${fmt(total)}</b>${sigs ? ` <span class="sf-sigwarn">incl. ✦ ${sigs}</span>` : ''}` : '<span class="muted">Nothing in cargo matches</span>'}</div>
+      <button class="danger wide" data-action="salvageBulk" ${list.length ? '' : 'disabled'}>♻ Salvage${list.length ? ` ${list.length}` : ''}</button>
+      <div class="sf-note">🔖 Parts saved in a loadout set are always kept.</div>`;
+  return `<div class="ctx-title">${FUNNEL} ${auto ? 'Auto-salvage new drops' : 'Salvage filter'}</div>
     <div class="ctx-label sf-label">Rarity
-      <span class="sf-quick"><button class="ghost" data-action="sfRarSet" data-upto="1">≤ Common</button><button class="ghost" data-action="sfRarSet" data-upto="${RARITIES.length - 1}">All</button><button class="ghost" data-action="sfRarSet" data-upto="-1">None</button></span></div>
+      <span class="sf-quick"><button class="ghost" data-action="sfRarSet"${t} data-upto="1">≤ Common</button><button class="ghost" data-action="sfRarSet"${t} data-upto="${RARITIES.length - 1}">All</button><button class="ghost" data-action="sfRarSet"${t} data-upto="-1">${auto ? 'Off' : 'None'}</button></span></div>
     <div class="sf-chips">${chips}</div>
     <div class="ctx-label">Parts</div>
-    <button class="sf-row${f.plain ? ' on' : ''}" data-action="sfPlain" aria-pressed="${f.plain}"><span class="sf-check"></span>Ordinary parts<span class="sf-n">${count({ plain: true, sig: 'keep' })}</span></button>
+    <button class="sf-row${f.plain ? ' on' : ''}" data-action="sfPlain"${t} aria-pressed="${f.plain}"><span class="sf-check"></span>Ordinary parts${count({ plain: true, sig: 'keep' })}</button>
     <div class="sf-sig"><span class="sf-sig-name">✦ Signature</span><div class="sf-seg">${seg}</div></div>
-    <div class="sf-hint">${SIG_MODES.find(m => m.id === f.sig).hint}</div>
-    <div class="sf-foot">
-      <div class="sf-preview">${list.length ? `<b>${list.length}</b> part${list.length === 1 ? '' : 's'} → <b class="sf-scrap">+🔩${fmt(total)}</b>${sigs ? ` <span class="sf-sigwarn">incl. ✦ ${sigs}</span>` : ''}` : '<span class="muted">Nothing in cargo matches</span>'}</div>
-      <button class="danger wide" data-action="salvageBulk" ${list.length ? '' : 'disabled'}>♻ Salvage${list.length ? ` ${list.length}` : ''}</button>
-      <div class="sf-note">🔖 Parts saved in a loadout set are always kept.</div>
-    </div>`;
+    <div class="sf-hint">${auto ? AUTO_SIG_HINT[f.sig] : SIG_MODES.find(m => m.id === f.sig).hint}</div>
+    <div class="sf-foot">${foot}</div>`;
 }
-export function toggleSalvageFilter(anchor) {
-  if (isFilterOpen()) return closeMenu();
+export function toggleSalvageFilter(anchor, kind = 'salvage') {
+  if (isFilterOpen(kind)) return closeMenu();
   const m = $('ctx');
-  showMenu(salvageFilterHTML(), 0, 0, 'salvage');
+  showMenu(salvageFilterHTML(kind), 0, 0, kind);
   const r = anchor.getBoundingClientRect();
   placeFloating(m, Math.max(8, r.right - m.offsetWidth), r.bottom + 6);
   renderBulkSalvage();
@@ -623,7 +633,7 @@ function showMenu(html, x, y, kind = '') {
   m.innerHTML = html;
   m._html = html;
   m.dataset.kind = kind;
-  m.classList.toggle('sf-pop', kind === 'salvage');
+  m.classList.toggle('sf-pop', kind === 'salvage' || kind === 'auto');
   m.hidden = false;
   placeFloating(m, x, y);
   hideTip();
@@ -642,7 +652,7 @@ export function openLoadoutMenu(i, x, y) {
   if (!empty) html += `<button class="danger" data-action="loadoutClear" data-i="${i}">🗑 Clear set</button>`;
   showMenu(html, x, y);
 }
-export function closeMenu() { $('ctx').hidden = true; $('salvageFilterBtn').classList.remove('open'); }
+export function closeMenu() { $('ctx').hidden = true; $('salvageFilterBtn').classList.remove('open'); $('autoSalvageBtn').classList.remove('open'); }
 
 // ============================================================
 //  Modals
@@ -1483,17 +1493,28 @@ export function settingsModal() {
 }
 
 // Sidebar label; the version itself lives in data.js so the label and the changelog never disagree.
+// A NEW badge on it while the newest changelog entry hasn't been seen.
 export function renderVersion() {
   const el = document.getElementById('version');
-  if (el) el.textContent = `v${VERSION}`;
+  if (!el) return;
+  el.textContent = `v${VERSION}`;
+  el.classList.toggle('new', changelogUnseen());
 }
 
+// The newest changelog entry hasn't been seen (state.clSeen holds the newest version the player saw).
+export const changelogUnseen = () => CHANGELOG.length > 0 && state.clSeen !== CHANGELOG[0].version;
+
+// Entries newer than the last one seen get a NEW! badge; opening the changelog marks them all seen.
 export function changelogModal() {
+  const seen = CHANGELOG.findIndex(e => e.version === state.clSeen);
+  const fresh = seen < 0 ? CHANGELOG.length : seen;
   const body = CHANGELOG.length
-    ? CHANGELOG.map(e => `<section class="cl-entry">
-        <h3>v${e.version}${e.title ? ` · ${e.title}` : ''}${e.date ? ` <span class="muted cl-date">${e.date}</span>` : ''}</h3>
+    ? CHANGELOG.map((e, i) => `<section class="cl-entry${i < fresh ? ' fresh' : ''}">
+        <h3>${i < fresh ? '<span class="cl-new">NEW!</span> ' : ''}v${e.version}${e.title ? ` · ${e.title}` : ''}${e.date ? ` <span class="muted cl-date">${e.date}</span>` : ''}</h3>
         <ul>${(e.changes || []).map(c => `<li>${c}</li>`).join('')}</ul>
       </section>`).join('')
     : '<p class="muted">No changes logged yet.</p>';
   showModal(`<h2>📋 Changelog</h2><p class="muted" style="font-size:12px">You are playing v${VERSION}.</p>${body}`);
+  if (CHANGELOG.length) state.clSeen = CHANGELOG[0].version;
+  renderVersion();
 }

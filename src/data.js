@@ -5,12 +5,19 @@ export const VERSION = '0.51';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Optional headline',
 //   changes: ['One line per change', ...] }. The changelog modal (render.js changelogModal) reads this.
+// Auto-salvage is on when its filter can match something. (Older saves, before migration, hold a
+// number: the rarity index below which drops were salvaged.)
+export const autoSalvageOn = f => typeof f === 'number' ? f > 0
+  : !!f && f.rar.length > 0 && (f.plain || f.sig !== 'keep');
+
 export const CHANGELOG = [
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes', changes: [
     '✦ Boss signature parts now keep their rarity colour on the border, with a thin gold ring around it, so you can see at a glance how rare a signature part is. Their tooltip shows a gold ✦ SIGNATURE tag.',
     '🪷 A freshly planted Sewer Lotus is visible again: its sprout was hidden behind the trough\'s rim.',
     '🌹 Vault Rose graft: Max HP bonus lowered from +50% to +25% at full strength (hybrids with the rose scale down with it).',
     '📦 Fixed lag with a big, nearly full cargo hold: parts scrolled out of view no longer animate, and the cargo grid no longer re-renders with the rest of the screen.',
+    '♻️ Auto-salvage now uses the same filter as the Salvage button: pick any rarities, ordinary parts, and ✦ signature parts (Keep, Spares, or All). Your old setting carries over.',
+    '📋 New changelog entries get a NEW! badge, and the changelog opens by itself the first time you play after an update.',
   ] },
 ];
 
@@ -700,8 +707,8 @@ export const OBJECTIVES = [
     hint: 'Go to a beaten boss stage and press 🔁 Farm. Every kill raises its mastery and drop quality.',
     done: s => !!s.farm && stageOf(s.farm) === 10 },
   { id: 'autoSalvage', lvl: 13, icon: '♻️', unlocks: 'autoSalvage', text: 'Turn on Auto-salvage',
-    hint: 'In Cargo, set Auto to scrap weak drops the moment they land.',
-    done: s => s.autoSalvage > 0 },
+    hint: 'In Cargo, open Auto and pick which drops to scrap the moment they land.',
+    done: s => autoSalvageOn(s.autoSalvage) },
   { id: 'workshop', lvl: 14, icon: '🛠️', text: 'Retune or re-forge a part',
     hint: 'Open 🏚️ Outpost in the sidebar: retune an arm to a new damage type, or re-forge an old part to your best item level.',
     done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },

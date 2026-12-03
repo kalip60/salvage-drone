@@ -348,7 +348,7 @@ function spendStep(t, frontier) {
 
 function botCheck(t) {
   gateStep(t);
-  state.autoSalvage = 1; // auto-salvage Junk
+  state.autoSalvage = { rar: [0], plain: true, sig: 'keep' }; // auto-salvage Junk
   const onBoss = stageOf(state.lvl) === 10;
   const frontier = state.maxLvl;
 

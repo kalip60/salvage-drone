@@ -1,6 +1,6 @@
 // Entry point: boot, game loop, input wiring, parallax camera.
 
-import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS } from './data.js';
+import { TICK, RARITIES, MASTERY_NAMES, TUTORIAL, BUILDINGS, SEEDS, CHANGELOG } from './data.js';
 import { state, setState, save, load, clearSave, exportSave, parseImport } from './state.js';
 import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
@@ -19,7 +19,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, wikiModal, changelogModal, changelogUnseen, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -38,6 +38,7 @@ $('modal').addEventListener('click', ev => {
   if (modalPress && ev.target === $('modal')) $('modal').hidden = true;
   modalPress = false;
 });
+const filterOf = el => el.dataset.t === 'auto' ? state.autoSalvage : state.salvageFilter;
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-action]');
   if (!ev.target.closest('#ctx') && !(el && /Menu$/.test(el.dataset.action))) closeMenu();
@@ -111,14 +112,16 @@ document.addEventListener('click', ev => {
       return;
     }
     case 'salvageFilterMenu': toggleSalvageFilter(el); return;
+    case 'autoSalvageMenu': toggleSalvageFilter(el, 'auto'); return;
+    // Filter controls: the Salvage button's filter, or auto-salvage's (data-t="auto").
     case 'sfRar': {
-      const f = state.salvageFilter, r = +el.dataset.r;
+      const f = filterOf(el), r = +el.dataset.r;
       f.rar = f.rar.includes(r) ? f.rar.filter(x => x !== r) : [...f.rar, r].sort();
       break;
     }
-    case 'sfRarSet': state.salvageFilter.rar = RARITIES.map((_, i) => i).filter(i => i <= +el.dataset.upto); break;
-    case 'sfPlain': state.salvageFilter.plain = !state.salvageFilter.plain; break;
-    case 'sfSig': state.salvageFilter.sig = el.dataset.m; break;
+    case 'sfRarSet': filterOf(el).rar = RARITIES.map((_, i) => i).filter(i => i <= +el.dataset.upto); break;
+    case 'sfPlain': filterOf(el).plain = !filterOf(el).plain; break;
+    case 'sfSig': filterOf(el).sig = el.dataset.m; break;
     case 'skipTutorial': skipTutorial(); break;
     case 'ackTutorial': {
       const last = tutorialStep() === TUTORIAL[TUTORIAL.length - 1];
@@ -265,7 +268,6 @@ document.addEventListener('keydown', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'autoAdv') state.autoAdvance = ev.target.checked;
-  if (ev.target.id === 'autoSalvage') state.autoSalvage = +ev.target.value;
   if (ev.target.dataset.autofuse != null) { setAutoFuse(+ev.target.dataset.autofuse, ev.target.checked); renderPanels(); }
   if (ev.target.id === 'fxToggle') { state.fx = ev.target.checked; calm(); }
   if (ev.target.id === 'feelSel') { state.feelings = ev.target.value; calm(); }
@@ -355,7 +357,18 @@ function start() {
   renderPanels();
   spawn();
   renderHUD();
-  if (firstBoot) logsModal('wake');   // the boot log sets the scene before the first fight
+  if (firstBoot) {
+    logsModal('wake');   // the boot log sets the scene before the first fight
+    if (CHANGELOG.length) { state.clSeen = CHANGELOG[0].version; renderVersion(); }   // a new player has nothing to catch up on
+  } else if (changelogUnseen()) {
+    // First load since a new changelog entry: show it, after the "While you were away" summary if there is one.
+    const modal = $('modal');
+    if (modal.hidden) changelogModal();
+    else {
+      const mo = new MutationObserver(() => { if (modal.hidden) { mo.disconnect(); changelogModal(); } });
+      mo.observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  }
 
   let last = performance.now(), acc = 0;
   setInterval(() => {

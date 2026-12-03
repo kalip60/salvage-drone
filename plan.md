@@ -1088,9 +1088,9 @@ A self-contained step that rewards the Chapter 1 content that already exists.
   played) to the save now, so future achievements can count past play.
 - **Sim:** include the bonus in the formulas and check Chapter 1 still takes 3–4 h.
 
-## Chapter 2 — Expeditions, the Upgrade Tree and hazards
+## Chapter 2 — Expeditions, Firmware and hazards
 
-**The loop:** expeditions bring back materials → materials buy Upgrade Tree nodes → hazard nodes open
+**The loop:** expeditions bring back materials → materials buy Firmware patches → hazard patches open
 the new zones → new zones add new expedition routes.
 
 **Order *(decided 2026-12-03)*:** the zones come first (C2.0), so expeditions, the tree and hazards have
@@ -1099,7 +1099,7 @@ the game has 10 zones; everywhere else it still ends at The Meltdown.
 
 ### C2.0 Zones 6–10 (first step)
 Playable stages, enemies, elites, bosses and story. No new system yet. Hazards are written down here and
-come with the Upgrade Tree (C2.2/C2.3), so this step's balance is provisional.
+come with Firmware (C2.2/C2.3), so this step's balance is provisional.
 
 **Story: "The Signal".** With the Reactor quiet, the Comms Tower picks up a looping Salvage Ops call from
 Skyhook Station at the top of the orbital elevator: *all SD units, return for debrief*. Scrappy takes the
@@ -1109,8 +1109,8 @@ hook for Chapter 3).
 
 | # | Zone | Hazard (later) | Enemies | Elite | Boss | Boss weak / resists | Gate |
 |---|---|---|---|---|---|---|---|
-| 6 | 🛣️ Highway Graveyard | dust → Dust Filters | Crash Dummy, Tollbooth Turret, Tire Hydra | Toll Collector | 🚛 Jackknife | 📶 / ⚙️ | — |
-| 7 | 🧊 Frozen Data Vault | cold → Insulation | Frost Mite, Tape Golem, Cryo Wisp | Glacier Golem | 🗄️ The Archivist | 🔥 / ⚡ | armour |
+| 6 | 🛣️ Highway Graveyard | — (dust is art only) | Crash Dummy, Tollbooth Turret, Tire Hydra | Toll Collector | 🚛 Jackknife | 📶 / ⚙️ | — |
+| 7 | 🧊 Frozen Data Vault | — (cold is art only) | Frost Mite, Tape Golem, Cryo Wisp | Glacier Golem | 🗄️ The Archivist | 🔥 / ⚡ | armour |
 | 8 | 🏰 Overgrown Citadel | spores → Spore Seals | Vine Strangler, Pollen Drone, Shroom Sentry | Thorn Champion | 🥀 Mother Thorn | 🧪 / 🔥 | repairs |
 | 9 | ⛈️ Storm Array | static → Grounding | Arc Jelly, Relay Totem, Static Kite | Thunderhead | 📡 The Broadcaster | ⚙️ / ⚡ | armour |
 | 10 | 🛗 Orbital Elevator | vacuum → Pressure Seals | Cable Crawler, Vacuum Moth, Docking Drone | Airlock Warden | 🛰️ Skyhook Sentinel (finale) | ⚡ / 📶 | armour |
@@ -1139,7 +1139,7 @@ same as without `--ch2`). Chapter 2 is beatable with Chapter 1's systems alone, 
 
 Optimiser zones: Highway 22m · Data Vault 2h08m · Citadel 1h06m · Storm Array 1h03m · Elevator 2h51m.
 Buildings are maxed (level 5) before Chapter 2, so scrap goes to upgrades (80%) and re-forge. That's the
-opening for the Upgrade Tree: Chapter 2's growth should come from it, and the hazards should become its
+opening for Firmware (C2.2): Chapter 2's growth should come from it, and the hazards should become its
 gates. Retune after the tree (target: Chapter 2 in 3–4 h, like Chapter 1).
 
 ### C2.1 Expeditions ✅ (shipped dark with Chapter 2; no save bump)
@@ -1184,8 +1184,8 @@ cut to a quarter. Returning: 6 runs, 211 + 26. **The amounts are for C2.2 to tun
 - **Not sub-drones** *(decided 2026-12-03)*: sub-drones are kept for a later companion you gear up that
   fights alongside Scrappy. Expeditions are the **Crawler** plus **Signal contacts**.
 - **Materials:** each zone has its own: Copper (Suburbs), Coolant (Metro), Rare Earth, Data Shards, …
-  Chapter 2 zones add theirs once cleared. They pay for Upgrade Tree nodes (hazard nodes cost their
-  zone's material).
+  Chapter 2 zones add theirs once cleared. They pay for Firmware patches (a hazard patch costs the
+  material of the zone before it).
 - The "check back in 2 hours" loop for idle players: active players push zones, idle players run
   expeditions, both feed the same tree. Runs keep going offline (unlike events).
 
@@ -1202,7 +1202,7 @@ vehicle, not a fighter, and it doesn't take gear.
 - **Yield scales with the route's difficulty and the Crawler's modules,** so time sets the pace but
   strength sets the amount (principle 6). A route that's too hard for it gives a partial haul and never
   loses anything (principle 4).
-- One Crawler at the start; a second one from a tree node.
+- One Crawler at the start; a second one from a Firmware patch.
 - Maybe later: a choice card on some returns ("take 40 Copper, or crack the cache for a blueprint?").
 
 **Signal contacts (the side channel).** The Comms Tower picks up other surviving machines (a forklift
@@ -1220,23 +1220,54 @@ Crawler stays the main source.
 - Bay module and tool numbers, run lengths and yields: retune with the sim once C2.2 gives materials a
   use (the bot has a Crawler policy now).
 
-### C2.2 Scrappy's Upgrade Tree (working name — "Rebuild" / "Core Matrix")
-Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap.
-- **Stat nodes:** +HP, +Attack, +Crit, … in small steps — Chapter 2's main steady growth.
-- **Hazard nodes:** Insulation (cold), Sealing (vacuum), Filters (spores), … — what opens each
-  Chapter 2 zone. Each hazard node costs that zone's material, so the order of progress matters.
-- **Quality-of-life nodes:** extra loadout slots, a longer offline cap, auto-equip — the parked Upload
-  chip-tree ideas as normal unlocks.
-- **Cost:** expedition materials + scrap.
+### C2.2 Firmware (Scrappy's upgrade tree)
+Permanent upgrades on the drone itself, not on parts: they stay whatever gear you swap. Each node is a
+**patch**, each ring is a **version**.
+
+**Unlock** *(decided 2026-12-03)*: beating 🗄️ **The Archivist** (zone 7, Chapter 2's second boss).
+The Frozen Data Vault holds SD-7's old firmware next to its decommission order; the Archivist's boss log
+introduces it (story logs stay boss-only). Notice: "Firmware v1.0 installed".
+
+**Shape: zone rings** *(decided 2026-12-03)*. The tree grows outward one ring per boss beaten:
+
+| Ring | Opens | Hazard patch (C2.3) | Paid with |
+|---|---|---|---|
+| v1.0 | beat 🗄️ The Archivist (z7) | Spore Seals → Overgrown Citadel | Cryo Gel (z7) |
+| v2.0 | beat 🥀 Mother Thorn (z8) | Grounding → Storm Array | Spore Resin (z8) |
+| v3.0 | beat 📡 The Broadcaster (z9) | Pressure Seals → Orbital Elevator | Capacitors (z9) |
+| v4.0 | beat 🛰️ Skyhook Sentinel (finale) | — | Carbon Cable (z10); a lead-in to Chapter 3 |
+
+Each hazard patch is paid with the material of the zone just cleared: you prepare for a zone with what
+the last one gave you (no loop where a zone's own material opens it).
+
+**Patch kinds:**
+- **Stat tracks** (multi-level, e.g. Attack 0–10): **% bonuses**, applied in `calcStats` like
+  achievements (flat numbers die against `1.15^L`). Chapter 2's main steady growth. v1.0 tracks cost
+  Chapter 1 materials + Tread Rubber / Cryo Gel, so the old Crawler routes stay worth running.
+- **Hazard patches** (one-off): see the table and C2.3.
+- **Keystones:** one pick-one-of-two per ring, swappable for free. Mostly existing perks, e.g.
+  Overclocked Servos (+atk speed) / Targeting Array (+crit dmg) · Glass Frame (+atk, −HP) / Bulkhead
+  (the reverse) · Specialist (+`weakDmg`) / Generalist (smaller resist penalty).
+- **Quality of life** (one-off): extra loadout slots, longer offline cap, auto-equip, a second Crawler;
+  a 6th equipment slot as a late v3.0/v4.0 capstone.
+- **Respec:** stat tracks and hazard patches are permanent; keystones swap for free.
+- **Cost:** scrap (the big Chapter 2 sink, buildings are maxed) + materials, rising per level.
+- **Where:** tap Scrappy → the Firmware screen (rings drawn around the drone).
 - ✔️ **Replaces part retrofits** (mod slots on parts) — one system instead of two.
-- Achievements stay tiny and free (a reward for what you did); the tree is the main progression you
+- Achievements stay tiny and free (a reward for what you did); Firmware is the main progression you
   choose and pay for.
+
+**Tuning:** C2.1 hauls (~150 materials per full run) are far below several hundred per ring: raise
+Crawler yields (and/or drops) in this step. Sim bot policy: hazard patch first, then the cheapest patch.
+Zones 6–7 come before Firmware, so the Data Vault (2h08m) needs its own pass to reach Chapter 2 in 3–4 h.
 
 ### C2.3 Hazards
 - The zones themselves are C2.0; this step adds their environments.
-- **Each zone has an environment:** cold in the Frozen Data Vault, vacuum on the Orbital Elevator, spores
-  in the Overgrown Citadel. Without the matching hazard node the drone is weaker there (e.g. −50% attack
-  speed in the cold). Old gear still works, but you need protection to use it.
+- **Only zones 8–10 have a hazard** *(decided 2026-12-03)*: spores in the Overgrown Citadel, static in
+  the Storm Array, vacuum on the Orbital Elevator. Highway Graveyard and Frozen Data Vault come before
+  Firmware unlocks, so their dust and cold are background art only.
+- Without the matching hazard patch the drone is weaker there (e.g. −50% attack speed). Old gear still
+  works, but you need protection to use it. The patch sits in the ring the previous boss opens.
 
 ### C2.4 Elite modifiers
 - Elites with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) on normal stages — extends
@@ -1293,7 +1324,7 @@ become normal unlocks instead.
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. ~~Random events (EV.1 system + EV.2 Roll Rush)~~ ✅ (more events in EV.3)
 8. ~~Achievements (small permanent stat bonuses)~~ ✅
-9. **Chapter 2:** Zones 6–10 (C2.0, shipped dark) → expeditions → Upgrade Tree → hazards → elite
+9. **Chapter 2:** Zones 6–10 (C2.0, shipped dark) → expeditions → Firmware → hazards → elite
    modifiers, re-balancing with the sim after each step
 10. Post-game: endless zones
 

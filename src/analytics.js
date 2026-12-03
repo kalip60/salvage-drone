@@ -14,6 +14,11 @@
 //                Drone:Level (every 5th level) · Happening:<id> (score) · Session:Offline (s credited)
 //                Use:<action> (times used this session: fuse, reforge, retune, salvage, plant…)
 //                Settings:StatsOff (play seconds): the last event before the player turns stats off
+//   chapter 2    Chapter:C01:Done (play seconds) when a chapter's finale boss first falls
+//                Expedition:Z03 (material hauled) each Crawler run home · Crawler:<module>:L2 (play seconds)
+//                Trade:<contact> (play seconds) each trade sent · Firmware:Ring:01 (play seconds) a ring opens
+//                Patch:<id>:L2 (play seconds) each patch level installed · Hybrid:<seed> (play seconds) first find
+//                Hazard:<id>:<what> (times this batch: stack, full, charge, arc, shrug, move) with the batches
 //   resource     scrap earned / spent by source and sink, batched every 5 minutes and at session end
 //   error        uncaught errors (message + where), a few per page load
 //   sessions     automatic; a session ends after the tab has been hidden for a minute, so a quick
@@ -34,7 +39,7 @@ const HIDDEN_END = 60_000;        // ms hidden before the session ends
 const FLUSH_EVERY = 300_000;      // ms between scrap / usage batches
 const MAX_ERRORS = 5;             // per page load
 const SOURCES = ['kills', 'offline', 'salvage', 'objectives', 'rollers', 'rush'];
-const SINKS = ['upgrade', 'retune', 'reforge', 'build', 'packs'];
+const SINKS = ['upgrade', 'retune', 'reforge', 'build', 'packs', 'crawler', 'firmware', 'trade'];
 
 const sdk = () => globalThis.gameanalytics;
 const GA = () => sdk()?.GameAnalytics;
@@ -141,6 +146,15 @@ on('eventEnd', (ev, res) => design(`Happening:${slug(ev.id)}`, Number(res?.score
 on('vault', () => design('Vault:Open', play()));
 for (const k of ['fuse', 'reforge', 'retune', 'salvage', 'equip', 'loadout', 'plant', 'harvest', 'graft', 'feed']) on(k, () => used(k));
 on('fuse', (out, kept, auto) => { if (auto) used('autofuse'); });
+// Chapter 2 systems
+on('chapterEnd', (e, ch) => design(`Chapter:C${pad(ch + 1)}:Done`, play()));
+on('crawlerBack', res => design(`Expedition:${zoneId(res.z)}`, res.n));
+on('module', (m, l) => design(`Crawler:${slug(m)}:L${l}`, play()));
+on('trade', c => design(`Trade:${slug(c)}`, play()));
+on('firmware', i => design(`Firmware:Ring:${pad(i + 1)}`, play()));
+on('patch', (id, l, swap) => { if (swap === undefined) design(`Patch:${slug(id)}:L${l}`, play()); else used('keystone'); });
+on('hybrid', (id, first) => { if (first) design(`Hybrid:${slug(id)}`, play()); });
+on('hazard', (id, what) => used(`hazard:${slug(id)}:${slug(what)}`));
 
 // ---- Tutorial funnel: each step reached, finished or skipped ----
 let tutSeen = -1, tutSkipped = false;
@@ -168,7 +182,10 @@ function flush() {
   flow(state.track.income, lastIncome, SOURCES, 'Source');
   flow(state.track.spend, lastSpend, SINKS, 'Sink');
   baseline();
-  for (const [k, n] of Object.entries(uses)) { design(`Use:${k}`, n); delete uses[k]; }
+  for (const [k, n] of Object.entries(uses)) {
+    design(k.startsWith('hazard:') ? `Hazard:${k.slice(7)}` : `Use:${k}`, n);
+    delete uses[k];
+  }
 }
 
 // ---- Errors ----

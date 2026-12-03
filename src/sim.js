@@ -1220,7 +1220,7 @@ export function pickKey(id, o) {
   FW().key[id] = o;
   clampHp();
   log(`💾 ${P.name}: switched to ${P.opts[o].icon} <b>${P.opts[o].name}</b>.`);
-  emit('patch', id, 1);
+  emit('patch', id, 1, o);   // the 4th arg marks a keystone swap, not a new install
   return true;
 }
 

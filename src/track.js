@@ -10,7 +10,7 @@
 //   bosses   zone → { play, level, tries, gear }  first kill of each zone boss; gear is the equipped
 //            kit as [slot, rarity, upgrades, item level, dmg type, sig key, graft] rows
 //   income   source → scrap earned (kills, offline, salvage, objectives, rollers, rush)
-//   spend    sink → scrap spent (upgrade, retune, reforge, build, packs)
+//   spend    sink → scrap spent (upgrade, retune, reforge, build, packs, crawler, firmware, trade)
 //   sessions [[start epoch s, online s, offline s credited at load]]  one per page load
 //   curve    [[play, maxLvl, level, scrap earned so far]]  one point per `every` s of play (15 min to
 //            start); when it fills up it keeps every other point and `every` doubles, so it spans the run

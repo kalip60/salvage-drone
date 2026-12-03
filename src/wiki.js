@@ -11,6 +11,7 @@ import {
   MUT_CHANCE, HYBRID_GROW, HYBRID_GRAFT, BOOK_SCRAP, PACKS,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, MODULES, MODULE_MAX, TOOLS, CONTACTS, THIRD_SOCKET,
   fwOpen, FW_ZONE, FW_RINGS, ringOpen, FIRMWARE, PATCHES, LOADOUT_BASE, OFFLINE_CAP, HAZARDS, THIN_AIR,
+  SPORE_EVERY, SPORE_MAX, SPORE_REGEN, SPORE_DOT, STATIC_FILL, STATIC_TOTEM, STATIC_STUN, STATIC_HIT, STATIC_CHARGE, VACUUM_SPD,
   ROLLER_EVERY, ROLLER_GOLD, ROLLER_KILLS, ROLLER_GOLD_KILLS, ACHIEVEMENTS, ACH_PCT, STORY,
 } from './data.js';
 import { state } from './state.js';
@@ -40,9 +41,13 @@ const PAGES = [
   { id: 'hydro', icon: '🌱', name: 'Greenhouse', open: hydroOpen, lock: () => `Beat ${boss(HYDRO_ZONE)} to open Hydroponics.`, body: greenhouse },
   { id: 'exped', icon: '🚚', name: 'Expeditions', hide: () => !CH2_LIVE, open: expedOpen, lock: () => `Beat ${boss(EXPED_ZONE)} to bring the Comms Tower back online.`, body: expeditions },
   { id: 'fw', icon: '💾', name: 'Firmware', hide: () => FW_ZONE >= ZONES.length, open: fwOpen, lock: () => `Beat ${boss(FW_ZONE)} to recover Scrappy's old firmware.`, body: firmware },
+  { id: 'hazards', icon: '🛡️', name: 'Hazards', hide: () => !CH2_LIVE || !HZ().length, open: () => state.maxLvl > HZ()[0].zone * 10,
+    lock: () => `Reach ${ZONES[HZ()[0].zone].icon} ${ZONES[HZ()[0].zone].name} to meet the first hazard.`, body: hazards },
   { id: 'extras', icon: '✨', name: 'Extras', body: extras },
 ];
 let tab = 'start';
+// The hazards of zones in the game, in zone order.
+const HZ = () => Object.values(HAZARDS).filter(h => h.zone < ZONES.length).sort((a, b) => a.zone - b.zone);
 
 // Its own page in the centre column, like Achievements (the drone keeps fighting). Drawn on open and on a
 // tab switch only, so the screenshots don't reload every tick.
@@ -219,19 +224,46 @@ function firmware() {
       `<b>Stat tracks</b> have several levels, each adding a % to one stat.`,
       `<b>🔑 Keystones</b> install once, then you pick one of two options. Swap between them any time, for free.`,
       `<b>Utilities</b> are one-offs: a longer offline time, or an extra gear set.`,
-      `<b>Hazard protection</b> guards Scrappy against the next zone's hazard (see below).`,
-    ]) + `<p class="muted">Nothing is refunded, so there's no wrong order: every patch stays.</p>`)
-    + hazards();
+      `<b>Hazard protection</b> guards Scrappy against the next zone's hazard (see the 🛡️ Hazards tab).`,
+    ]) + `<p class="muted">Nothing is refunded, so there's no wrong order: every patch stays.</p>`);
 }
-// Plan C2.3: the zone hazards, one line each for zones reached (the rest stay hidden).
+// Plan C2.3: the zone hazards, a section each for zones reached (the rest stay hidden).
 function hazards() {
-  const rows = Object.values(HAZARDS).filter(h => h.zone < ZONES.length && state.maxLvl > h.zone * 10).map(h => {
-    const P = FIRMWARE[h.patch];
-    return `${h.icon} <b>${h.name}</b> in ${ZONES[h.zone].icon} ${ZONES[h.zone].name}: ${h.text} The boss's ${h.move.name} makes it worse.
-      ${P.icon} <b>${P.name}</b> (v${FW_RINGS[P.ring].v}) protects Scrappy${h.bonus ? `, and more: ${h.bonus.replace(/^Grounded: /, '')}` : ''}.`
-      + (h.id === 'vacuum' ? ` <span class="muted">Fire needs air: ${DMG.thermal.icon} Thermal does ×${THIN_AIR} there, protected or not.</span>` : '');
-  });
-  return rows.length ? sec('🛡️ Hazards', `<p>The last zones of Chapter 2 fight back. The chip under Scrappy's health bar shows the hazard right now.</p>` + list(rows)) : '';
+  const seen = HZ().filter(h => state.maxLvl > h.zone * 10), more = HZ().length - seen.length;
+  return sec('Zones that fight back', `<p>The last zones of Chapter 2 each have a hazard: one mechanic that weakens Scrappy in every fight there, bosses included.
+      A chip under Scrappy's health bar shows it as it builds, and each zone's boss has a hazard move that makes it worse.</p>
+      <p>Only that zone's 💾 Firmware hazard patch protects Scrappy; parts and stats don't. The patch sits on the ring the previous boss opens,
+      so it can be ready before you arrive. Whatever a hazard builds up clears when the fight ends.</p>`)
+    + seen.map(hazardSec).join('')
+    + (more ? `<p class="muted">🔒 ${more} more hazard${more > 1 ? 's' : ''} further on.</p>` : '');
+}
+function hazardSec(h) {
+  const Z = ZONES[h.zone], P = FIRMWARE[h.patch], mv = h.move;
+  const adds = Z.enemies.filter(e => e.hz).map(e => `${e.icon} <b>${e.name}</b>`).join(', ');
+  const mats = P.mats.map(m => MATERIALS.find(x => x.id === m)).filter(Boolean).map(m => `${m.icon} ${m.name}`).join(' + ');
+  const how = {
+    spores: [
+      `Every ${SPORE_EVERY} s of fighting adds a spore stack, up to ${SPORE_MAX}. Each stack cuts <b>Regen</b> by ${SPORE_REGEN}%.`,
+      `At ${SPORE_MAX} stacks Scrappy <b>burns</b> for ${SPORE_DOT}% of its Max HP every second.`,
+      adds && `Each hit from ${adds} adds a stack.`,
+      `${boss(h.zone)}'s <b>${mv.name}</b> adds ${mv.n} stacks every ${mv.every} s, so long boss fights hurt most.`,
+      `${P.icon} <b>${P.name}</b> keeps the spores out completely.`,
+    ],
+    static: [
+      `The static meter fills in ${STATIC_FILL} s${adds ? ` (×${STATIC_TOTEM} faster against ${adds})` : ''}.`,
+      `When it's full, an <b>arc</b> stuns Scrappy for ${STATIC_STUN} s and hits it for ${STATIC_HIT}% of its Max HP.`,
+      `${boss(h.zone)}'s <b>${mv.name}</b> fills ${pct(mv.fill)} of the meter every ${mv.every} s.`,
+      `${P.icon} <b>${P.name}</b> stops the stun and the hit, and turns each arc into a charge: Scrappy's next hit does +${STATIC_CHARGE}% (an ⚡ hit). Then the Overload only means more charged hits.`,
+    ],
+    vacuum: [
+      `No air to cool the servos: <b>Attack Speed ×${VACUUM_SPD}</b>.`,
+      `${boss(h.zone)}'s <b>${mv.name}</b> every ${mv.every} s cuts it by the same again for ${mv.time} s.`,
+      `${P.icon} <b>${P.name}</b> removes both cuts.`,
+      `Fire needs air: ${DMG.thermal.icon} Thermal does ×${THIN_AIR} damage here, sealed or not.`,
+    ],
+  }[h.id] || [h.text];
+  return sec(`${h.icon} ${h.name} <span class="muted">· ${Z.icon} ${Z.name}</span>`,
+    list(how) + `<p class="muted">Patch: ${P.icon} ${P.name}, Firmware v${FW_RINGS[P.ring].v}${mats ? `, paid with scrap and ${mats}` : ''}.</p>`);
 }
 
 function extras() {

@@ -1807,9 +1807,10 @@ html.reduce-motion .cl-prompt::before { display: none; }
 }
 
 /* ===== Outpost: Hydroponics greenhouse (plan 5.1, src/greenhouse.js) ===== */
-.gh-screen { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(260px, 1fr) auto; gap: 10px; }
+.gh-screen { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 290px);
+  grid-template-rows: minmax(300px, 1fr) auto; grid-template-areas: 'scene store' 'tray store'; gap: 10px; }
 .gh-screen.op-enter { animation: op-zoom .24s ease-out; }
-.gh-house { padding: 8px; min-height: 0; }
+.gh-house { grid-area: scene; padding: 8px; min-height: 0; display: flex; flex-direction: column; }
 .gh-scene { position: relative; flex: 1; min-height: 0; border-radius: 8px; border: 2px solid #000; overflow: hidden; background: #2a1c25; box-shadow: inset 0 0 40px #000a; }
 .gh-scene > .gh-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .gh-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, #000a 100%); }
@@ -1817,8 +1818,10 @@ html.reduce-motion .cl-prompt::before { display: none; }
 .gh-back { top: 10px; left: 10px; cursor: pointer; }
 .gh-title { top: 10px; left: 50%; transform: translateX(-50%); font-family: var(--head); font-size: 15px; }
 .gh-title small { font-family: var(--body); font-size: 11px; color: var(--muted); }
-.gh-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 10px; }
-.gh-tray { padding: 12px 16px; display: block; }
+/* The tray and the store sit straight in the screen's grid: the store runs down the right side and
+   scrolls, so its long seed list never pushes the scene short. */
+.gh-bottom { display: contents; }
+.gh-tray { grid-area: tray; padding: 12px 16px; display: block; }
 .gh-tray h3 { margin: 0 0 2px; font: 16px var(--head); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .gh-zone { font: 12px var(--body); color: var(--muted); }
 .gh-sub { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
@@ -1832,7 +1835,7 @@ html.reduce-motion .cl-prompt::before { display: none; }
 .gh-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .gh-n { font-size: 11px; color: var(--muted); }
 .gh-dig { margin-left: auto; }
-.gh-store { flex: none; }
+.gh-store { grid-area: store; min-height: 0; overflow-y: auto; }
 .gh-store .op-bld { margin-bottom: 10px; }
 .gh-packs { margin-top: 8px; }
 .gh-pack.used { font-size: 12px; color: var(--muted); padding: 3px 8px; border: 1px dashed #ffffff26; border-radius: 6px; }
@@ -1879,9 +1882,9 @@ html.reduce-motion .cl-prompt::before { display: none; }
 html.reduce-motion .gh-scrappy { transition: none; }
 html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 @media (max-width: 860px) {
-  .gh-screen { flex: none; grid-template-rows: auto auto; }
+  .gh-screen { flex: none; grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'scene' 'tray' 'store'; }
   .gh-scene { flex: none; aspect-ratio: 1000 / 560; }
-  .gh-bottom { grid-template-columns: 1fr; }
+  .gh-store { overflow: visible; }
   .gh-title { display: none; }
 }
 

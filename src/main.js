@@ -460,14 +460,6 @@ on('chapterEnd', (boss, ch) => setTimeout(() => {
     ok: 'Keep playing',
   });
 }, 1500));
-// Firmware v1.0 (plan C2.2): the Archivist's first kill installs it. Later rings get a log line only.
-on('firmware', i => { if (i === 0) setTimeout(() => showNotice({
-  title: '💾 Firmware v1.0 installed',
-  text: "The Data Vault kept SD-7's factory firmware on ice. Scrappy has loaded it.\n\n"
-    + 'Tap Scrappy (or 💾 Firmware in the sidebar) to install patches: permanent upgrades to the drone itself, '
-    + 'paid with scrap and materials from the Crawler. Each Chapter 2 boss opens a new ring.',
-  ok: 'Open Firmware',
-}).then(() => showFirmware()), 1500); });
 // Phones: the matchup chips (armour, wall, farm...) would cover the enemy in the short scene,
 // so they move to a strip under it. render.js writes to #matchup by id, so it updates wherever it is.
 function dockMatchupOnPhones() {

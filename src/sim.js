@@ -598,11 +598,14 @@ export function skipTutorial() { state.tut.skipped = true; }
 export function coachStep() {
   const st = tutorialStep();
   if (st || !objectivesOn()) return st;
-  return TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state, rt) && (!t.screen || onScreen(t.screen))) || null;
+  const tip = TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state, rt) && (!t.screen || shows(`[data-screen="${t.screen}"]`)));
+  // A tip with `until` completes once the player has done what it asks (its selector is on screen).
+  if (tip && tip.until && shows(typeof tip.until === 'function' ? tip.until(state) : tip.until)) { state.tut.tips.push(tip.id); return coachStep(); }
+  return tip || null;
 }
 // A tip with `screen` waits until that screen (data-screen in render.js) is showing.
-function onScreen(name) {
-  const el = typeof document !== 'undefined' && document.querySelector(`[data-screen="${name}"]`);
+function shows(sel) {
+  const el = typeof document !== 'undefined' && document.querySelector(sel);
   return !!el && el.getClientRects().length > 0;
 }
 export const isTip = st => TIPS.includes(st);

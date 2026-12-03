@@ -34,6 +34,7 @@ export const CHANGELOG = [
         '📈 Stat tracks, plus pick-one keystones you can swap for free.',
         '🛰️ **Long-Range Uplink** stretches offline progress to 12 h, and **Spare Rack** adds a 4th gear set.',
         '👆 Open it from the sidebar, or tap Scrappy on the equipment screen.',
+        '🎓 A short guided tour of Firmware follows your first hazard, and walks you to the patch against it.',
       ] },
       { name: 'Hazards', items: [
         '🍄 **Spores** in the Overgrown Citadel build up during a fight: less Regen, then a slow burn. Spore Seals keep them out.',
@@ -1169,7 +1170,28 @@ export const TIPS = [
     ready: (s, r) => !!(r && r.enemy && r.enemy.zone === h.zone && r.rebootT <= 0) && !(s.mastery[h.zone] > 0),
     text: s => hazardTip(h, hasPatch(s, h.patch)),
   })),
+  // The Firmware tour starts once the first hazard tip is dismissed: that's when a patch first matters.
+  // Steps with `until` complete on their own once that selector is on screen (the player did the thing);
+  // it can be a function of the state. The tour walks to the patch against the hazard that started it.
+  ...(FW_ZONE < ZONES.length ? [
+    { id: 'fw', tour: 'Firmware', target: 'fwBtn', until: '[data-screen="fw"]', dim: true, icon: '💾',
+      ready: s => fwOpen(s) && !!fwHazard(s),
+      text: 'The Archivist gave Scrappy back its factory <b>Firmware</b>: permanent upgrades to the drone itself, whatever parts it wears. Open <b>💾 Firmware</b> in the sidebar.' },
+    { id: 'fwRings', tour: 'Firmware', target: 'fwRings', screen: 'fw', ack: true, dim: true, icon: '💿',
+      ready: s => s.tut.tips.includes('fw'),
+      text: 'Each ring is a firmware version. <b>v1.0</b> in the middle is open, and every Chapter 2 boss opens the next ring out. Each node on a ring is a <b>patch</b>.' },
+    { id: 'fwPatch', tour: 'Firmware', target: 'fwPatch', screen: 'fw', until: s => `.fw-node.sel[data-id="${fwHazard(s).patch}"]`, dim: true, icon: '🛡️',
+      ready: s => s.tut.tips.includes('fwRings'),
+      text: s => { const h = fwHazard(s), P = FIRMWARE[h.patch]; return `${P.icon} <b>${P.name}</b> is the patch against ${h.icon} <b>${h.name.toLowerCase()}</b>. <b>Tap it</b> to see what it does.`; } },
+    { id: 'fwInstall', tour: 'Firmware', target: 'fwCard', screen: 'fw', ack: true, dim: true, icon: '🔩',
+      ready: s => s.tut.tips.includes('fwPatch'),
+      text: s => hasPatch(s, fwHazard(s).patch)
+        ? 'It\'s already <b>installed</b>: Scrappy is protected. Other patches cost 🔩 <b>scrap</b> plus <b>materials</b> the 🚚 Crawler brings back; anything you\'re short of shows in red, with the route that has it. That\'s the tour!'
+        : 'Patches cost 🔩 <b>scrap</b> plus <b>materials</b> the 🚚 Crawler brings back; anything you\'re short of shows in red, with the route that has it. Once you have it all, press <b>Install</b> and Scrappy is protected. That\'s the tour!' },
+  ] : []),
 ];
+// The hazard whose tip started the Firmware tour (the first one seen), or undefined.
+export function fwHazard(s) { return Object.values(HAZARDS).find(h => s.tut.tips.includes('hazard_' + h.id)); }
 // The words of a hazard's tip, protected or not.
 function hazardTip(h, safe) {
   const P = FIRMWARE[h.patch], Z = ZONES[h.zone], where = `${P.icon} <b>${P.name}</b> in 💾 Firmware v${FW_RINGS[P.ring].v}`;

@@ -12,7 +12,7 @@ import {
   growSpeed, PACKS, packCost, isVault, vaultOpen, VERSION, CHANGELOG, autoSalvageOn, EVENTS, CHAPTERS, chapterOf, VAULT_ZONE,
   STAT_KEYS, ACHIEVEMENTS, ACH_CATS, ACH_PCT, achBonus,
   CH2_LIVE, expedOpen, EXPED_ZONE, MATERIALS, RUN_LENGTHS, routePlating, routeFactor, MODULES, MODULE_MAX, moduleCost, TOOLS, toolSockets, CONTACTS, FAV_BONUS, BOOST_BONUS,
-  fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT, TIPS,
+  fwOpen, ringOpen, FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, patchEffect, keyOptText, fwBonus, loadoutSlots, MAT, TIPS, fwHazard,
   hazardOf, hazardPatched, SPORE_MAX, SPORE_REGEN, VACUUM_SPD, THIN_AIR,
 } from './data.js';
 import { achBonusText } from './achievements.js';
@@ -534,6 +534,10 @@ function coachTarget(step) {
     case 'loadouts': return { el: $('loadouts') };
     case 'hazard': return { el: $('hazardChip') };   // plan C2.3: the chip under Scrappy's health bar
     case 'outpost': return { el: $('outpostBtn') };
+    case 'fwBtn': return { el: $('fwBtn') };
+    case 'fwRings': return { el: q('#fwRings .fw-svg') };
+    case 'fwPatch': { const h = fwHazard(state); return { el: h && q(`#fwRings .fw-node[data-id="${h.patch}"]`) }; }
+    case 'fwCard': return { el: q('#fwSide .fw-card') };
     case 'bayStorage': return { el: q('.bay-storage') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
     case 'event': return { el: $('eventBanner'), clip: $('scene') };

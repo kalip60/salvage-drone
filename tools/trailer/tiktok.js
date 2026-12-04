@@ -250,7 +250,7 @@ export async function run({ mark = () => {} } = {}) {
   unhead(); $('ttVs').classList.remove('on');
   const end = $('ttEnd');
   end.innerHTML = `<div class="box">${after}<div class="word">SALVAGE</div><div class="word b">DRONE</div>
-    <div class="tag">Dress up your drone</div><div class="play" id="ttPlay">PLAY NOW</div></div>`;
+    <div class="tag">Free Idle RPG</div><div class="play" id="ttPlay">PLAY NOW</div></div>`;
   end.classList.add('on');
   await wait(700);
   $('ttPlay').classList.add('on'); sfx.clunk();

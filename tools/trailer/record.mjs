@@ -5,6 +5,7 @@
 //   node tools/trailer/record.mjs --out=some/dir   (--keep leaves the captured frames in <out>/.work)
 //   node tools/trailer/record.mjs --cut=tiktok    the vertical (1080×1920) "dress up Scrappy" short (tiktok.js)
 //   node tools/trailer/record.mjs --cut=tiktok15  a 15 s silent vertical cut of it (tiktok15.js)
+//   node tools/trailer/record.mjs --cut=tiktok18  an 18 s silent ad: build your own drone (tiktok18.js)
 //
 // How: serves the repo, opens the game in headless Chrome and plays the scripted director
 // (tools/trailer/director.js) on the live game in real time. Chrome's DevTools screencast captures the
@@ -33,6 +34,8 @@ const CUTS = {
   tiktok: { director: 'tiktok.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-tiktok.mp4' },
   // 15 s, no sound track: customise Scrappy, a taste of the rest, 'Free Idle RPG · PLAY NOW'.
   tiktok15: { director: 'tiktok15.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-15s.mp4', silent: true },
+  // 18 s, no sound track: the hook / upgrade / fight-loot-upgrade / scrap-to-legend / CTA ad.
+  tiktok18: { director: 'tiktok18.js', W: 720, H: 1280, file: 'salvage-drone-scrap-to-legend-18s.mp4', silent: true },
 };
 const cut = CUTS[arg('cut')?.split('=')[1] || 'trailer'];
 if (!cut) throw new Error('unknown --cut; one of ' + Object.keys(CUTS).join(', '));

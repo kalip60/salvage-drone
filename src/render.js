@@ -18,7 +18,7 @@ import {
 import { achBonusText } from './achievements.js';
 import { state } from './state.js';
 import {
-  rt, calcStats, bossPaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
+  rt, calcStats, advancePaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
   ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
   routeOpen, routeTime, runPreview, canUpgradeModule, tradePrice, tradeGives, patchLevel, patchBlock,
@@ -308,14 +308,17 @@ export function renderHUD() {
 
   const need = st === 10 ? 1 : KILLS_PER_STAGE;
   const cleared = state.lvl < state.maxLvl;
-  const paused = bossPaused();
-  const frontBoss = ZONES[zoneOf(state.maxLvl)].boss;
+  const paused = advancePaused();
+  const frontSt = stageOf(state.maxLvl);
+  const frontFoe = frontSt === 10 ? ZONES[zoneOf(state.maxLvl)].boss : isElite(state.maxLvl) ? eliteOf(zoneOf(state.maxLvl)) : null;
   $('stageProg').style.width = (cleared ? 100 : state.kills / need * 100) + '%';
   const farming = state.farm && state.farm === state.lvl;
   $('stageProgText').textContent =
     farming && st === 10 ? `🔁 Farming ${z.boss.name} · ${masteryLabel(zoneOf(state.lvl))}`
     : farming ? `🔁 Farming ${z.name} ${st} — staying here`
-    : paused && cleared && state.lvl === state.maxLvl - 1 ? `Farming — boss retries paused. ${frontBoss.name} is weak to ${DMG[frontBoss.weak].icon} ${DMG[frontBoss.weak].name}`
+    : paused && cleared && state.lvl === state.maxLvl - 1 ? (frontFoe
+      ? `Farming — retries paused. ${frontFoe.name} is weak to ${DMG[frontFoe.weak].icon} ${DMG[frontFoe.weak].name}`
+      : `Farming — retries of stage ${frontSt} paused. Get better parts first`)
     : cleared ? 'Stage cleared — farming'
     : st === 10 ? `Defeat the boss within ${BOSS_TIME}s to unlock the next zone`
     : elite && !eliteBeaten(zoneOf(state.lvl)) ? `Defeat the elite — the first one drops ${eliteDropText}`
@@ -326,6 +329,8 @@ export function renderHUD() {
   $('cargoAlert').hidden = !(full && (farming || cleared));
   $('cargoCount').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
+  const retryText = frontSt === 10 ? '👑 Retry boss' : isElite(state.maxLvl) ? '★ Retry elite' : `↻ Retry stage ${frontSt}`;
+  if ($('retryBoss').textContent !== retryText) $('retryBoss').textContent = retryText;
   const fb = $('farmBtn'), canFarm = isCleared(state.lvl);
   // Progressive UI: hidden until the objectives strip reaches it (always shown while it's in use).
   fb.hidden = !unlocked('farm') && !farming;

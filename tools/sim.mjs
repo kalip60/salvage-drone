@@ -229,7 +229,7 @@ function gateStep(t) {
     sim.startFarm(target.lvl);
     run.farmT = t;
     run.gate.farmed++;
-  } else if (sim.bossPaused() && t - run.lastRetry >= 300) { sim.travel(wall); run.lastRetry = t; }
+  } else if (sim.advancePaused() && t - run.lastRetry >= 300) { sim.travel(wall); run.lastRetry = t; }
 }
 
 // Outpost (plan 4.4): retune the boss arm to the boss's weakness, re-forge it, build, auto-fuse.

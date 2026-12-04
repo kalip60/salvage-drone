@@ -142,7 +142,7 @@ function bosses() {
   return shot('boss', 'A boss fight: the timer above the boss shows how long before it escapes.')
     + sec('Boss fights', list([
       `Bosses must be destroyed within <b>${BOSS_TIME} s</b> or they escape and Scrappy drops back a stage.`,
-      `After ${WALL_FAILS} failed tries in a row, Auto stops retrying and a 🧱 wall shows the boss's weakness and a good boss to farm. <b>👑 Retry boss</b> tries again.`,
+      `After ${WALL_FAILS} failed tries in a row at your furthest stage (a boss, an elite or any other stage), Auto stops retrying and a 🧱 wall shows the weakness and a good boss to farm. The <b>Retry</b> button tries again; an elite or stage wall also gets a new try each time Scrappy levels up.`,
       `Boss drops are a few item levels above their stage: farm the last boss to gear up for the next.`,
       `<b>Mastery</b> counts your kills of each boss (tiers ${tiers}). Each tier raises that boss's rarity odds and signature chance.`,
     ]))

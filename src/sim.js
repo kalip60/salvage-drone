@@ -500,7 +500,7 @@ function stageCleared(e) {
     }
   }
   if (state.farm === state.lvl) return;   // farm mode: repeat this stage
-  if (state.autoAdvance && state.lvl < state.maxLvl && !(state.lvl + 1 === state.maxLvl && bossPaused())) {
+  if (state.autoAdvance && state.lvl < state.maxLvl && !(state.lvl + 1 === state.maxLvl && advancePaused())) {
     state.lvl++;
     fullHp();
   }
@@ -510,19 +510,29 @@ function stageCleared(e) {
 function recordFailure(lvl) {
   if (state.wall.lvl === lvl) state.wall.fails++;
   else state.wall = { lvl, fails: 1 };
-  if (bossPaused() && state.wall.fails === WALL_FAILS) {
-    const b = ZONES[zoneOf(lvl)].boss;
-    const h = hazardOf(zoneOf(lvl));
-    log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`
-      + (h && !hazardPatched(state, h) ? ` ${h.icon} ${h.name}: ${BOSS_GATE.hazard(FIRMWARE[h.patch])}.` : '')
-      + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : ''), 'bad');
+  state.wall.at = state.level;   // the drone level of this failure: an elite or stage wall waits for a stronger one
+  if (advancePaused() && state.wall.fails === WALL_FAILS) {
+    if (stageOf(lvl) === 10) {
+      const b = ZONES[zoneOf(lvl)].boss;
+      const h = hazardOf(zoneOf(lvl));
+      log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`
+        + (h && !hazardPatched(state, h) ? ` ${h.icon} ${h.name}: ${BOSS_GATE.hazard(FIRMWARE[h.patch])}.` : '')
+        + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : ''), 'bad');
+    } else {
+      const el = isElite(lvl) ? eliteOf(zoneOf(lvl)) : null;
+      log(`🛑 Auto-advance won't retry ${el ? `the elite <b>${el.name}</b>` : `<b>stage ${stageOf(lvl)}</b>`} until Scrappy levels up or you tap Retry.`
+        + (el ? ` It's weak to ${DMG[el.weak].icon} ${DMG[el.weak].name}.` : '') + ' Better parts help too.', 'bad');
+    }
   }
 }
 // The stage the player keeps failing at, or null.
 export const wallStage = () => (state.wall.fails >= WALL_FAILS && state.wall.lvl === state.maxLvl ? state.wall.lvl : null);
-// Auto-advance stops walking into the frontier boss after WALL_FAILS failures in a row.
-export const bossPaused = () =>
-  state.wall.lvl === state.maxLvl && stageOf(state.maxLvl) === 10 && state.wall.fails >= WALL_FAILS;
+// Auto-advance stops walking into the frontier stage after WALL_FAILS failures in a row: a boss, an elite
+// or a plain stage. Without this, a death drops Scrappy one stage and Auto walks straight back in, so an
+// idle drone at a wall dies there forever. At an elite or stage wall Auto tries once more after each
+// level-up (a boss waits for Retry); the wall itself, and its farm hint, stay up until the stage is cleared.
+export const advancePaused = () => state.wall.lvl === state.maxLvl && state.wall.fails >= WALL_FAILS
+  && (stageOf(state.wall.lvl) === 10 || state.wall.at === state.level);
 
 function onDeath() {
   log(`💀 Destroyed by ${rt.enemy.name}. Rebooting…`, 'bad');

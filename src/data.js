@@ -57,6 +57,7 @@ export const CHANGELOG = [
       { name: 'Balance & polish', items: [
         '⚖️ Chapter 2 takes about 4 h to clear.',
         '🔁 The farm hint now points to a boss from the chapter you\'re stuck in.',
+        '🛑 **Auto-advance stops at any wall,** not just bosses: after 3 failed tries in a row at an elite or a stage, it farms the stage before until Scrappy levels up or you tap Retry. Before, an idle drone could die at the same elite all night.',
         '📋 The changelog is easier to read: each version folds open, and older ones start closed.',
         '✨ A new part\'s shine now sweeps across it for 3 seconds before it settles into the still gleam.',
         '🌀 Boss parts\' gold rays spin for 3 seconds when they drop (and while you hover them), then hold still. A big hold of boss parts no longer lags the game.',

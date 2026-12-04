@@ -87,6 +87,9 @@ try {
   await page.send('Page.stopScreencast');
   const duration = wall1.w - wall0;
   const list = frames.map(f => ({ file: f.file, t: f.wall - wall0 })).sort((a, b) => a.t - b.t);
+  // Gaps in the screencast (the page stalled) show as frozen frames in the video: name them.
+  const gaps = list.map((f, i) => i && f.t - list[i - 1].t > 0.12 ? `${list[i - 1].t.toFixed(2)}–${f.t.toFixed(2)} s` : null).filter(Boolean);
+  if (gaps.length) log('Stalls (no frames): ' + gaps.join(', '));
   log(`Captured ${list.length} frames over ${duration.toFixed(1)} s (${(list.length / duration).toFixed(1)} fps from the screencast), audio: ${wall1.rate ? wall1.rate + ' Hz' : 'none'}`);
 
   // ---- Encode (in the browser, WebCodecs), then mux ----

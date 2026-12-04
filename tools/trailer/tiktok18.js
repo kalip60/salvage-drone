@@ -90,13 +90,17 @@ export async function prepare() {
   junkKit();
   snappy();
   immortal(true);
-  cine(true);
   music(0);
-  holdSpawn();
-  rt.enemy = null;
-  S.renderHUD();
   dim(true);
-  await wait(400);
+  // The hook plays over the dark backdrop, so the next shot's layout is set up now, unseen: leaving
+  // cinematic mode, opening the Equipment tab and zooming in re-lays the whole page, which stalled
+  // the capture for half a second when it happened on the cut.
+  cine(false);
+  document.querySelector('[data-action="mtab"][data-tab="equip"]')?.click();
+  foe(14, { z: 1, pick: 0, secs: 9, arm: 'kinetic' });
+  await wait(100);
+  camera(1.55);
+  await wait(700);
 }
 
 export async function run({ mark = () => {} } = {}) {
@@ -112,12 +116,8 @@ export async function run({ mark = () => {} } = {}) {
 
   // ---- 2. Upgrades on the real Equipment panel, zoomed (2–6 s) --------------------------------------
   flash(220);
-  hideDoll(); dim(false); cine(false);
+  hideDoll(); dim(false);
   document.body.classList.add('tt-ui');
-  document.querySelector('[data-action="mtab"][data-tab="equip"]')?.click();
-  foe(14, { z: 1, pick: 0, secs: 8, arm: 'kinetic' });
-  await wait(30);
-  camera(1.55);
   say('Every part <em>changes</em> your drone');
   const chip = $('ttChip');
   chip.style.top = '74%';

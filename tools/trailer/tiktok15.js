@@ -34,13 +34,19 @@ export async function prepare() {
   junkKit();
   snappy();
   immortal(true);
-  cine(true);
   music(0);
-  holdSpawn();
-  rt.enemy = null;
-  S.renderHUD();
   dim(true);
-  await wait(400);
+  // Re-laying out the page (leaving cinematic mode, a first visit to a screen) stalls the capture for
+  // a few frames, so it all happens now, unseen: the greenhouse is drawn once, then the Equipment
+  // tab is left open with a fight on. The dimmed shots after it play over that same layout.
+  cine(false);
+  S.showOutpost(null, 'hydro');
+  await wait(300);
+  S.showExplore();
+  $('modal').hidden = true;
+  document.querySelector('[data-action="mtab"][data-tab="equip"]')?.click();
+  foe(14, { z: 1, pick: 0, secs: 7, arm: 'kinetic' });
+  await wait(600);
 }
 
 export async function run({ mark = () => {} } = {}) {
@@ -64,10 +70,8 @@ export async function run({ mark = () => {} } = {}) {
 
   // ---- 2. The real game: gear goes on mid-fight (1.6–4.4 s) -----------------------------------
   flash(260);
-  unhead(); hideDoll(); dim(false); cine(false);
+  unhead(); hideDoll(); dim(false);
   document.body.classList.add('tt-ui');
-  document.querySelector('[data-action="mtab"][data-tab="equip"]')?.click();
-  foe(14, { z: 1, pick: 0, secs: 6, arm: 'kinetic' });
   head('Equip it…', '…and he <em style="font-style:normal;color:#ffb020">wears</em> it in battle');
   await wait(400);
   for (const [slot, it] of [
@@ -85,7 +89,7 @@ export async function run({ mark = () => {} } = {}) {
   flash(240);
   holdSpawn(); rt.enemy = null; S.renderHUD();
   document.body.classList.remove('tt-ui');
-  cine(true); dim(true);
+  dim(true);
   junkKit();
   head('Mix &amp; match', '5 slots · 5 damage types');
   for (const dmg of ['kinetic', 'thermal', 'electric', 'corrosive', 'signal'])
@@ -101,15 +105,13 @@ export async function run({ mark = () => {} } = {}) {
 
   // ---- 5. Greenhouse, then grafts (9.6–11.6 s) ------------------------------------------------
   flash(220, 0.6);
-  hideDoll(); cnt.classList.remove('on'); dim(false); cine(false);
+  hideDoll(); cnt.classList.remove('on'); dim(false);
   document.body.classList.add('tt-ui');
   S.showOutpost(null, 'hydro');
   head('Grow plants', 'and graft them onto your gear 🌱');
   await wait(900);
-  S.showExplore();
-  $('modal').hidden = true;
   document.body.classList.remove('tt-ui');
-  cine(true); dim(true);
+  dim(true);   // the grafts play over the greenhouse, dimmed: no switching back
   for (const [slot, seed] of [['chassis', 'bloom'], ['arm', 'ivy']]) {
     S.state.equipped[slot].graft = seed; S.renderPanels();
     show('🌱 Graft', `${SEEDS[seed].icon} ${SEEDS[seed].name}`, SEEDS[seed].color, { sound: false });

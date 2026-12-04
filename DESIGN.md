@@ -59,7 +59,9 @@ slot and rarity can play very differently. Tutorial parts have fixed lines.
 
 ## World
 
-Five zones × 10 stages. Stages 1–9: one enemy each — destroy it to clear. Stage 10: boss (drops a part every kill, plus maybe a signature part).
+Five zones × 10 stages. Stages 1–9: one enemy each — destroy it to clear. A zone's three normal enemies share one
+weakness, so every stage 1–9 of a zone wants the same arm: Suburb ⚙️, Metro ⚡, Mall ⚙️, Server 📶, Reactor 🔥,
+Highway 🧪, Vault 🧪, Citadel 🔥, Storm 📶, Elevator 🧪. Stage 10: boss (drops a part every kill, plus maybe a signature part).
 Dying = reboot (3 s) and retreat one stage.
 
 **Elites (stage 5 of every zone, ★ pip):** a tougher version of a zone enemy (×3 HP, ×1.3 attack,

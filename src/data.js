@@ -65,6 +65,7 @@ export const CHANGELOG = [
         '🎞️ **New Graphics setting:** Light stops the small looping animations inside the drone, enemy and Outpost art. Auto (the default) switches to Light by itself when the game runs slow.',
         '🔨 **Pick how far to re-forge:** the Workshop\'s re-forge card has a target level, from one level up to the furthest it reaches. A shorter re-forge costs less, and each Workshop level makes the same target cheaper.',
         '🪴 **The greenhouse stands on tiered benches,** each row stepped up behind the one in front, so the camera sits much closer at every size: the troughs and plants are bigger and the back row is as easy to read as the front.',
+        '🎯 **Each stage has one weakness:** every enemy on a stage is now weak to the same damage type, whichever one spawns, and the next stage switches to another (stage 1 ⚙️, 2 🔥, 3 ⚡, 4 🧪, 6 📶, 7 ⚙️, 8 🔥, 9 ⚡). Hover a stage button to see it. Elites and bosses keep their own.',
       ] },
       { name: 'Fixes', items: [
         '♻️ Salvaging a big pile of ✦ signature parts no longer pushes the confirm button off screen: the box is wider and the list scrolls.',

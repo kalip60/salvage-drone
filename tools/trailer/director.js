@@ -515,3 +515,6 @@ export async function run({ mark = () => {} } = {}) {
   mark('end');
   immortal(false);
 }
+
+// Shared with the other cuts (tiktok.js): the trailer's sounds and game-control helpers.
+export { overlay, sfx, cine, music, immortal, foe, killed, holdSpawn, partNamed, wear, snappy };

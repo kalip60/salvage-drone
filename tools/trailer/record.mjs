@@ -2,7 +2,8 @@
 //
 //   npm run trailer
 //   node tools/trailer/record.mjs --headed       watch it play in a real window
-//   node tools/trailer/record.mjs --out=some/dir
+//   node tools/trailer/record.mjs --out=some/dir   (--keep leaves the captured frames in <out>/.work)
+//   node tools/trailer/record.mjs --cut=tiktok    the vertical (1080×1920) "dress up Scrappy" short (tiktok.js)
 //
 // How: serves the repo, opens the game in headless Chrome and plays the scripted director
 // (tools/trailer/director.js) on the live game in real time. Chrome's DevTools screencast captures the
@@ -24,8 +25,15 @@ const work = join(outDir, '.work');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-// Layout size in CSS px; the device scale factor renders it at 1920×1080.
-const W = 1280, H = 720, DSF = 1.5, OW = W * DSF, OH = H * DSF, FPS = 30;
+// Each cut: its director module, layout size in CSS px (the device scale factor renders it at full
+// HD) and file name.
+const CUTS = {
+  trailer: { director: 'director.js', W: 1280, H: 720, file: 'salvage-drone-trailer.mp4' },
+  tiktok: { director: 'tiktok.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-tiktok.mp4' },
+};
+const cut = CUTS[arg('cut')?.split('=')[1] || 'trailer'];
+if (!cut) throw new Error('unknown --cut; one of ' + Object.keys(CUTS).join(', '));
+const { W, H } = cut, DSF = 1.5, OW = W * DSF, OH = H * DSF, FPS = 30;
 
 const { srv, port } = await serve(root, work);
 const { proc, browser } = await launchChrome({ width: W, height: H, headless: !arg('headed') });
@@ -44,7 +52,7 @@ try {
   await new Promise(r => setTimeout(r, 1500));
   await page.click(W / 2, 20);   // a real gesture: starts the game's audio
   log('Staging…');
-  await page.evaluate(`(async () => { window.D = await import('/tools/trailer/director.js'); await D.prepare(); })()`);
+  await page.evaluate(`(async () => { window.D = await import('/tools/trailer/${cut.director}'); await D.prepare(); })()`);
 
   // ---- Capture (real time) ----
   const frames = [];
@@ -60,7 +68,7 @@ try {
   });
   await page.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: OW, maxHeight: OH, everyNthFrame: 1 });
   await new Promise(r => setTimeout(r, 500));
-  log('Recording (about 65 s, in real time)…');
+  log('Recording (in real time)…');
   wall0 = await page.evaluate(`(() => { const w = Date.now() / 1000; __tap.start(w); return w; })()`);
   await page.evaluate(`D.run({ mark: m => console.log('mark ' + m) })`);
   const wall1 = await page.evaluate(`(async () => {
@@ -87,9 +95,9 @@ try {
   const video = { width: OW, height: OH, fps: FPS, desc: Buffer.from(enc.video.desc, 'base64'), samples: split(readFileSync(join(work, 'video.h264')), enc.video.index) };
   if (video.samples.some((x, i) => i && x.ts < video.samples[i - 1].ts)) throw new Error('encoder reordered frames (B-frames); the muxer does not write ctts');
   const audio = enc.audio && { rate: enc.audio.rate, desc: Buffer.from(enc.audio.desc, 'base64'), samples: split(readFileSync(join(work, 'audio.aac')), enc.audio.index) };
-  const file = join(outDir, 'salvage-drone-trailer.mp4');
+  const file = join(outDir, cut.file);
   writeFileSync(file, mux(video, audio));
-  rmSync(work, { recursive: true, force: true });
+  if (!arg('keep')) rmSync(work, { recursive: true, force: true });   // --keep leaves the frames in .work to look at
   log(`Saved ${file}`);
   log(`  ${OW}×${OH} · ${FPS} fps · ${enc.video.codec}${audio ? ' + AAC ' + audio.rate + ' Hz' : ' (no audio)'} · ${(video.samples.length / FPS).toFixed(1)} s · ${(readFileSync(file).length / 1e6).toFixed(1)} MB`);
 } catch (e) {

@@ -1366,7 +1366,7 @@ html.reduce-motion .ach-toast.show { animation-name: achToastFade; }
   .sprite.mob.art.elite { width: 122px; height: 112px; }
   .sprite.drone { width: 100px; height: 92px; }
   .panel-head { flex-wrap: wrap; }
-  .ph-actions { width: 100%; margin-left: 0; }
+  .ph-actions { width: 100%; margin-left: 0; flex-wrap: wrap; }
   .zbtn { width: 28px; height: 28px; font-size: 14px; }
   .zbtn.ch { width: 26px; font-size: 12px; }
   .pip { font-size: 11px; }

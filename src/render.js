@@ -292,7 +292,7 @@ function renderStageNav() {
       : `Stage ${st} · enemies weak to ${DMG[STAGE_WEAK[st]].name}`;
     const wall = l === wallStage() ? ' wall' : '';
     const farm = l === state.farm ? ' farm' : '';
-    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${elite ? ' elite' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : elite ? '★' : st}</button>`;
+    pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${elite ? ' elite' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : elite ? '★' : `${st}<span class="pip-wk">${dmgSVG(STAGE_WEAK[st])}</span>`}</button>`;
   }
   setHTML($('pips'), pips);
   // Zone buttons for the chapter on screen; with a second chapter unlocked, a tab per chapter in front

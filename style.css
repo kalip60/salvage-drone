@@ -715,6 +715,10 @@ button.roller.golden:hover:not(:disabled), button.roller.golden:active:not(:disa
 .pip.boss { font-size: 14px; }
 .pip.elite { font-size: 14px; color: #ffb830; }
 .pip.elite.cur { color: #241500; }
+/* The weakness every enemy on the stage shares, after the stage number. */
+.pip { white-space: nowrap; }
+.pip-wk { margin-left: 2px; }
+.pip-wk svg { width: 11px; height: 11px; vertical-align: -1px; }
 .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 4px; }
 .switch input { display: none; }
 .knob { width: 34px; height: 18px; border-radius: 9px; background: #11161a; border: 1px solid var(--edge-hi); position: relative; transition: background .2s; }

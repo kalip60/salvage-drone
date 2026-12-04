@@ -631,8 +631,6 @@ function shows(sel) {
   return !!el && el.getClientRects().length > 0;
 }
 export const isTip = st => TIPS.includes(st);
-// Does this coach step hold the game? `ack` steps and tips do (unless `free`), and `pause` steps.
-export const coachHolds = st => !!st && (!!st.pause || (!!st.ack && !st.free));
 // "Got it" on an explanation-only step or a tip.
 export function ackTutorial() {
   const st = coachStep();

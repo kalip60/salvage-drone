@@ -10,7 +10,7 @@
 
 import { ZONES, zoneOf, ROLLER_FIRST, ROLLER_EVERY, ROLLER_TIME, ROLLER_GOLD } from './data.js';
 import { state } from './state.js';
-import { rt, catchRoller, objectivesOn, coachStep, coachHolds } from './sim.js';
+import { rt, catchRoller, objectivesOn, coachStep } from './sim.js';
 import { emit } from './events.js';
 import { rollerSVG, rollerBox } from './art.js';
 import { reducedMotion } from './motion.js';
@@ -29,7 +29,7 @@ export const rollerCount = () => live.length;
 // Only while the player could plausibly be watching: past the tutorial, drone up, no modal or coach bubble open.
 const canSpawn = () => rollerCtl.auto && objectivesOn() && rt.rebootT <= 0 && $('modal').hidden && !coachStep();
 // A coach bubble that holds the game (an explanation or tip waiting for "Got it") holds the rollers too.
-const held = () => { if (rollerCtl.hold) return true; return coachHolds(coachStep()); };
+const held = () => { if (rollerCtl.hold) return true; const st = coachStep(); return !!st && !!(st.ack || st.pause); };
 
 // Options (Roll Rush): lane (0 = the ground, 1–2 stacked above it), time (seconds to reach the drone),
 // scale (size), taps (taps to break it), kills (payout override: a number or a function called at the

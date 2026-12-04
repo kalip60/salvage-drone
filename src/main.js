@@ -6,7 +6,7 @@ import {
   rt, tick, spawn, travel, equip, unequip, salvage, salvageFiltered, bulkSalvageList, upgrade,
   calcStats, giveStarterKit, offlineProgress, resetRuntime,
   saveLoadout, applyLoadout, clearLoadout, loadoutEmpty, loadoutsUsing, startFarm, stopFarm, skipTutorial, ackTutorial, tutorialStep,
-  coachStep, coachHolds, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
+  coachStep, unlockStory, retune, chooseRetune, reforge, fuse, fuseAll, fuseAllCount, fuseSuggest, setAutoFuse, startBuild,
   plantSeed, harvest, digUp, feed, graft, ownedPart, sendCrawler, upgradeModule, startTrade, installPatch, pickKey,
 } from './sim.js';
 import { emit, on } from './events.js';
@@ -441,7 +441,8 @@ function start() {
     const now = performance.now();
     acc += Math.min(60, (now - last) / 1000);   // cap catch-up when the tab was throttled
     last = now;
-    if (coachHolds(coachStep())) acc = 0;   // the game waits while a tutorial explanation, tip or `pause` step is open (not a `free` one)
+    const step = coachStep();
+    if (step && (step.ack || step.pause)) acc = 0;   // the game waits while a tutorial explanation, tip or `pause` step is open
     while (acc >= TICK) { tick(TICK); acc -= TICK; }
     renderHUD();
   }, 100);

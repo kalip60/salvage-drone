@@ -198,7 +198,8 @@ const ALL_ZONES = [
       { name: 'Lawn Drone', icon: '🚁' },
     ],
     elite: { name: 'Rat King', art: 'Rust Rat' },
-    boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic' },
+    // 25% weaker than FIRST_BOSS_HP and the usual boss attack alone would make it: many new players stalled here.
+    boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic', hpX: 0.75, atkX: 0.75 },
     loot: { slots: { arm: 30, chassis: 25, sensor: 15, utility: 15, core: 15 }, arms: { kinetic: 50, thermal: 25, electric: 25 } },
     bossLoot: { slots: { arm: 40, chassis: 20, core: 20, sensor: 10, utility: 10 }, arms: { electric: 60, kinetic: 20, thermal: 20 } },
     roller: { kind: 'tire', name: 'Runaway Tire' },
@@ -1055,14 +1056,14 @@ const hasJunk = s => s.inv.some(it => it.name === TUTORIAL_JUNK) || Object.value
 // if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
 // clicks "Got it". Steps already done out of order complete instantly. `target` names what the
 // spotlight points at (render.js coachTarget); `dim` darkens everything else; `pause` holds the fight
-// (as `ack` steps do) until the step is done. `free` lets an `ack` step's fight run on (no hold), and
-// `mini` draws the bubble small.
+// (as `ack` steps do) until the step is done.
 export const TUTORIAL = [
-  // The very first thing a new player sees: the fight is already running, nothing dims or pauses.
-  // Weakness is explained later, with the Electric arm and at the Warlord.
-  { drops: 0, target: 'enemy', ack: true, free: true, mini: true, icon: '⚔️',
-    text: 'Scrappy fights <b>on its own</b> — every stage is one fight.',
-    done: s => s.maxLvl > 1 },
+  { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',
+    text: 'Scrappy fights <b>on its own</b>. Destroy this enemy to clear the stage — every stage is one fight.',
+    done: () => false },
+  { drops: 0, target: 'weakness', ack: true, dim: true, icon: '🎯',
+    text: 'Every enemy has a <b>weakness</b>. Hit it with the matching arm type for ×1.5 damage; a resisted type only does ×0.6.',
+    done: () => false },
   { drops: 1, target: 'chassis', dim: true, icon: '🛡️',
     text: 'You found a <b>chassis</b>! Click it, then <b>Equip</b> to bolt it on (or double-click it).',
     done: s => !!s.equipped.chassis || !s.inv.some(it => it.slot === 'chassis') },
@@ -1078,7 +1079,7 @@ export const TUTORIAL = [
     done: () => false },
   // Right after the Rat King drops it (the fixed elite drop), while the Warlord is still ahead.
   { drops: 3, target: 'electric', dim: true, icon: '⚡',
-    text: 'The Rat King dropped an <b>Electric arm</b>. Every enemy has a <b>weakness</b>: the matching arm type does ×1.5 damage, a resisted one only ×0.6. The Warlord at stage 10 is weak to ⚡ Electric. Click it, then <b>Equip</b>.',
+    text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord at stage 10 fears. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
   // Shown when the Warlord spawns (the fight holds while it's open); steps past once it's beaten.
   { drops: 3, ready: atWarlord, target: 'weakness', ack: true, dim: true, icon: '💀',

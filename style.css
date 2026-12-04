@@ -747,9 +747,6 @@ button.roller.golden:hover:not(:disabled), button.roller.golden:active:not(:disa
   line-height: 1.4; box-shadow: 0 6px 22px #000c, 0 0 14px #ffb02033;
 }
 .coach-bubble.enter { animation: pop .35s ease-out; }
-.coach-bubble.mini { width: min(230px, calc(100vw - 16px)); padding: 7px 10px; font-size: 12px; }
-.coach-bubble.mini .coach-head { display: none; }
-.coach-bubble.mini .coach-actions { margin-top: 5px; }
 .coach-arrow {
   position: absolute; top: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
   background: #1c1606; border-left: 1px solid var(--amber); border-top: 1px solid var(--amber);

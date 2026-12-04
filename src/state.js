@@ -8,7 +8,7 @@ import { newTrack, cleanTrack } from './track.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 18;
+export const CURRENT_V = 19;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -191,6 +191,9 @@ const MIGRATIONS = {
   // v18: the tutorial's opening weakness bubble (index 1) went out; weakness is taught with the Electric
   // arm instead. Saves past it shift back by one.
   17: s => { if (s.tut && s.tut.step >= 2) s.tut.step--; },
+  // v19: that bubble is back at index 1. Saves that ran step 17 as v18 saves and are past index 0 shift
+  // forward again (a v17 save that was on the bubble itself skips it).
+  18: s => { if (s.tut && s.tut.step >= 1) s.tut.step = Math.min(s.tut.step + 1, TUTORIAL.length); },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.

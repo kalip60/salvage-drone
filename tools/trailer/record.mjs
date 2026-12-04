@@ -4,6 +4,7 @@
 //   node tools/trailer/record.mjs --headed       watch it play in a real window
 //   node tools/trailer/record.mjs --out=some/dir   (--keep leaves the captured frames in <out>/.work)
 //   node tools/trailer/record.mjs --cut=tiktok    the vertical (1080×1920) "dress up Scrappy" short (tiktok.js)
+//   node tools/trailer/record.mjs --cut=tiktok15  a 15 s silent vertical cut of it (tiktok15.js)
 //
 // How: serves the repo, opens the game in headless Chrome and plays the scripted director
 // (tools/trailer/director.js) on the live game in real time. Chrome's DevTools screencast captures the
@@ -30,6 +31,8 @@ mkdirSync(work, { recursive: true });
 const CUTS = {
   trailer: { director: 'director.js', W: 1280, H: 720, file: 'salvage-drone-trailer.mp4' },
   tiktok: { director: 'tiktok.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-tiktok.mp4' },
+  // 15 s, no sound track: customise Scrappy, a taste of the rest, 'Free Idle RPG · PLAY NOW'.
+  tiktok15: { director: 'tiktok15.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-15s.mp4', silent: true },
 };
 const cut = CUTS[arg('cut')?.split('=')[1] || 'trailer'];
 if (!cut) throw new Error('unknown --cut; one of ' + Object.keys(CUTS).join(', '));
@@ -73,7 +76,7 @@ try {
   await page.evaluate(`D.run({ mark: m => console.log('mark ' + m) })`);
   const wall1 = await page.evaluate(`(async () => {
     const w = Date.now() / 1000, a = __tap.stop(w);
-    if (!a) return { w };
+    if (!a || ${!!cut.silent}) return { w };
     const all = new Float32Array(a.L.length * 2); all.set(a.L, 0); all.set(a.R, a.L.length);
     await fetch('/__upload?name=audio.f32', { method: 'POST', body: all.buffer });
     return { w, rate: a.rate, samples: a.L.length };

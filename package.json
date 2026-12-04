@@ -7,6 +7,7 @@
     "stamp": "node tools/stamp.mjs",
     "trailer": "node tools/trailer/record.mjs",
     "tiktok": "node tools/trailer/record.mjs --cut=tiktok",
+    "tiktok15": "node tools/trailer/record.mjs --cut=tiktok15",
     "itch": "node tools/itch/build.mjs",
     "itch:serve": "node tools/itch/build.mjs --serve",
     "itch:cover": "node tools/itch/build.mjs --cover",

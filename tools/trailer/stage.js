@@ -45,7 +45,7 @@ export function showcase({ lvl = 12, level = 30, gear = 3, arm = 'electric', zon
   setState(s);
   Object.assign(s, {
     level, lvl, maxLvl: Math.max(lvl, zonesBeaten * 10 + 1), scrap: 48210, autoAdvance: false,
-    tut: { drops: TUTORIAL_DROPS.length, step: TUTORIAL.length, skipped: false, tips: ['rollers', 'rollRush', 'recycler', 'outpost', 'hydro', 'graft', 'sets'] },
+    tut: { drops: TUTORIAL_DROPS.length, step: TUTORIAL.length, skipped: false, tips: ['rollers', 'rollRush', 'recycler', 'outpost', 'hydro', 'graft', 'sets'], shown: [] },
     obj: { i: 99, unlocks: [...OBJ_UNLOCKS] },
     story: { got: ['wake', 'boss0', 'boss1', 'boss2', 'boss3'], read: ['wake', 'boss0', 'boss1', 'boss2', 'boss3'] },
     totalKills: 4218, bossKills: 61, playTime: 3 * 3600 + 1240, fx: true, motion: 'full', motionNoted: true,

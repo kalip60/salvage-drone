@@ -260,3 +260,6 @@ export async function run({ mark = () => {} } = {}) {
   mark('end');
   immortal(false);
 }
+
+// Shared with the shorter cut (tiktok15.js).
+export { layer, flash, dim, head, unhead, show, hideDoll, slotLabel, rc, put, junkKit, look };

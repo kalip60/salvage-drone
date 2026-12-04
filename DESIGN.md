@@ -235,7 +235,7 @@ Saves from before tracking start it at load, flagged as started mid-run.
 ## Later ideas (post-MVP)
 
 - **Hydroponics:** greenhouse (5.1), grafting (5.2), mutations and the seed book (5.3) shipped; next: building levels, nutrients, Vault G (plan Phase 5).
-- **Set bonuses, boss traits** (Phase 2 step 6); **elite modifiers** (Shielded, Regenerating…).
+- **Set bonuses, boss traits** (Phase 2 step 6).
 - **Expeditions:** send scavenger sub-drones on timed runs for crafting materials (the "jobs" system).
 - **Crafting:** combine 3 parts of a rarity into 1 of the next, or reroll a part's damage type.
 - **Mutations:** cross-plant adjacent plots for hybrid seeds.

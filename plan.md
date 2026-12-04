@@ -1420,7 +1420,7 @@ leans on a different stat so the two armour gates (9, 10) don't feel the same:
   per zone; bot policy stays "hazard patch first".
 - **One tick:** the hazard lives in the shared `tick()`, so offline boss farming and the sim get it too.
 - **Enemies (light touch):** Pollen Drones add a spore stack, Relay Totems speed the static meter, and
-  each boss gets one hazard move (e.g. Mother Thorn's spore burst). Elite modifiers stay in C2.4.
+  each boss gets one hazard move (e.g. Mother Thorn's spore burst). Elite modifiers were dropped (C2.4).
 - **UI:** a hazard chip in the HUD showing current strength (stacks / meter / slowed), a "🛡️ Protected"
   badge once patched, a zone-map line ("Spores · Spore Seals in Firmware v1.0"), particles that follow
   the motion setting.
@@ -1467,9 +1467,8 @@ falls (×5.4), the Elevator doesn't (×0.2–0.3). So no amount of Chapter 1 far
 - **Open:** Chapter 2 is ~4h20m, a bit over the 3–4 h target. The Elevator (1h06m) is the longest; trim
   `FW_TIERS[2]` or the v3.0 track materials if a player test agrees.
 
-### C2.4 Elite modifiers
-- Elites with modifiers (Shielded, Regenerating, Splitting, Reflects Thermal) on normal stages — extends
-  the Phase 2 boss traits / Phase 3 mid-zone elites. Chapter 2's enemy twist.
+### ~~C2.4 Elite modifiers~~ — dropped *(decided 2026-12-04)*
+Chapter 2 is released as it is; it doesn't need an enemy twist added after the fact.
 
 ### Later chapters
 - One new system each. Candidate for Chapter 3: **a second drone frame** (different slots, e.g. two arms
@@ -1522,8 +1521,8 @@ become normal unlocks instead.
 6. **Phase 6: balance checks ✅ (6.1–6.3), 6.6 systems as gates, 3–4 h ✅** (open items in 6.6)
 7. ~~Random events (EV.1 system + EV.2 Roll Rush)~~ ✅ (more events in EV.3)
 8. ~~Achievements (small permanent stat bonuses)~~ ✅
-9. **Chapter 2:** Zones 6–10 (C2.0, shipped dark) → expeditions → Firmware → hazards → elite
-   modifiers, re-balancing with the sim after each step
+9. **Chapter 2:** Zones 6–10 (C2.0, shipped dark) → expeditions → Firmware → hazards, re-balancing with the sim
+   after each step ✅ (released 2026-12-03; elite modifiers dropped)
 10. Post-game: endless zones
 
 ## Open questions for us

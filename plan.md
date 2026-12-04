@@ -1427,7 +1427,7 @@ leans on a different stat so the two armour gates (9, 10) don't feel the same:
 - **Scrappy's feelings:** cough / sparks / strained emotes while unprotected, a relieved line when the
   patch installs.
 
-### C2.3b Firmware gates ✅ *(2026-12-03, 0.61)*
+### C2.3b Firmware gates ✅ *(2026-12-03, 0.6)*
 **Why:** a player test cleared all of Chapter 2 in ~28 min with re-forge only: no Crawler, no Firmware, no
 hazard patches. That save had sat ~9 h at the old stage-50 cap (Chapter 2 shipped dark), so its parts were
 all Precursor signature parts with grafts and +13 upgrades. Re-forged to the frontier, they were ×74
@@ -1457,7 +1457,7 @@ it. **Decided:** Firmware is where Chapter 2's power comes from, and hazards are
 |---|---|---|---|
 | Before (0.6) | ~3h13m | 5h46m (4h57m–6h59m) | 30 |
 | Before, `--no-fw` | ~8h48m: **beatable** | 11h21m | — |
-| **After (0.61)** | **~4h18m** (Citadel 48m · Storm 50m · Elevator 1h06m) | 6h51m | 65 |
+| **After (0.6)** | **~4h18m** (Citadel 48m · Storm 50m · Elevator 1h06m) | 6h51m | 65 |
 | After, sig bot | — | 8h38m (+26%, parity ✔) | 67 |
 | After, `--no-fw` / `--no-hazard-patch` | stuck at Mother Thorn, 8/8 | — | — |
 

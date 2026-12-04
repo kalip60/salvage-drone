@@ -1,7 +1,7 @@
 // Static game data and pure balance formulas. No DOM, no state.
 
 // Game version shown in the sidebar and the changelog. Bump it when a release ships.
-export const VERSION = '0.61';
+export const VERSION = '0.6';
 
 // Release notes, newest first. Each entry: { version: '0.5', date: '2026-12-02', title: 'Headline',
 //   intro: 'Optional one-line summary', sections: [{ name: 'New', items: ['🎵 **Lead:** rest', ...] }] }
@@ -13,21 +13,6 @@ export const autoSalvageOn = f => typeof f === 'number' ? f > 0
   : !!f && f.rar.length > 0 && (f.plain || f.sig !== 'keep');
 
 export const CHANGELOG = [
-  { version: '0.61', date: '2026-12-03', title: 'Firmware is the way up',
-    intro: 'Chapter 2 could be cleared with re-forged Chapter 1 gear alone. Now its last three zones need Scrappy\'s Firmware.',
-    sections: [
-      { name: 'Hazards are gates', items: [
-        '🛡️ **No patch, no boss:** without its hazard patch, the bosses of the Overgrown Citadel, Storm Array and Orbital Elevator are **shielded**. Scrappy\'s hits do nothing until Spore Seals, Grounding or Pressure Seals is installed.',
-        '🧱 The boss plate, the wall message and the wiki say which patch opens each boss.',
-      ] },
-      { name: 'Firmware carries Chapter 2', items: [
-        '📈 **Tougher zones:** enemies in the Overgrown Citadel are ×2.5 tougher (HP and Attack), in the Storm Array ×10 and on the Orbital Elevator ×40. Parts and re-forge alone won\'t keep up, however long you farm.',
-        '⚔️ **Attack, Max HP and Regen tracks now multiply:** +15% per level, compounding, so a maxed Combat Routines is about ×4 Attack (was +80%). Self-Repair is +10% per level, compounding.',
-        '💾 **v2.0 gets Combat Routines II and Chassis Integrity II,** so every ring has the Attack and Max HP for the zone it opens. The v3.0 and v4.0 tracks are now III and IV.',
-        '💎 Stat tracks cost about half the materials per level.',
-        '⚖️ Chapter 2 takes about 4 h to clear.',
-      ] },
-    ] },
   { version: '0.6', date: '2026-12-03', title: 'Chapter 2',
     intro: 'Beat The Meltdown and the Comms Tower comes back online: five new zones, the Crawler, Signal contacts and Scrappy\'s Firmware.',
     sections: [
@@ -50,12 +35,16 @@ export const CHANGELOG = [
         '🛰️ **Long-Range Uplink** stretches offline progress to 12 h, and **Spare Rack** adds a 4th gear set.',
         '👆 Open it from the sidebar, or tap Scrappy on the equipment screen.',
         '🎓 A short guided tour of Firmware follows your first hazard, and walks you to the patch against it.',
+        '⚔️ **Attack, Max HP and Regen tracks multiply:** +15% per level, compounding, so a maxed Combat Routines is about ×4 Attack. Self-Repair is +10% per level, compounding.',
+        '💾 Every ring has the Attack and Max HP tracks for the zone it opens: Combat Routines and Chassis Integrity I to IV.',
       ] },
       { name: 'Hazards', items: [
         '🍄 **Spores** in the Overgrown Citadel build up during a fight: less Regen, then a slow burn. Spore Seals keep them out.',
         '⚡ **Static** in the Storm Array charges up and arcs into Scrappy, stunning it. Grounding stops that and turns each arc into a charged hit.',
         '🫧 **Vacuum** on the Orbital Elevator slows Scrappy\'s attacks until Pressure Seals go in. Fire burns weakly up there either way.',
         '🛡️ A chip under Scrappy\'s health bar shows the hazard as it builds, and each boss there has a hazard move of its own.',
+        '🔒 **No patch, no boss:** without its hazard patch, the bosses of the Overgrown Citadel, Storm Array and Orbital Elevator are **shielded**. Scrappy\'s hits do nothing until Spore Seals, Grounding or Pressure Seals is installed. The boss plate, the wall message and the wiki say which patch opens each boss.',
+        '📈 **Firmware carries the late zones:** enemies in the Overgrown Citadel, Storm Array and Orbital Elevator hit far harder and take far more punishment. Parts and re-forge alone won\'t keep up there, however long you farm.',
       ] },
       { name: 'Also new', items: [
         '📖 **The Wiki** is now its own page, with screenshots and a tab for each part of the game: basics, parts, matchups, bosses, the Outpost, the greenhouse, Expeditions and Firmware. Tabs for things you haven\'t unlocked yet stay locked.',
@@ -66,7 +55,7 @@ export const CHANGELOG = [
         '🎉 The thank-you for playing now comes at the Chapter 2 finale.',
       ] },
       { name: 'Balance & polish', items: [
-        '⚖️ Chapter 2 takes about 3 h 20 min to clear.',
+        '⚖️ Chapter 2 takes about 4 h to clear.',
         '🔁 The farm hint now points to a boss from the chapter you\'re stuck in.',
         '📋 The changelog is easier to read: each version folds open, and older ones start closed.',
         '✨ A new part\'s shine now sweeps across it for 3 seconds before it settles into the still gleam.',

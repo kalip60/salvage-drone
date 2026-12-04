@@ -161,6 +161,31 @@ const ARM = {
     <path d="M124 57 L134 55 L158 65.5 L126 66 Z" fill="#ffe08a"/>
     <path d="M128 70 L134 66 H142 M138 66 L142 61" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="142" cy="61" r="1.5" fill="${c}"/>${emit(c, 156, 4)}`,
+  // The Archivist: a gold lance with a frozen ice tip.
+  cryoLance: c => `${shoulder}${wrist}
+    <path d="M122 60 H146 V71 H122 Z" fill="#e0a21f" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M125 62.5 H143" stroke="#ffe08a" stroke-width="2" stroke-linecap="round"/>
+    <rect x="128" y="55" width="5" height="21" rx="2" fill="#bfe8ff" stroke="${DK}" stroke-width="2.5"/>
+    <rect x="137" y="55" width="5" height="21" rx="2" fill="#bfe8ff" stroke="${DK}" stroke-width="2.5"/>
+    <path d="M144 54 L170 65.5 L144 77 L148 65.5 Z" fill="#e8f8ff" stroke="${DK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M148 65.5 L144 54 L170 65.5 Z" fill="#bfe8ff"/>
+    <path d="M151 62 L163 65" stroke="${c}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M152 52 l-1.5 -5 M156 79 l1.5 5 M160 55 l2 -4" stroke="#bfe8ff" stroke-width="2" stroke-linecap="round"/>${emit('#bfe8ff', 168, 4)}`,
+  // Mother Thorn: a thorny vine whip curling out of a gold grip.
+  thornWhip: c => `${shoulder}${wrist}
+    <rect x="123" y="58.5" width="10" height="14" rx="2.5" fill="#e0a21f" stroke="${DK}" stroke-width="3"/>
+    <path d="M125 61 H131" stroke="#ffe08a" stroke-width="1.6" stroke-linecap="round"/>
+    ${limb('M133 65.5 C141 65 141 53 149 53 C157 53 156 67 165 63', 4, '#3f8a46')}
+    <path d="M139 60 l-4 -3 l5 -1 M147 54 l0 -6 l4 4 M154 59 l5 -1 l-3 5 M160 65 l2 5 l2 -5" fill="#e0a21f" stroke="${DK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="165.5" cy="63" r="3.4" fill="${c}" stroke="${DK}" stroke-width="2"/>`,
+  // The Broadcaster: a gold lightning rod crackling at the tip.
+  lightningRod: c => `${shoulder}${wrist}
+    ${limb('M125 65.5 H152', 4, '#e0a21f')}
+    <path d="M127 64 H150" stroke="#ffe08a" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M133 60 V71 M141 60 V71" stroke="${DK}" stroke-width="3"/><path d="M133 61 V70 M141 61 V70" stroke="#ffe08a" stroke-width="1.2"/>
+    <circle cx="156" cy="65.5" r="5.5" fill="#ffe08a" stroke="${DK}" stroke-width="3"/>
+    <circle cx="154.5" cy="64" r="1.6" fill="#fff"/>
+    <path d="M160 53 l-4 6 h4.5 l-4 6 M162 72 l4 3.5 l-4 1.5 l4 4 M165 61 l5 -2 l-1 4 l5 -2" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${emit(c, 157, 6)}`,
 };
 
 // ---- Utility: hardware on the left (drawn behind the hull). `a` = rarity colour.

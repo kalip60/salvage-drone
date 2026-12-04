@@ -2159,3 +2159,52 @@ small.bay-bad, span.bay-bad { font-size: 11px; font-weight: 700; }
 }
 @media (max-width: 480px) { .bay-tab { font-size: 11px; padding: 7px 2px; gap: 4px; } .bay-routes { grid-template-columns: 1fr 1fr; } .bay-route-btn { padding: 6px; } .bay-rm { font-size: 20px; } }
 .bay-role { font-size: 12px; color: #ffd27a; }
+
+/* ===== "More" tab (phones only) =====
+   Desktop and tablet: the wrapper vanishes from layout and its tabs sit in the nav as before.
+   Phone bottom bar: only Explore / Outpost / Firmware / Logs stay on the bar; the rest open from "More"
+   as a sheet above it. The More tab lights up and shows a dot when a tab inside it is active or badged. */
+.side-more { display: contents; }
+.side-more-btn { display: none; }
+@media (max-width: 860px) {
+  .side-more-btn { display: flex; }
+  .side-more-btn .si-dot { display: none; width: 10px; min-width: 10px; height: 10px; padding: 0; font-size: 0; }
+  .side-nav:has(.side-more .si-badge:not([hidden])) .side-more-btn .si-dot { display: block; }
+  .side-nav:has(.side-more .side-item.active) .side-more-btn,
+  .side-nav.more-open .side-more-btn {
+    background: linear-gradient(180deg, #ffb02033, #ffb0200a); border: 1px solid #ffb02055; border-top: 3px solid var(--amber); padding-top: 4px;
+  }
+  .side-more {
+    display: none; position: fixed; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 31;
+    min-width: 200px; flex-direction: column; gap: 2px; padding: 6px;
+    background: linear-gradient(180deg, #1b2127fa, #12161afa); border: 2px solid var(--edge); border-radius: 12px;
+    box-shadow: 0 -4px 22px #000b;
+  }
+  .side-nav.more-open .side-more { display: flex; }
+  /* Inside the sheet tabs are plain rows: icon, full label, badge at the end. */
+  .side-more .side-item {
+    flex: none; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; text-align: left;
+  }
+  .side-more .side-item.active { border-top-width: 1px; padding-top: 10px; }
+  .side-more .si-label, .side-more .si-label[data-short], .side-more .si-label[data-tiny] { font-size: 14px; overflow: visible; }
+  .side-more .si-label[data-short]::after, .side-more .si-label[data-tiny]::after { content: none; }
+  .side-more .si-badge { position: static; margin-left: auto; }
+  .side-more #clBadge { width: auto; height: auto; padding: 1px 6px; font-size: 10px; }
+}
+
+/* Phones: Cargo and Equipment (+ Attributes) are tabs under the scene instead of stacked panels.
+   The equipment side hides only while the Explore page shows the tabs; other pages leave it as it was. */
+.mtabs { display: none; }
+@media (max-width: 860px) {
+  .mtabs { display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 2px solid var(--edge); border-radius: 10px; }
+  .mtab {
+    flex: 1 1 0; min-width: 0; display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+    padding: 8px 6px; font-family: var(--head); font-size: 13px; letter-spacing: 1px; text-transform: uppercase;
+    background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--muted); white-space: nowrap;
+  }
+  .mtab.on { color: var(--text); background: #ffb02022; border-color: #ffb02088; }
+  .mtab .count { font-family: var(--body); font-size: 12px; letter-spacing: 0; color: var(--muted); }
+  .mtab .count.full { color: #ff6b5e; font-weight: 700; }
+  .app[data-mtab="equip"] .panel.cargo { display: none; }
+  .app[data-mtab="cargo"]:has(#exploreView:not([hidden])) :is(.panel.equip, .panel.attrs) { display: none; }
+}

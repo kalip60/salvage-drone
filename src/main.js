@@ -22,6 +22,7 @@ import { applyMotion, reducedMotion, systemReducesMotion, applyGfx, noteFrame } 
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
   showModal, statsModal, showAchievements, settingsModal, motionNote, gfxNote, lootModal, logsModal, showChangelog, changelogUnseen, showChangelogPrompt, hideChangelogPrompt, renderVersion, showOutpost, showExplore, setForgeTarget, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
+  setMobileTab,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -44,6 +45,17 @@ const filterOf = el => el.dataset.t === 'auto' ? state.autoSalvage : state.salva
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-action]');
   if (!ev.target.closest('#ctx') && !(el && /Menu$/.test(el.dataset.action))) closeMenu();
+  // Phone "More" sheet: any click closes it, except the More tab itself, which toggles it.
+  const nav = document.querySelector('.side-nav');
+  if (el && el.dataset.action === 'toggleMore') {
+    const open = nav.classList.toggle('more-open');
+    el.setAttribute('aria-expanded', open);
+    return;
+  }
+  if (nav.classList.contains('more-open')) {
+    nav.classList.remove('more-open');
+    nav.querySelector('.side-more-btn').setAttribute('aria-expanded', false);
+  }
   if (!el || el.disabled) return;
   const a = el.dataset.action;
   switch (a) {
@@ -149,6 +161,7 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'toggleMute': toggleMute(); return;
+    case 'mtab': setMobileTab(el.dataset.tab); return;
     case 'openLoot': lootModal(); return;
     case 'lootStage': lootModal(+el.dataset.lvl); return;
     case 'openLogs': logsModal(el.dataset.id); return;

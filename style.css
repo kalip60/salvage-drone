@@ -61,7 +61,6 @@ button.ghost:hover:not(:disabled) { background: #ffffff0d; border-color: #ffffff
 button.ghost:active:not(:disabled) { box-shadow: none; background: #ffffff14; }
 button.wide { width: 100%; }
 button.mini { padding: 4px 9px; font-size: 12px; }
-button.mute { min-width: 30px; }
 /* Count pill inside a button, e.g. "♻ Salvage (7)". */
 .btn-count {
   display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px;
@@ -1407,7 +1406,7 @@ html.reduce-motion .ach-toast.show { animation-name: achToastFade; }
   .stagebar { flex-wrap: wrap; }
   .pips { order: 3; flex-basis: 100%; }
   .stagebar .nav { order: 1; }
-  .stagebar .switch, .stagebar .retry, .stagebar .farm, .stagebar .mute, .stagebar .loot { order: 2; }
+  .stagebar .switch, .stagebar .retry, .stagebar .farm, .stagebar .loot { order: 2; }
   .stagebar .nav + .nav { margin-right: auto; }
   .pip { height: 28px; }
   .cargo-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 8px; }

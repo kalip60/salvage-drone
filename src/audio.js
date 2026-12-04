@@ -20,11 +20,6 @@ export function applyVolumes() {
 export function toggleMute() {
   state.muted = !state.muted;
   applyVolumes();
-  syncMuteButton();
-}
-export function syncMuteButton() {
-  const b = document.getElementById('muteBtn');
-  if (b) { b.textContent = state.muted ? '🔇' : '🔊'; b.title = state.muted ? 'Unmute (M)' : 'Mute (M)'; }
 }
 
 // ---- Context setup (browsers require a user gesture) ----------------------

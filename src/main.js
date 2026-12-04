@@ -17,7 +17,7 @@ import { calm } from './feelings.js';
 import { showWiki } from './wiki.js';
 import './rollers.js';
 import './happenings.js';
-import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
+import { applyVolumes, toggleMute } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion, applyGfx, noteFrame } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
@@ -160,7 +160,6 @@ document.addEventListener('click', ev => {
       if (tile) openMenu(tile, x, y);
       break;
     }
-    case 'toggleMute': toggleMute(); return;
     case 'mtab': setMobileTab(el.dataset.tab); return;
     case 'openLoot': lootModal(); return;
     case 'lootStage': lootModal(+el.dataset.lvl); return;
@@ -337,7 +336,7 @@ document.addEventListener('change', ev => {
   }
   if (ev.target.id === 'gfxSel') { state.gfx = ev.target.value; applyGfx(); $('gfxNote').innerHTML = gfxNote(); }
   if (ev.target.id === 'statsToggle') setStatsEnabled(ev.target.checked);
-  if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
+  if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); }
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'musicVol') { state.musicVol = +ev.target.value; applyVolumes(); }
@@ -425,7 +424,6 @@ function start() {
     state.motionNoted = true;
   }
   resetRuntime();
-  syncMuteButton();
   renderVersion();
   renderPanels();
   spawn();

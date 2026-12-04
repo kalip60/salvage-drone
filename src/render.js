@@ -645,7 +645,8 @@ export function positionCoach() {
     $('coachAck').hidden = !step.ack;
     $('coachFarm').hidden = !step.farm;   // a step can offer to farm a stage right away
     if (step.farm) { $('coachFarm').dataset.lvl = step.farm; $('coachFarm').textContent = `🔁 Farm stage ${stageOf(step.farm)}`; }
-    $('coachSkip').hidden = tip;   // a tip is a single bubble: "Got it" is all it needs
+    $('coachSkip').hidden = tip || !!step.mini;   // a tip is a single bubble: "Got it" is all it needs
+    bubble.classList.toggle('mini', !!step.mini);   // a small bubble that leaves the fight in view
     if (newStep) bubble.classList.remove('enter'), void bubble.offsetWidth, bubble.classList.add('enter');
     if (r.top < 0 || r.bottom > innerHeight) t.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }

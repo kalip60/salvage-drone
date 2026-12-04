@@ -17,7 +17,7 @@ import {
   moduleCost, TOOLS, DRILL_BONUS, CACHE_MIN_R, CACHE_PRECURSOR, HAUL_RATE, CONTACTS, START_CONTACTS, FAV_BONUS, BOOST_BONUS, tradeScrap, MAT_DROP, MAT_DROP_N,
   FW_RINGS, FIRMWARE, PATCHES, patchMax, patchCost, fwBonus, ringOpen, offlineCap, loadoutSlots,
   hazardOf, hazardPatched, SPORE_EVERY, SPORE_MAX, SPORE_REGEN, SPORE_DOT, STATIC_FILL, STATIC_TOTEM, STATIC_STUN,
-  STATIC_HIT, STATIC_CHARGE, VACUUM_SPD, THIN_AIR,
+  STATIC_HIT, STATIC_CHARGE, VACUUM_SPD, THIN_AIR, outpostOpen,
 } from './data.js';
 import { checkAchievements } from './achievements.js';
 import { state } from './state.js';
@@ -182,7 +182,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const sw = boss || elite ? null : { weak: stageWeak(lvl), resist: t.resist === stageWeak(lvl) ? undefined : t.resist };
   return {
     ...t, ...sw, boss, elite, lvl, zone: zoneOf(lvl), hp, maxHp: hp,
-    atk: enemyAtk(lvl) * (boss ? 1.5 : elite ? ELITE_ATK : 1), def: lvl * 0.4,
+    atk: enemyAtk(lvl) * (boss ? 1.5 * (z.boss.atkX || 1) : elite ? ELITE_ATK : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
   };
@@ -191,7 +191,8 @@ export function makeEnemy(lvl, avg = false, foe = null) {
 // softer so Zone 1 keeps its ~7 min; later bosses are tougher so each gate needs real farming (plan 4.4).
 export const BOSS_HP = 11;
 export const FIRST_BOSS_HP = 8;
-export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP * BAL.bossHp);
+// A boss's own `hpX` (data.js ZONES) scales it on top, as `atkX` does its attack (makeEnemy).
+export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP * BAL.bossHp) * (ZONES[zoneOf(lvl)].boss.hpX || 1);
 
 export function hitDamage(s, e) {
   let mult = 1, tag = '';
@@ -519,7 +520,9 @@ function recordFailure(lvl) {
       const h = hazardOf(zoneOf(lvl));
       log(`🛑 Auto-advance won't retry <b>${b.name}</b> until you do. It's weak to ${DMG[b.weak].icon} ${DMG[b.weak].name}.`
         + (h && !hazardPatched(state, h) ? ` ${h.icon} ${h.name}: ${BOSS_GATE.hazard(FIRMWARE[h.patch])}.` : '')
-        + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : ''), 'bad');
+        + (b.armor ? ` 🛡️ Armoured: ${BOSS_GATE.armor}.` : '') + (b.repair ? ` 🔧 It repairs itself: ${BOSS_GATE.repair}.` : '')
+        // Most players never open the Workshop; re-forging the arm is the usual way past a boss wall.
+        + (outpostOpen(state) ? ' Re-forge your arm at the 🏚️ Outpost Workshop to bring it up to your best item level.' : ''), 'bad');
     } else {
       const el = isElite(lvl) ? eliteOf(zoneOf(lvl)) : null;
       log(`🛑 Auto-advance won't retry ${el ? `the elite <b>${el.name}</b>` : `<b>stage ${stageOf(lvl)}</b>`} until Scrappy levels up or you tap Retry.`
@@ -628,6 +631,8 @@ function shows(sel) {
   return !!el && el.getClientRects().length > 0;
 }
 export const isTip = st => TIPS.includes(st);
+// Does this coach step hold the game? `ack` steps and tips do (unless `free`), and `pause` steps.
+export const coachHolds = st => !!st && (!!st.pause || (!!st.ack && !st.free));
 // "Got it" on an explanation-only step or a tip.
 export function ackTutorial() {
   const st = coachStep();

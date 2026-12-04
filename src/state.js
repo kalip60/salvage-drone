@@ -8,7 +8,7 @@ import { newTrack, cleanTrack } from './track.js';
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
 export const BACKUP_KEY = SAVE_KEY + '-backup';
-export const CURRENT_V = 17;
+export const CURRENT_V = 18;
 const EXPORT_PREFIX = 'SD1:';
 
 const SLOT_KEYS = ['chassis', 'arm', 'core', 'sensor', 'utility'];
@@ -188,6 +188,9 @@ const MIGRATIONS = {
     const spd = [0, 0, 0, 20, 40, 70];
     for (const it of parts) if (it && it.stats && spd[it.r]) it.stats.spd = (it.stats.spd || 0) + spd[it.r];
   },
+  // v18: the tutorial's opening weakness bubble (index 1) went out; weakness is taught with the Electric
+  // arm instead. Saves past it shift back by one.
+  17: s => { if (s.tut && s.tut.step >= 2) s.tut.step--; },
 };
 
 // Turn any parsed save object into a complete current-version state. Throws on garbage.
@@ -220,6 +223,9 @@ export function migrate(data) {
   const goalAt = id => OBJECTIVES.findIndex(g => g.id === id);
   s.obj.i = Math.max(0, Math.floor(+s.obj.i || 0));
   if (typeof s.obj.at === 'string') {
+    // The "Save a Boss loadout" goal went out and the Workshop goal moved up to follow the first boss:
+    // a save stuck on the loadout goal moves to the Workshop one.
+    if (s.obj.at === 'loadout') s.obj.at = 'workshop';
     const j = goalAt(s.obj.at);
     s.obj.i = j >= 0 ? j : Math.min(s.obj.i, OBJECTIVES.length);
   } else if (s.obj.i >= OBJ_OLD_BOSS_FROM) {

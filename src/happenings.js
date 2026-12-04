@@ -11,7 +11,7 @@
 
 import { EVENTS, eventOf, EVENT_FIRST, EVENT_EVERY, EVENT_WARN, EVENT_SUMMARY, RUSH, ROLLER_GOLD } from './data.js';
 import { state } from './state.js';
-import { rt, objectivesOn, coachStep } from './sim.js';
+import { rt, objectivesOn, coachStep, coachHolds } from './sim.js';
 import { emit } from './events.js';
 import { spawnRoller, rollerCtl, rollerCount } from './rollers.js';
 import { $, fmt } from './util.js';
@@ -26,7 +26,7 @@ let summaryT = 0;                   // seconds the last result stays in the bann
 // Something covers the fight scene: a modal or the Outpost view.
 const covered = () => !$('modal').hidden || !$('outpostView').hidden;
 // A coach bubble that holds the game ("Got it" steps and tips, this event's own tip included).
-const held = () => { const st = coachStep(); return !!st && !!(st.ack || st.pause); };
+const held = () => coachHolds(coachStep());
 // Announce only while the player could be watching, and not on top of a normal roller.
 const canStart = () => objectivesOn() && rt.rebootT <= 0 && !covered() && !coachStep() && !rollerCount();
 

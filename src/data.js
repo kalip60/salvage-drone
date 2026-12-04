@@ -210,7 +210,9 @@ const ALL_ZONES = [
       { name: 'Turnstile Mimic', icon: '🚧' },
     ],
     elite: { name: 'Barnacle Tank', art: 'Barnacle Bot' },
-    boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal' },
+    // Softened (hpX/atkX × the usual boss): most players reach it without the Outpost, and the sim's casual
+    // bot (no Workshop) took ~2 h in this zone; now ~1 h. The Outpost bots get through only a few minutes sooner.
+    boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal', hpX: 0.45, atkX: 0.45 },
     loot: { slots: { core: 25, arm: 25, chassis: 20, utility: 15, sensor: 15 }, arms: { electric: 45, corrosive: 35, kinetic: 20 } },
     bossLoot: { slots: { arm: 40, core: 25, chassis: 15, sensor: 10, utility: 10 }, arms: { thermal: 60, electric: 25, corrosive: 15 } },
     roller: { kind: 'manhole', name: 'Loose Manhole Cover' },
@@ -1053,14 +1055,14 @@ const hasJunk = s => s.inv.some(it => it.name === TUTORIAL_JUNK) || Object.value
 // if given, is true). It completes when `done(state)` is true, or — for `ack` steps — when the player
 // clicks "Got it". Steps already done out of order complete instantly. `target` names what the
 // spotlight points at (render.js coachTarget); `dim` darkens everything else; `pause` holds the fight
-// (as `ack` steps do) until the step is done.
+// (as `ack` steps do) until the step is done. `free` lets an `ack` step's fight run on (no hold), and
+// `mini` draws the bubble small.
 export const TUTORIAL = [
-  { drops: 0, target: 'enemy', ack: true, dim: true, icon: '⚔️',
-    text: 'Scrappy fights <b>on its own</b>. Destroy this enemy to clear the stage — every stage is one fight.',
-    done: () => false },
-  { drops: 0, target: 'weakness', ack: true, dim: true, icon: '🎯',
-    text: 'Every enemy has a <b>weakness</b>. Hit it with the matching arm type for ×1.5 damage; a resisted type only does ×0.6.',
-    done: () => false },
+  // The very first thing a new player sees: the fight is already running, nothing dims or pauses.
+  // Weakness is explained later, with the Electric arm and at the Warlord.
+  { drops: 0, target: 'enemy', ack: true, free: true, mini: true, icon: '⚔️',
+    text: 'Scrappy fights <b>on its own</b> — every stage is one fight.',
+    done: s => s.maxLvl > 1 },
   { drops: 1, target: 'chassis', dim: true, icon: '🛡️',
     text: 'You found a <b>chassis</b>! Click it, then <b>Equip</b> to bolt it on (or double-click it).',
     done: s => !!s.equipped.chassis || !s.inv.some(it => it.slot === 'chassis') },
@@ -1076,7 +1078,7 @@ export const TUTORIAL = [
     done: () => false },
   // Right after the Rat King drops it (the fixed elite drop), while the Warlord is still ahead.
   { drops: 3, target: 'electric', dim: true, icon: '⚡',
-    text: 'The Rat King dropped an <b>Electric arm</b> — exactly what the Warlord at stage 10 fears. Click it, then <b>Equip</b>.',
+    text: 'The Rat King dropped an <b>Electric arm</b>. Every enemy has a <b>weakness</b>: the matching arm type does ×1.5 damage, a resisted one only ×0.6. The Warlord at stage 10 is weak to ⚡ Electric. Click it, then <b>Equip</b>.',
     done: s => (s.equipped.arm && s.equipped.arm.dmg === 'electric') || !s.inv.some(it => it.slot === 'arm' && it.dmg === 'electric') },
   // Shown when the Warlord spawns (the fight holds while it's open); steps past once it's beaten.
   { drops: 3, ready: atWarlord, target: 'weakness', ack: true, dim: true, icon: '💀',
@@ -1105,22 +1107,22 @@ const bossGoal = z => ({
 });
 export const OBJECTIVES = [
   { ...bossGoal(0), hint: 'Weak to ⚡ Electric; beat it within 30 s or it escapes. Lost? Farm stage 9 for better parts and levels, then tap 💀 to retry.' },
+  // Right after the first boss, while the Outpost is new: re-forge is what carries Zone 2 (the sim's
+  // casual bot, which never opens the Outpost, takes several times as long there). A "Save a Boss
+  // loadout" goal used to come next; most players stalled on it, so it went out.
+  { id: 'workshop', lvl: 11, icon: '🛠️', text: 'Re-forge or retune a part',
+    hint: 'Open 🏚️ Outpost in the sidebar → Workshop: re-forge your arm up to your best item level, or retune it to a new damage type.',
+    done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },
   // The sets panel appears once every slot holds a part (fullKit), not when the strip gets here.
   { id: 'fullKit', lvl: 11, icon: '🧩', text: 'Equip a part in every slot',
     hint: 'Fill all five slots on your drone — Sensor, Arm, Utility, Core and Chassis — to unlock loadout sets.',
     done: s => fullKit(s) },
-  { id: 'loadout', lvl: 11, icon: '💾', text: 'Save a Boss loadout',
-    hint: 'Loadouts are under Equipment. Open a set\'s ⋯ menu, save your parts, then pick 👑 Boss stages — it swaps in on every boss.',
-    done: s => s.loadouts.some(l => l.trigger === 'boss' && Object.values(l.parts).some(id => id != null)) },
   { id: 'farm', lvl: 12, icon: '🔁', unlocks: 'farm', text: 'Farm a boss',
     hint: 'Go to a beaten boss stage and press 🔁 Farm. Every kill raises its mastery and drop quality.',
     done: s => !!s.farm && stageOf(s.farm) === 10 },
   { id: 'autoSalvage', lvl: 13, icon: '♻️', unlocks: 'autoSalvage', text: 'Turn on Auto-salvage',
     hint: 'In Cargo, open Auto and pick which drops to scrap the moment they land.',
     done: s => autoSalvageOn(s.autoSalvage) },
-  { id: 'workshop', lvl: 14, icon: '🛠️', text: 'Retune or re-forge a part',
-    hint: 'Open 🏚️ Outpost in the sidebar: retune an arm to a new damage type, or re-forge an old part to your best item level.',
-    done: s => !!s.workshop && s.workshop.retunes + s.workshop.reforges > 0 },
   ...ZONES.slice(1, 5).map((_, i) => bossGoal(i + 1)),
   // Chapter 2: each new system gets a goal once its boss opens it — the Bay with
   // The Meltdown, Firmware with The Archivist. `exped`/`fw` may be missing in old saves being migrated.

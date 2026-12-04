@@ -218,7 +218,9 @@ select option { background: #151b20; color: var(--text); }
   box-shadow: 0 8px 20px #0009; min-height: 0;
 }
 .logo { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.logo-drone { width: 96px; height: 88px; animation: bob 2.4s ease-in-out infinite; }
+.logo-drone { width: 96px; height: 88px; }
+/* The logo is a plain, still drone: none of the sprite's idle motion (bob, flame, blink, eye glance, part spins). */
+.logo-drone * { animation: none !important; }
 .logo-text {
   font-family: var(--head); font-size: 22px; line-height: .95; text-align: center; letter-spacing: 1px;
   background: linear-gradient(#ffe08a, #ff9a1f 60%, #d0560f); -webkit-background-clip: text; background-clip: text; color: transparent;

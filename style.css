@@ -2205,6 +2205,8 @@ small.bay-bad, span.bay-bad { font-size: 11px; font-weight: 700; }
   .mtab.on { color: var(--text); background: #ffb02022; border-color: #ffb02088; }
   .mtab .count { font-family: var(--body); font-size: 12px; letter-spacing: 0; color: var(--muted); }
   .mtab .count.full { color: #ff6b5e; font-weight: 700; }
+  /* The tab already names the panel: drop the repeated title (Cargo keeps its Salvage buttons). */
+  .panel.cargo .ph-title, .app:has(#exploreView:not([hidden])) .panel.equip > .panel-head { display: none; }
   .app[data-mtab="equip"] .panel.cargo { display: none; }
   .app[data-mtab="cargo"]:has(#exploreView:not([hidden])) :is(.panel.equip, .panel.attrs) { display: none; }
 }

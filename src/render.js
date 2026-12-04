@@ -148,7 +148,7 @@ function renderCargo() {
   for (let i = state.inv.length; i < cargoMax(state); i++) empty += '<div class="tile empty"></div>';
   setHTML($('cargoGrid'), html + empty, key + empty);
   ui.newIds.clear();
-  $('cargoCount').textContent = `${state.inv.length} / ${cargoMax(state)}`;
+  $('cargoCount').textContent = $('mtabCargo').textContent = `${state.inv.length} / ${cargoMax(state)}`;
 }
 
 function renderDoll() {
@@ -344,6 +344,7 @@ export function renderHUD() {
   const full = state.inv.length >= cargoMax(state);
   $('cargoAlert').hidden = !(full && (farming || cleared));
   $('cargoCount').classList.toggle('full', full);
+  $('mtabCargo').classList.toggle('full', full);
   $('retryBoss').hidden = !(paused && state.lvl !== state.maxLvl);
   const retryText = frontSt === 10 ? '👑 Retry boss' : isElite(state.maxLvl) ? '★ Retry elite' : `↻ Retry stage ${frontSt}`;
   if ($('retryBoss').textContent !== retryText) $('retryBoss').textContent = retryText;
@@ -613,6 +614,12 @@ export function positionCoach() {
   const step = coachStep();
   const box = $('coach');
   const t = step ? coachTarget(step) : {};
+  // Phones: a step pointing into the hidden Cargo / Equipment tab opens that tab (once per step,
+  // so the player can still switch back).
+  if (t.el && step !== coach.tabStep) {
+    const p = t.el.closest('.panel.cargo, .panel.equip');
+    if (p && !p.getClientRects().length) { coach.tabStep = step; setMobileTab(p.classList.contains('cargo') ? 'cargo' : 'equip'); }
+  }
   let r = t.el && t.el.getBoundingClientRect();
   if (r && t.clip) {   // keep the spotlight inside a clipping container (the scene)
     const c = t.clip.getBoundingClientRect();
@@ -1088,6 +1095,15 @@ export function lootModal(lvl = state.lvl) {
 // drone keeps fighting). The map's buildings open their own screens: Workshop (plan 4.1, retune and
 // re-forge), Recycler (plan 4.2, fusing) and Cargo Depot (more cargo slots), each under its building
 // card (plan 4.3).
+// Phones (≤860px) show Cargo or Equipment under the scene, not both: style.css hides the other by .app[data-mtab].
+export function setMobileTab(t) {
+  document.querySelector('.app').dataset.mtab = t;
+  document.querySelectorAll('.mtab').forEach(b => {
+    const on = b.dataset.tab === t;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+}
 // ui.view: 'explore' | 'outpost'; ui.opBld: null (the map) | 'workshop' | 'recycler' | 'depot' | 'hydro' | 'bay'.
 const OP_PEEK = {
   hydro: ['🌱 Hydroponics', `Locked. Grow the last plants on Earth in here — beat ${ZONES[1].boss.icon} <b>${ZONES[1].boss.name}</b> to open it.`],

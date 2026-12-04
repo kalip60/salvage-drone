@@ -25,7 +25,7 @@ import {
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
 import { outpostMapSVG, buildingSVG, crawlerSVG } from './outpost.js';
-import { greenhouseSVG, ghViewBox, ghTiered, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
+import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion, GFX_MODES, autoLiteOn } from './motion.js';
 import { FEELING_MODES } from './data.js';
@@ -1250,7 +1250,7 @@ function refreshGreenhouse(view, enter) {
   if (!$('ghScene') || ui.ghSceneKey !== sceneKey) {
     ui.ghSceneKey = sceneKey;
     ui.ghPlotsKey = ui.ghShelfKey = ui.ghSeen = null;
-    setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}${ghTiered(n) ? ' gh-tier' : ''}">
+    setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}">
       <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel, n)}
         <button class="op-hud gh-back" data-action="opBack" title="Back to the Outpost (Esc)">◀ Outpost</button>
         <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div>

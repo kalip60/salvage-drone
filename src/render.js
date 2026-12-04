@@ -25,7 +25,7 @@ import {
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
 import { outpostMapSVG, buildingSVG, crawlerSVG } from './outpost.js';
-import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
+import { greenhouseSVG, ghViewBox, ghTiered, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
 import { MOTION_MODES, systemReducesMotion, reducedMotion, GFX_MODES, autoLiteOn } from './motion.js';
 import { FEELING_MODES } from './data.js';
@@ -1238,7 +1238,7 @@ const growLeft = (t, to) => Math.ceil(Math.max(0, to * SEEDS[t.sp].grow - t.age)
 function fitGreenhouse() {
   const box = $('ghScene'), svg = box && box.querySelector('.gh-svg');
   if (!svg) return;
-  const vb = ghViewBox(box.clientWidth, box.clientHeight), [x, y, w, h] = vb.split(' ');
+  const vb = ghViewBox(box.clientWidth, box.clientHeight, state.hydro.troughs.length), [x, y, w, h] = vb.split(' ');
   if (svg.getAttribute('viewBox') === vb) return;
   svg.setAttribute('viewBox', vb);
   const v = $('ghVignette');
@@ -1250,7 +1250,7 @@ function refreshGreenhouse(view, enter) {
   if (!$('ghScene') || ui.ghSceneKey !== sceneKey) {
     ui.ghSceneKey = sceneKey;
     ui.ghPlotsKey = ui.ghShelfKey = ui.ghSeen = null;
-    setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}">
+    setHTML(view, `<div class="gh-screen${enter ? ' op-enter' : ''}${ghTiered(n) ? ' gh-tier' : ''}">
       <div class="gh-house panel"><div class="gh-scene" id="ghScene">${greenhouseSVG(look, sel, n)}
         <button class="op-hud gh-back" data-action="opBack" title="Back to the Outpost (Esc)">◀ Outpost</button>
         <div class="op-hud gh-title">🌱 Greenhouse <small>· tap a trough</small></div>
@@ -1276,7 +1276,7 @@ function refreshGreenhouse(view, enter) {
     $('ghMist').style.display = t && plantStage(t) < 4 ? '' : 'none';
   }
   const shelfKey = JSON.stringify(h.sap);
-  if (ui.ghShelfKey !== shelfKey) { ui.ghShelfKey = shelfKey; $('ghShelf').innerHTML = shelfSVG(h.sap); }
+  if (ui.ghShelfKey !== shelfKey) { ui.ghShelfKey = shelfKey; $('ghShelf').innerHTML = shelfSVG(h.sap, n); }
   h.troughs.forEach((t, i) => { const bar = $('ghBar' + i); if (t && bar) bar.setAttribute('width', (146 * Math.min(1, plantProgress(t))).toFixed(1)); });
   setHTML($('ghTray'), ghTrayHTML(sel));
   setHTML($('ghStore'), ghStoreHTML());

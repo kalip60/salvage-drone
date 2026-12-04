@@ -1898,6 +1898,7 @@ html.reduce-motion .gh-drip, html.reduce-motion .gh-mist { display: none; }
 @media (max-width: 860px) {
   .gh-screen { flex: none; grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'scene' 'tray' 'store'; }
   .gh-scene { flex: none; aspect-ratio: 1000 / 560; }
+  .gh-tier .gh-scene { aspect-ratio: 10 / 9; }   /* the tiered 3×3 is about as tall as it is wide */
   .gh-store { overflow: visible; }
   .gh-title { display: none; }
 }

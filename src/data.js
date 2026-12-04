@@ -63,6 +63,7 @@ export const CHANGELOG = [
         '🌀 Boss parts\' gold rays spin for 3 seconds when they drop (and while you hover them), then hold still. A big hold of boss parts no longer lags the game.',
         '🖥️ **Smoother on slower computers:** the scrolling background no longer repaints the scene every frame, and the next zone\'s background is prepared ahead of time.',
         '🎞️ **New Graphics setting:** Light stops the small looping animations inside the drone, enemy and Outpost art. Auto (the default) switches to Light by itself when the game runs slow.',
+        '🔨 **Pick how far to re-forge:** the Workshop\'s re-forge card has a target level, from one level up to the furthest it reaches. A shorter re-forge costs less, and each Workshop level makes the same target cheaper.',
       ] },
       { name: 'Fixes', items: [
         '♻️ Salvaging a big pile of ✦ signature parts no longer pushes the confirm button off screen: the box is wider and the list scrolls.',

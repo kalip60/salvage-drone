@@ -5,7 +5,7 @@ import {
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, bossIlvl, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, TUTORIAL, TUTORIAL_JUNK,
   ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
-  outpostOpen, retuneCost, reforgeCap, reforgeCost, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, typicalStats, lineCount, lineValue, rescaleStats,
+  outpostOpen, retuneCost, reforgeCap, reforgeCost, toolDiscount, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, typicalStats, lineCount, lineValue, rescaleStats,
   BUILDINGS, BUILD_MAX, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
   BASE_SEEDS, isHybrid, canCross, hybridOf, troughNB, crossOdds, HYBRID_GRAFT, BOOK_SCRAP, bookScrap,
@@ -20,7 +20,7 @@ import { state } from './state.js';
 import {
   rt, calcStats, advancePaused, wallStage, loadoutIds, loadoutsUsing, loadoutMissing, loadoutEmpty,
   isCleared, farmTarget, coachStep, isTip, objective, unlocked, readStory, unreadStories,
-  ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock,
+  ownedPart, chooseRetune, fuseLevel, fuseAllCount,bulkSalvageList, ripePlants, canFeed, forgeDonor, reforgeBlock, forgeTarget,
   routeOpen, routeTime, runPreview, canUpgradeModule, tradePrice, tradeGives, patchLevel, patchBlock,
 } from './sim.js';
 import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from './art.js';
@@ -1095,7 +1095,7 @@ const OP_PEEK = {
 };
 // `id`: open the Workshop on that part. `bld`: 'map' | 'workshop' | 'recycler' (default: stay where you were).
 export function showOutpost(id, bld) {
-  if (id != null) { ui.wsSel = +id; bld = 'workshop'; }
+  if (id != null) { if (+id !== ui.wsSel) ui.wsTo = null; ui.wsSel = +id; bld = 'workshop'; }
   if (bld !== undefined) {
     if (bld === 'map' && ui.opBld) ui.opEnter = true;   // back from a building: the yard drops in again
     if (bld !== 'map' && bld !== ui.opBld) ui.opScreenEnter = true;   // a building's screen zooms in once
@@ -1105,6 +1105,8 @@ export function showOutpost(id, bld) {
   refreshOutpost();
 }
 export function showExplore() { setView('explore'); }
+// The Workshop's re-forge target level (null: as far as it reaches). Cleared when another part is picked.
+export function setForgeTarget(to) { ui.wsTo = to == null ? null : +to; }
 // Esc steps back from a building to the map; returns whether it did anything.
 export function outpostBack() {
   if (ui.view !== 'outpost' || !ui.opBld) return false;
@@ -1637,6 +1639,7 @@ function workshopHTML() {
   const inv = [...state.inv].sort((a, b) => !!b.dmg - !!a.dmg || b.r - a.r || b.lvl - a.lvl || a.id - b.id);
   const sel = ownedPart(ui.wsSel) || state.equipped.arm || eq[0] || inv[0];
   if (!sel) return '<p class="muted">No parts to work on yet.</p>';
+  if (sel.id !== ui.wsSel) ui.wsTo = null;
   ui.wsSel = sel.id;
   const tiles = list => list.map(it => tileHTML(it, `data-action="wsPick" data-id="${it.id}" title="${escapeAttr(it.name)}"`, it === sel ? ' on' : '')).join('');
 
@@ -1657,17 +1660,27 @@ function workshopHTML() {
   let reforge;
   if (sel.lvl >= cap) reforge = act('🔨 Re-forge', '', `<p class="muted ws-note">Already at L${sel.lvl} — reach further stages or build up the Workshop to raise the limit.</p>`, true);
   else {
-    const c = reforgeCost(sel, cap, state.outpost.workshop);
-    const after = { ...sel, dmg: undefined, lvl: cap, stats: rescaleStats(sel.stats, sel.lvl, cap) };
+    // The target level: as far as it reaches unless the player dialled it back. A cheaper, shorter
+    // re-forge is fine; each Workshop level makes the same target cheaper.
+    const to = forgeTarget(sel, ui.wsTo), wl = state.outpost.workshop;
+    const c = reforgeCost(sel, to, wl);
+    const after = { ...sel, dmg: undefined, lvl: to, stats: rescaleStats(sel.stats, sel.lvl, to) };
     // Plan 6.6: above FORGE_DONOR_LVL a donor part of the same slot is melted down.
-    const donor = forgeDonor(sel, cap), minR = RARITIES[Math.min(sel.r, FORGE_DONOR_R)];
-    const donorNote = !needsDonor(cap) ? ''
+    const donor = forgeDonor(sel, to), minR = RARITIES[Math.min(sel.r, FORGE_DONOR_R)];
+    const donorNote = !needsDonor(to) ? ''
       : donor ? `<p class="ws-note">♻️ Melts down <b style="color:${RARITIES[donor.r].color}">${escapeHTML(donor.name)}</b> <span class="muted">(${RARITIES[donor.r].name} · L${donor.lvl}, the weakest fitting part in cargo)</span></p>`
       : `<p class="ws-note ws-cost short">♻️ Needs a donor: a ${minR.name} or better ${SLOTS[sel.slot].name.toLowerCase()} in cargo to melt down. Fuse parts at the Recycler or farm a boss for one.</p>`;
-    reforge = act(`🔨 Re-forge <span class="ws-lv">L${sel.lvl} → L${cap}</span>`,
-      `<button class="primary" data-action="wsReforge" data-id="${sel.id}" ${reforgeBlock(sel, cap) ? 'disabled' : ''}>Re-forge ${price(c)}</button>`,
-      `<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
-      ${donorNote}<p class="muted ws-note">Rarity, upgrades and perks stay.</p>`);
+    const lo = sel.lvl + 1, step = (d, label) => {
+      const n = Math.min(cap, Math.max(lo, to + d));
+      return `<button class="ghost" data-action="wsTo" data-to="${n}" ${n === to ? 'disabled' : ''} title="Target L${n}">${label}</button>`;
+    };
+    const stepper = cap - lo < 1 ? '' : `<div class="ws-forge-to" title="Re-forge to this level: lower is cheaper">
+      ${step(-5, '−5')}${step(-1, '−1')}<b>L${to}</b>${step(1, '+1')}${step(5, '+5')}
+      <button class="ghost" data-action="wsTo" data-to="" ${to === cap ? 'disabled' : ''}>Max L${cap}</button></div>`;
+    reforge = act(`🔨 Re-forge <span class="ws-lv">L${sel.lvl} → L${to}</span>`,
+      `<button class="primary" data-action="wsReforge" data-id="${sel.id}" data-to="${to}" ${reforgeBlock(sel, to) ? 'disabled' : ''}>Re-forge ${price(c)}</button>`,
+      `${stepper}<div class="tt-stats ws-stats">${statLines(after, sel)}</div>
+      ${donorNote}<p class="muted ws-note">Rarity, upgrades and perks stay.${wl ? ` Price includes the Workshop's −${Math.round((1 - toolDiscount(wl)) * 100)}%.` : ''}</p>`);
   }
 
   // Graft (plan 5.2): once the greenhouse is open. One option per species found; sap pays.

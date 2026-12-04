@@ -1588,6 +1588,10 @@ button.op-hud.op-away { color: #9fd0ff; }
 .ws-act-head > b { font-size: 15px; white-space: nowrap; }
 .ws-act-head button { flex: none; margin-left: auto; white-space: nowrap; }
 .ws-act .ws-note, .ws-act .ws-stats { margin: 6px 0 0; }
+.ws-forge-to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 4px; font-size: 13px; }
+.ws-forge-to button { padding: 3px 7px; min-height: 0; font-size: 13px; }
+.ws-forge-to b { min-width: 3em; text-align: center; }
+.ws-forge-to button:last-child { margin-left: auto; }
 .ws-lv { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 4px; }
 .ws-cost { margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #0002; }
 .ws-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }

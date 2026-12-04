@@ -21,7 +21,7 @@ import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
 import { applyMotion, reducedMotion, systemReducesMotion, applyGfx, noteFrame } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, gfxNote, lootModal, logsModal, showChangelog, changelogUnseen, showChangelogPrompt, hideChangelogPrompt, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, gfxNote, lootModal, logsModal, showChangelog, changelogUnseen, showChangelogPrompt, hideChangelogPrompt, renderVersion, showOutpost, showExplore, setForgeTarget, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -225,7 +225,8 @@ document.addEventListener('click', ev => {
     case 'wsPick': showOutpost(el.dataset.id); return;
     case 'wsRetune': retune(+el.dataset.id); break;
     case 'wsChoose': chooseRetune(el.dataset.dmg || null); break;
-    case 'wsReforge': reforge(+el.dataset.id); break;
+    case 'wsTo': setForgeTarget(el.dataset.to === '' ? null : el.dataset.to); showOutpost(); return;
+    case 'wsReforge': if (reforge(+el.dataset.id, el.dataset.to ? +el.dataset.to : undefined)) setForgeTarget(null); break;
     case 'wsGraft': {
       const id = +el.dataset.id, sp = el.dataset.sp, it = ownedPart(id);
       guarded(it && it.graft && {

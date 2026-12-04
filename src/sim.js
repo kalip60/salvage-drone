@@ -890,6 +890,13 @@ export function forgeDonor(it, cap = reforgeCap(state)) {
   return state.inv.filter(d => donorOk(it, d) && !keep.has(d.id))
     .sort((a, b) => !!a.graft - !!b.graft || a.r - b.r || itemScore(a) - itemScore(b))[0] || null;
 }
+// The level a re-forge of `it` aims for: `to` clamped to one above the part's level .. reforgeCap
+// (the cap when `to` is missing).
+export function forgeTarget(it, to) {
+  const cap = reforgeCap(state);
+  if (to == null || !it) return cap;
+  return Math.min(cap, Math.max(it.lvl + 1, Math.round(to)));
+}
 // Can this part be re-forged now? Returns why not ('max', 'scrap', 'donor'), or '' if it can.
 export function reforgeBlock(it, cap = reforgeCap(state)) {
   if (!it || it.lvl >= cap) return 'max';
@@ -897,10 +904,11 @@ export function reforgeBlock(it, cap = reforgeCap(state)) {
   if (needsDonor(cap) && !forgeDonor(it, cap)) return 'donor';
   return '';
 }
-// Re-forge: raise the item level to reforgeCap, scaling every stat like a fresh drop of that level.
-// Rarity, roll quality, upgrades and perks stay. Above FORGE_DONOR_LVL it also melts down a donor part.
-export function reforge(id) {
-  const it = ownedPart(id), cap = reforgeCap(state);
+// Re-forge: raise the item level to `to` (any level above the part's own, up to reforgeCap; default the
+// cap), scaling every stat like a fresh drop of that level. Rarity, roll quality, upgrades and perks stay.
+// Above FORGE_DONOR_LVL it also melts down a donor part.
+export function reforge(id, to) {
+  const it = ownedPart(id), cap = forgeTarget(it, to);
   if (reforgeBlock(it, cap)) return false;
   const c = reforgeCost(it, cap, state.outpost.workshop), donor = forgeDonor(it, cap);
   spend('reforge', c);

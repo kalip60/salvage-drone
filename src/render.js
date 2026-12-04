@@ -4,7 +4,7 @@ import {
   BAL, DMG, RARITIES, SLOTS, STAT_INFO, ZONES, MAX_LVL, KILLS_PER_STAGE, cargoMax, BOSS_TIME, LOADOUT_TRIGGERS,
   zoneOf, stageOf, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   SIGNATURES, PERKS, MASTERY, MASTERY_NAMES, masteryTier, partLevel, bossIlvl, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, TUTORIAL, TUTORIAL_JUNK,
-  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, objReward, STORY, storyOf,
+  ELITE_STAGE, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, STAGE_WEAK, stagesWeakTo, objReward, STORY, storyOf,
   outpostOpen, retuneCost, reforgeCap, reforgeCost, toolDiscount, needsDonor, FORGE_DONOR_LVL, FORGE_DONOR_R, retuneOffers, RETUNE_GROWTH, FUSE_COUNT, FUSE_MAX_R, fusable, fuseGroups, fuseTop, typicalStats, lineCount, lineValue, rescaleStats,
   BUILDINGS, BUILD_MAX, buildCost, buildCap, CARGO_MAX, DEPOT_SLOTS,
   SEEDS, hydroOpen, plantStage, plantProgress, GRAFT_SAP, graftable, graftText, graftPower,
@@ -289,7 +289,7 @@ function renderStageNav() {
     const boss = ZONES[z].boss, elite = st === ELITE_STAGE ? eliteOf(z) : null;
     const title = st === 10 ? `Boss: ${boss.name} — weak to ${DMG[boss.weak].name}${boss.resist ? ', resists ' + DMG[boss.resist].name : ''}${state.mastery[z] ? '\n' + masteryLabel(z) : ''}`
       : elite ? `Stage ${st} · Elite: ${elite.name} — weak to ${DMG[elite.weak].name}, like the boss\n${eliteBeaten(z) ? `Beaten ${fmt(state.elites[z])}×` : `First defeat drops ${eliteDropText}`}`
-      : 'Stage ' + st;
+      : `Stage ${st} · enemies weak to ${DMG[STAGE_WEAK[st]].name}`;
     const wall = l === wallStage() ? ' wall' : '';
     const farm = l === state.farm ? ' farm' : '';
     pips += `<button class="pip ${cls}${st === 10 ? ' boss' : ''}${elite ? ' elite' : ''}${wall}${farm}" data-action="goto" data-lvl="${l}" ${l > state.maxLvl ? 'disabled' : ''} title="${title}">${st === 10 ? '💀' : elite ? '★' : st}</button>`;
@@ -1606,12 +1606,13 @@ function buildingHTML(b) {
 // What the offered type does in the frontier zone: who's weak to it, who resists it.
 function retuneMatch(dmg) {
   const z = zoneOf(state.maxLvl), boss = ZONES[z].boss;
-  const foes = [...ZONES[z].enemies, eliteOf(z), boss];
+  const foes = [...ZONES[z].enemies, eliteOf(z), boss], sts = stagesWeakTo(dmg);
   const weak = foes.filter(e => e.weak === dmg), res = foes.filter(e => e.resist === dmg);
   const icons = list => list.map(e => `<span title="${escapeAttr(e.name)}">${e.icon}</span>`).join(' ');
   return `<div class="ws-match">${ZONES[z].icon} ${ZONES[z].name}:</div>
     ${boss.weak === dmg ? `<div class="ws-match good">👑 ${boss.name} is weak to it</div>` : ''}
-    ${weak.length ? `<div class="ws-match good">×${BAL.weakMult} vs ${icons(weak)}</div>` : '<div class="ws-match muted">No weak spots here</div>'}
+    ${sts.length ? `<div class="ws-match good">×${BAL.weakMult} on stage${sts.length > 1 ? 's' : ''} ${sts.join(' & ')}</div>` : ''}
+    ${weak.length ? `<div class="ws-match good">×${BAL.weakMult} vs ${icons(weak)}</div>` : sts.length ? '' : '<div class="ws-match muted">No weak spots here</div>'}
     ${res.length ? `<div class="ws-match bad">×0.6 vs ${icons(res)}</div>` : ''}`;
 }
 function wsPartHead(it) {

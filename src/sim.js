@@ -6,7 +6,7 @@ import {
   REBOOT_TIME, TRAVEL_TIME, BOSS_TIME, BOSS_RESPAWN, WALL_FAILS, zoneOf, stageOf, enemyHp, enemyAtk, killXp,
   killScrap, xpNeeded, salvageValue, upgradeCost, itemStats, itemScore, lootTable, dropChanceWith,
   droneHp, droneAtk, partLevel, SIGNATURES, SIG_MIN_RARITY, SIG_STAT_MULT, BOSS_GATE, MASTERY_NAMES, masteryTier,
-  TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf,
+  TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, objReward, rollerScrap, ELITE_HP, ELITE_ATK, ELITE_MIN_RARITY, ELITE_ILVL, isElite, eliteOf, stageWeak,
   storyOf, TIPS, fullKit, retuneOffers, retuneCost, reforgeCap, reforgeCost, needsDonor, donorOk, BUILDINGS, buildCost, buildCap,
   fuseIlvlBonus, fuseKeepChance, FUSE_COUNT, fusable, fuseGroups, STAT_KEYS, lineCount, lineValue, rescaleStats,
   BAL, HYDRO_ZONE, SEEDS, FIRST_SEED, SEED_SPARE, SAP_MIN, SAP_MAX, plantProgress,
@@ -178,8 +178,10 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const boss = stageOf(lvl) === 10, elite = isElite(lvl);
   const t = foe || (boss ? z.boss : elite ? eliteOf(zoneOf(lvl)) : pick(z.enemies));
   const hp = enemyHp(lvl) * (boss ? bossHpMult(lvl) : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
+  // Normal enemies take the stage's weakness; a resistance to that same type doesn't apply.
+  const sw = boss || elite ? null : { weak: stageWeak(lvl), resist: t.resist === stageWeak(lvl) ? undefined : t.resist };
   return {
-    ...t, boss, elite, lvl, zone: zoneOf(lvl), hp, maxHp: hp,
+    ...t, ...sw, boss, elite, lvl, zone: zoneOf(lvl), hp, maxHp: hp,
     atk: enemyAtk(lvl) * (boss ? 1.5 : elite ? ELITE_ATK : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,

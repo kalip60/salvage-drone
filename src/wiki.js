@@ -5,7 +5,7 @@
 
 import {
   BAL, DMG, RARITIES, SLOTS, STAT_INFO, ZONES, CHAPTERS, chapterOf, zoneOf, BOSS_GATE, BOSS_TIME, REBOOT_TIME, WALL_FAILS,
-  ELITE_STAGE, ELITE_HP, ELITE_REWARD, ELITE_MIN_RARITY, eliteOf, RARITY_LINES, DROP_CHANCE, SIGNATURES, PERKS, SIG_CHANCE,
+  ELITE_STAGE, STAGE_WEAK, ELITE_HP, ELITE_REWARD, ELITE_MIN_RARITY, eliteOf, RARITY_LINES, DROP_CHANCE, SIGNATURES, PERKS, SIG_CHANCE,
   MASTERY, MASTERY_NAMES, outpostOpen, BUILDINGS, BUILD_MAX, RETUNE_GROWTH, FUSE_COUNT, cargoMax, CARGO_MAX,
   hydroOpen, HYDRO_ZONE, SEEDS, BASE_SEEDS, VAULT_SEEDS, vaultOpen, VAULT_ZONE, GRAFT, GRAFT_SAP, SAP_MIN, SAP_MAX, SEED_SPARE,
   MUT_CHANCE, HYBRID_GROW, HYBRID_GRAFT, BOOK_SCRAP, PACKS,
@@ -117,8 +117,14 @@ function matchups() {
   const body = ZONES.map((z, i) => i > top
     ? `<tr class="wk-zone locked"><td colspan="${span}">🔒 Unscanned zone</td></tr>`
     : `<tr class="wk-zone"><td colspan="${span}">${z.icon} ${z.name}</td></tr>`
-      + z.enemies.map(e => row(e)).join('') + row(eliteOf(i), 'elite') + row(z.boss, 'boss')).join('');
+      + stageRows(z) + z.enemies.filter(e => e.resist).map(e => row(e)).join('') + row(eliteOf(i), 'elite') + row(z.boss, 'boss')).join('');
+  // Normal stages grouped by the weakness their enemies share (STAGE_WEAK); then the enemies that resist something.
+  function stageRows(z) {
+    const groups = types.map(t => ({ t, st: STAGE_WEAK.flatMap((w, s) => w === t ? [s] : []) })).filter(g => g.st.length);
+    return groups.map(g => row({ icon: z.enemies.map(e => e.icon).join(''), name: `Stage${g.st.length > 1 ? 's' : ''} ${g.st.join(' & ')}`, weak: g.t })).join('');
+  }
   return `<p class="muted wk-note">Hit a <b class="wk-weak-t">weakness</b> for ×${BAL.weakMult} damage; a <b class="wk-res-t">resisted</b> type only does ×0.6. Blank is ×1.
+    Every enemy on a normal stage shares that stage's weakness, the same in every zone; an enemy's resistance doesn't count on the stage weak to that type.
     🛡️ Armoured bosses barely feel anything but their weakness. 🔧 Self-repairing ones heal unless you stop them. Your equipped arm's column is highlighted.</p>
     <div class="wk-wrap"><table class="wk">${head}${body}</table></div>`;
 }

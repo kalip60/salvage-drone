@@ -187,14 +187,14 @@ export const ARM_NAMES = {
 // `arms` are relative weights (any scale); lootTable() turns them into percentages.
 // Normal stages drop arms themed on the zone; every boss favours arms of the type the *next* boss
 // is weak to, so farming the previous boss is the way through a gate.
-// A zone's three normal enemies share one weakness (the zone's most-dropped arm type they don't resist),
-// so every stage 1–9 of a zone asks for the same arm whichever enemy spawns.
+// Normal enemies have no weakness of their own: the stage sets it (STAGE_WEAK), so every enemy on a
+// stage shares one. A resistance the stage's weakness overrides doesn't apply there.
 const ALL_ZONES = [
   { name: 'Suburb Ruins', icon: '🏚️',
     enemies: [
-      { name: 'Rust Rat', icon: '🐀', weak: 'kinetic' },
-      { name: 'Feral Roomba', icon: '💿', weak: 'kinetic' },
-      { name: 'Lawn Drone', icon: '🚁', weak: 'kinetic' },
+      { name: 'Rust Rat', icon: '🐀' },
+      { name: 'Feral Roomba', icon: '💿' },
+      { name: 'Lawn Drone', icon: '🚁' },
     ],
     elite: { name: 'Rat King', art: 'Rust Rat' },
     boss: { name: 'Lawnmower Warlord', icon: '🚜', weak: 'electric', resist: 'kinetic' },
@@ -204,9 +204,9 @@ const ALL_ZONES = [
     art: { kind: 'suburb', sky: ['#f6a95b', '#6a3b4c'], sun: '#ffd98a', far: '#5a3d4b', mid: '#33232f', ground: ['#5c4631', '#241a12'] } },
   { name: 'Flooded Metro', icon: '🚇',
     enemies: [
-      { name: 'Sewer Eel', icon: '🐍', weak: 'electric' },
-      { name: 'Barnacle Bot', icon: '🦀', weak: 'electric', resist: 'kinetic' },
-      { name: 'Turnstile Mimic', icon: '🚧', weak: 'electric' },
+      { name: 'Sewer Eel', icon: '🐍' },
+      { name: 'Barnacle Bot', icon: '🦀', resist: 'kinetic' },
+      { name: 'Turnstile Mimic', icon: '🚧' },
     ],
     elite: { name: 'Barnacle Tank', art: 'Barnacle Bot' },
     boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal' },
@@ -216,9 +216,9 @@ const ALL_ZONES = [
     art: { kind: 'metro', sky: ['#24576b', '#0b1c25'], sun: '#8fe0ff', far: '#1b4050', mid: '#0e2530', ground: ['#1f4b5b', '#081820'] } },
   { name: 'Dead Mall', icon: '🏬',
     enemies: [
-      { name: 'Mannequin', icon: '🧍', weak: 'kinetic' },
-      { name: 'Escalator Wurm', icon: '🪱', weak: 'kinetic' },
-      { name: 'Mall-Cop Bot', icon: '👮', weak: 'kinetic', resist: 'electric' },
+      { name: 'Mannequin', icon: '🧍' },
+      { name: 'Escalator Wurm', icon: '🪱' },
+      { name: 'Mall-Cop Bot', icon: '👮', resist: 'electric' },
     ],
     elite: { name: 'Mall-Cop Sergeant', art: 'Mall-Cop Bot' },
     boss: { name: 'Santa-Tron 9000', icon: '🎅', weak: 'thermal', resist: 'signal', armor: true },
@@ -228,9 +228,9 @@ const ALL_ZONES = [
     art: { kind: 'mall', sky: ['#6b3479', '#1a0f25'], sun: '#ff8fe0', far: '#43244f', mid: '#26142f', ground: ['#3e2b45', '#160e1a'] } },
   { name: 'Server Farm', icon: '🖥️',
     enemies: [
-      { name: 'Daemon', icon: '👾', weak: 'signal', resist: 'kinetic' },
-      { name: 'Cable Spider', icon: '🕷️', weak: 'signal' },
-      { name: 'Fan Swarm', icon: '🌀', weak: 'signal' },
+      { name: 'Daemon', icon: '👾', resist: 'kinetic' },
+      { name: 'Cable Spider', icon: '🕷️' },
+      { name: 'Fan Swarm', icon: '🌀' },
     ],
     elite: { name: 'Fork Bomb', art: 'Daemon' },
     boss: { name: 'Root Process', icon: '🧠', weak: 'signal', resist: 'electric', armor: true, repair: true },
@@ -240,9 +240,9 @@ const ALL_ZONES = [
     art: { kind: 'server', sky: ['#12432f', '#05120c'], sun: '#6bffa8', far: '#133626', mid: '#0a1f16', ground: ['#1b3628', '#07120c'] } },
   { name: 'Reactor Zone', icon: '☢️',
     enemies: [
-      { name: 'Glow Slime', icon: '🟢', weak: 'thermal', resist: 'corrosive' },
-      { name: 'Hazmat Husk', icon: '🧟', weak: 'thermal' },
-      { name: 'Geiger Hound', icon: '🐕', weak: 'thermal' },
+      { name: 'Glow Slime', icon: '🟢', resist: 'corrosive' },
+      { name: 'Hazmat Husk', icon: '🧟' },
+      { name: 'Geiger Hound', icon: '🐕' },
     ],
     elite: { name: 'Geiger Alpha', art: 'Geiger Hound' },
     boss: { name: 'The Meltdown', icon: '💥', weak: 'signal', resist: 'thermal', armor: true },
@@ -254,9 +254,9 @@ const ALL_ZONES = [
   // ---- Chapter 2: The Signal (plan C2.0). Boss weaknesses run 📶 → 🔥 → 🧪 → ⚙️ → ⚡. ----
   { name: 'Highway Graveyard', icon: '🛣️',
     enemies: [
-      { name: 'Crash Dummy', icon: '🪆', weak: 'corrosive' },
-      { name: 'Tollbooth Turret', icon: '🎫', weak: 'corrosive', resist: 'thermal' },
-      { name: 'Tire Hydra', icon: '🛞', weak: 'corrosive', resist: 'kinetic' },
+      { name: 'Crash Dummy', icon: '🪆' },
+      { name: 'Tollbooth Turret', icon: '🎫', resist: 'thermal' },
+      { name: 'Tire Hydra', icon: '🛞', resist: 'kinetic' },
     ],
     elite: { name: 'Toll Collector', art: 'Tollbooth Turret' },
     boss: { name: 'Jackknife', icon: '🚛', weak: 'signal', resist: 'kinetic' },
@@ -266,9 +266,9 @@ const ALL_ZONES = [
     art: { kind: 'highway', sky: ['#d08a4c', '#3d2a22'], sun: '#ffe2a8', far: '#6b4a3a', mid: '#3a2a24', ground: ['#4d4744', '#1c1a19'] } },
   { name: 'Frozen Data Vault', icon: '🧊',
     enemies: [
-      { name: 'Frost Mite', icon: '🪲', weak: 'corrosive' },
-      { name: 'Tape Golem', icon: '📼', weak: 'corrosive', resist: 'kinetic' },
-      { name: 'Cryo Wisp', icon: '❄️', weak: 'corrosive', resist: 'signal' },
+      { name: 'Frost Mite', icon: '🪲' },
+      { name: 'Tape Golem', icon: '📼', resist: 'kinetic' },
+      { name: 'Cryo Wisp', icon: '❄️', resist: 'signal' },
     ],
     elite: { name: 'Glacier Golem', art: 'Tape Golem' },
     boss: { name: 'The Archivist', icon: '🗄️', weak: 'thermal', resist: 'electric', armor: true },
@@ -278,9 +278,9 @@ const ALL_ZONES = [
     art: { kind: 'vault', sky: ['#8fc4e0', '#16263a'], sun: '#e8f8ff', far: '#4a6a84', mid: '#22384c', ground: ['#b9d0e0', '#3e566c'] } },
   { name: 'Overgrown Citadel', icon: '🏰',
     enemies: [
-      { name: 'Vine Strangler', icon: '🌿', weak: 'thermal' },
-      { name: 'Pollen Drone', icon: '🐝', weak: 'thermal', hz: true },
-      { name: 'Shroom Sentry', icon: '🍄', weak: 'thermal', resist: 'corrosive' },
+      { name: 'Vine Strangler', icon: '🌿' },
+      { name: 'Pollen Drone', icon: '🐝', hz: true },
+      { name: 'Shroom Sentry', icon: '🍄', resist: 'corrosive' },
     ],
     elite: { name: 'Thorn Champion', art: 'Vine Strangler' },
     boss: { name: 'Mother Thorn', icon: '🥀', weak: 'corrosive', resist: 'thermal', repair: true },
@@ -290,9 +290,9 @@ const ALL_ZONES = [
     art: { kind: 'citadel', sky: ['#7aae6a', '#13261a'], sun: '#f4ffb0', far: '#3e5e3a', mid: '#223a22', ground: ['#3f5a2c', '#141f0e'] } },
   { name: 'Storm Array', icon: '⛈️',
     enemies: [
-      { name: 'Arc Jelly', icon: '🪼', weak: 'signal', resist: 'electric' },
-      { name: 'Relay Totem', icon: '🗼', weak: 'signal', hz: true },
-      { name: 'Static Kite', icon: '🪁', weak: 'signal' },
+      { name: 'Arc Jelly', icon: '🪼', resist: 'electric' },
+      { name: 'Relay Totem', icon: '🗼', hz: true },
+      { name: 'Static Kite', icon: '🪁' },
     ],
     elite: { name: 'Thunderhead', art: 'Arc Jelly' },
     boss: { name: 'The Broadcaster', icon: '📡', weak: 'kinetic', resist: 'electric', armor: true },
@@ -302,9 +302,9 @@ const ALL_ZONES = [
     art: { kind: 'storm', sky: ['#3c3f6e', '#0d0e1e'], sun: '#c8d0ff', far: '#262a4a', mid: '#15172c', ground: ['#2c2e44', '#0e0f18'] } },
   { name: 'Orbital Elevator', icon: '🛗',
     enemies: [
-      { name: 'Cable Crawler', icon: '🐛', weak: 'corrosive', resist: 'kinetic' },
-      { name: 'Vacuum Moth', icon: '🦋', weak: 'corrosive' },
-      { name: 'Docking Drone', icon: '🛸', weak: 'corrosive', resist: 'thermal' },
+      { name: 'Cable Crawler', icon: '🐛', resist: 'kinetic' },
+      { name: 'Vacuum Moth', icon: '🦋' },
+      { name: 'Docking Drone', icon: '🛸', resist: 'thermal' },
     ],
     elite: { name: 'Airlock Warden', art: 'Docking Drone' },
     boss: { name: 'Skyhook Sentinel', icon: '🛰️', weak: 'electric', resist: 'signal', armor: true },
@@ -340,6 +340,12 @@ export const ELITE_REWARD = 3;           // scrap and XP multiplier
 export const ELITE_MIN_RARITY = 2;       // Refurbished
 export const ELITE_ILVL = 2;
 export const isElite = lvl => stageOf(lvl) === ELITE_STAGE;
+// The weakness every normal enemy on a stage shares, by stage 1–9 (the same in every zone). Stage 5 is
+// the elite (the boss's weakness) and stage 10 the boss, so their entries are null.
+export const STAGE_WEAK = [null, 'kinetic', 'thermal', 'electric', 'corrosive', null, 'signal', 'kinetic', 'thermal', 'electric', null];
+export const stageWeak = lvl => STAGE_WEAK[stageOf(lvl)];
+// Normal stages (1–9, not the elite) whose enemies are weak to `dmg`.
+export const stagesWeakTo = dmg => STAGE_WEAK.flatMap((w, st) => w === dmg ? [st] : []);
 export function eliteOf(z) {
   const e = ZONES[z].elite, b = ZONES[z].boss;
   const base = ZONES[z].enemies.find(x => x.name === e.art);

@@ -448,7 +448,7 @@ export function renderPanels() {
 // ---- Cargo "♻ Salvage" split button + its filter popover (also drives the CARGO FULL clear button) ----
 const SIG_MODES = [
   { id: 'keep',  name: 'Keep',   hint: 'Signature parts are never salvaged.' },
-  { id: 'extra', name: 'Spares', hint: 'Keeps your best copy of each ✦ part (equipped counts) and salvages the other copies.' },
+  { id: 'extra', name: 'Spares', hint: 'Keeps your best copy of each ✦ part (highest rarity, then stats, not counting upgrades; equipped counts) and salvages the other copies.' },
   { id: 'all',   name: 'All',    hint: 'Signature parts are salvaged like any other part. Careful!' },
 ];
 const FUNNEL = '<svg class="sf-ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M1 2h10L7.2 6.6V10L4.8 11V6.6z" fill="currentColor"/></svg>';
@@ -486,7 +486,7 @@ function renderBulkSalvage() {
 const isFilterOpen = (kind = 'salvage') => !$('ctx').hidden && $('ctx').dataset.kind === kind;
 const AUTO_SIG_HINT = {
   keep: 'New ✦ signature parts are always kept.',
-  extra: 'A new ✦ part is salvaged only if you already have a copy at least as good (equipped counts).',
+  extra: 'A new ✦ part is salvaged only if you already have a copy of at least its rarity with stats at least as good, not counting upgrades (equipped counts).',
   all: 'Every new ✦ part of these rarities is salvaged the moment it drops. Careful!',
 };
 // The filter popover. kind 'salvage': the Salvage button's filter, with counts from cargo and the

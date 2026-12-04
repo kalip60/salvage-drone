@@ -66,6 +66,7 @@ export const CHANGELOG = [
       ] },
       { name: 'Fixes', items: [
         '♻️ Salvaging a big pile of ✦ signature parts no longer pushes the confirm button off screen: the box is wider and the list scrolls.',
+        '✦ **Spares** no longer scraps better signature drops. A new ✦ part counts as a spare only if you own a copy of at least the same rarity with stats at least as good, and upgrades on your copy don\'t count. The Salvage button\'s Spares keeps your best copy by the same rule.',
       ] },
     ] },
   { version: '0.51', date: '2026-12-03', title: 'Signature parts and greenhouse fixes',

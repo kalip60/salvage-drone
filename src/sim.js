@@ -790,14 +790,15 @@ export function salvage(id) {
 //   rar    rarity indices to scrap
 //   plain  scrap ordinary (non-signature) parts
 //   sig    'keep'  never touch ✦ parts
-//          'extra' scrap every ✦ copy except the best one owned of each signature (equipped counts)
+//          'extra' scrap every ✦ copy except the best one owned of each signature (equipped counts;
+//                  best = highest rarity, then base stats: see sigCmp)
 //          'all'   treat ✦ parts like any other part
 // Parts saved in a loadout are always kept.
 export function bulkSalvageList(f = state.salvageFilter) {
   const keep = loadoutIds(), best = {};
   if (f.sig === 'extra') {
     for (const it of [...Object.values(state.equipped), ...state.inv]) {
-      if (it && it.sig && (!best[it.sig] || itemScore(it) > itemScore(best[it.sig]))) best[it.sig] = it;
+      if (it && it.sig && (!best[it.sig] || sigCmp(it, best[it.sig]) > 0)) best[it.sig] = it;
     }
   }
   return state.inv.filter(it => !keep.has(it.id) && !it.graft && f.rar.includes(it.r)
@@ -814,6 +815,10 @@ export function salvageFiltered(f = state.salvageFilter) {
   log(`♻️ Salvaged ${gone.size} parts for ${fmt(total)} 🔩`);
   emit('salvage', Math.min(6, gone.size));
 }
+// Two copies of a ✦ part, for "Spares": rarity first, then base stats. Upgrades don't count, so an
+// upgraded copy never makes a fresh drop of a higher rarity (or better roll) look like a spare.
+const baseScore = it => itemScore({ ...it, up: 0 });
+export const sigCmp = (a, b) => a.r - b.r || baseScore(a) - baseScore(b);
 // Auto-salvage (state.autoSalvage, the same kind of filter as the Salvage button's): is this new drop
 // scrapped on arrival? "Spares" salvages a ✦ part only when you already own a copy at least as good.
 export function autoSalvages(it, f = state.autoSalvage) {
@@ -821,8 +826,7 @@ export function autoSalvages(it, f = state.autoSalvage) {
   if (!it.sig) return f.plain;
   if (f.sig === 'all') return true;
   if (f.sig !== 'extra') return false;
-  const score = itemScore(it);
-  return [...Object.values(state.equipped), ...state.inv].some(x => x && x !== it && x.sig === it.sig && itemScore(x) >= score);
+  return [...Object.values(state.equipped), ...state.inv].some(x => x && x !== it && x.sig === it.sig && sigCmp(x, it) >= 0);
 }
 // Ordinary parts up to rarity r (the balance sim's cleanup).
 export const salvageBelow = r => salvageFiltered({ rar: RARITIES.slice(0, r + 1).map((_, i) => i), plain: true, sig: 'keep' });

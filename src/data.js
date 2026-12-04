@@ -1158,6 +1158,24 @@ export const OBJ_OLD_BOSS_FROM = 10;
 // Every piece of progressive UI (render.js). 'loadouts' is earned by fullKit rather than by a goal.
 export const OBJ_UNLOCKS = [...OBJECTIVES.filter(o => o.unlocks).map(o => o.unlocks), 'loadouts'];
 
+// ---- Re-forge tour ----
+// Stuck at a wall with an arm well below the re-forge reach, and enough scrap (and a donor, if the
+// re-forge needs one) to re-forge it all the way: the tour walks to the Workshop's Re-forge button.
+// Only for players who have never re-forged. Returns { arm, cap, cost } or null.
+export function forgeNeed(s) {
+  if (!outpostOpen(s) || !s.workshop || s.workshop.reforges > 0) return null;
+  if (!(s.wall && s.wall.fails >= WALL_FAILS && s.wall.lvl === s.maxLvl)) return null;
+  const arm = s.equipped.arm, cap = reforgeCap(s);
+  if (!arm || cap - arm.lvl < FORGE_TOUR_GAIN) return null;
+  const cost = reforgeCost(arm, cap, s.outpost.workshop);
+  if (s.scrap < cost) return null;
+  if (needsDonor(cap) && !s.inv.some(d => donorOk(arm, d))) return null;
+  return { arm, cap, cost };
+}
+export const FORGE_TOUR_GAIN = 3;   // item levels a re-forge must add before the tour bothers
+const forgeTourOn = s => !!s.workshop && s.workshop.reforges === 0;
+const forgeDone = s => !!s.workshop && s.workshop.reforges > 0;
+
 // ---- Feature tips ----
 // One-off coach bubbles for UI that appears after the tutorial: shown once `ready(state)` is true and
 // the tutorial is over (or skipped), dismissed with "Got it". Seen ids live in state.tut.tips.
@@ -1181,6 +1199,24 @@ export const TIPS = [
     text: `Your first <b>sap</b>! At the Outpost's <b>Workshop</b>, pick a part and use <b>🌿 Graft</b> (${GRAFT_SAP} sap of one plant): its perk grows into that part — signature parts too. One graft per part, and it's strongest on parts at your best item level.` },
   { id: 'sets', target: 'loadouts', ready: s => s.obj.unlocks.includes('loadouts'), ack: true, dim: true, icon: '💾',
     text: 'Every slot is filled — <b>loadout sets</b> unlocked! A set remembers a whole kit of parts: open its <b>⋯</b> menu to save what you\'re wearing, then click the set to swap it back in. Give a set a trigger like 👑 <b>Boss stages</b> and it swaps itself in.' },
+  // The Re-forge tour: starts at a wall once a full re-forge of the arm is affordable (forgeNeed), then
+  // follows the player Outpost → Workshop → arm → Re-forge. Nothing pauses; every bubble closes as soon
+  // as the player has re-forged anything (`done`).
+  // `sticky`: once up, it stays until the player re-forges, even if a death elsewhere resets the wall.
+  { id: 'forge', tour: 'Re-forge', target: 'outpost', until: '[data-screen="opmap"], [data-screen="workshop"]', dim: true, icon: '🔨',
+    ready: s => !!forgeNeed(s), sticky: true, done: forgeDone,
+    text: s => { const arm = s.equipped.arm, w = s.maxLvl, boss = stageOf(w) === 10;
+      return `Stuck on ${boss ? `<b>${ZONES[zoneOf(w)].boss.name}</b>` : `stage ${stageOf(w)}`}? Your arm is only <b>L${arm ? arm.lvl : '?'}</b>, but the Workshop can <b>re-forge</b> it to <b>L${reforgeCap(s)}</b> and you have the 🔩 scrap. Open the 🏚️ <b>Outpost</b>.`; } },
+  { id: 'forgeWs', tour: 'Re-forge', target: 'opWorkshop', screen: 'opmap', until: '[data-screen="workshop"]', dim: true, icon: '🛠️',
+    ready: s => forgeTourOn(s) && s.tut.tips.includes('forge'), done: forgeDone,
+    text: 'Tap the <b>Workshop</b>.' },
+  { id: 'forgeArm', tour: 'Re-forge', target: 'wsArm', screen: 'workshop', dim: true, icon: '🦾',
+    until: s => s.equipped.arm ? `.ws-pick .tile.on[data-id="${s.equipped.arm.id}"]` : 'body',
+    ready: s => forgeTourOn(s) && s.tut.tips.includes('forgeWs'), done: forgeDone,
+    text: 'Pick your <b>arm</b>: it does all of Scrappy\'s damage.' },
+  { id: 'forgeGo', tour: 'Re-forge', target: 'wsReforge', screen: 'workshop', dim: true, icon: '🔨',
+    ready: s => forgeTourOn(s) && s.tut.tips.includes('forgeArm'), done: forgeDone,
+    text: 'Press <b>Re-forge</b>: the arm jumps to your best item level, upgrades and perks kept. Then head back and try again!' },
   // Chapter 2's Exploration tour (`tour` numbers its bubbles). It starts for anyone who has beaten the
   // Chapter 1 finale, saves from before it included. The first bubble points at the Outpost; the rest
   // wait for the Expedition Bay to be on screen (`screen`), so the game never pauses on a bubble you can't see.

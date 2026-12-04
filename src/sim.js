@@ -620,9 +620,16 @@ export function skipTutorial() { state.tut.skipped = true; }
 export function coachStep() {
   const st = tutorialStep();
   if (st || !objectivesOn()) return st;
-  const tip = TIPS.find(t => !state.tut.tips.includes(t.id) && t.ready(state, rt) && (!t.screen || shows(`[data-screen="${t.screen}"]`)));
+  const met = t => !!t.until && shows(typeof t.until === 'function' ? t.until(state) : t.until);
+  // A tip whose `until` is already met counts even off its `screen`: the player moved on past it quickly.
+  // A `sticky` tip stays ready once it has shown, until it's done (its trigger may pass meanwhile).
+  const ready = t => t.ready(state, rt) || (!!t.sticky && state.tut.shown.includes(t.id));
+  const tip = TIPS.find(t => !state.tut.tips.includes(t.id) && ready(t) && (!t.screen || shows(`[data-screen="${t.screen}"]`) || met(t)));
+  if (tip && tip.sticky && !state.tut.shown.includes(tip.id)) state.tut.shown.push(tip.id);
   // A tip with `until` completes once the player has done what it asks (its selector is on screen).
-  if (tip && tip.until && shows(typeof tip.until === 'function' ? tip.until(state) : tip.until)) { state.tut.tips.push(tip.id); return coachStep(); }
+  if (tip && met(tip)) { state.tut.tips.push(tip.id); return coachStep(); }
+  // A tip with `done` closes once that's true, whatever screen is up (the player got there another way).
+  if (tip && tip.done && tip.done(state)) { state.tut.tips.push(tip.id); return coachStep(); }
   return tip || null;
 }
 // A tip with `screen` waits until that screen (data-screen in render.js) is showing.

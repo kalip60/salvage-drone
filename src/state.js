@@ -56,7 +56,7 @@ export function newState() {
     mastery: {},                  // zone index → kills of that zone's boss
     sigsFound: {},                // SIGNATURES key → copies ever found (the loot table previews found ones)
     elites: {},                   // zone index → kills of that zone's stage-5 elite (0/absent = first-defeat drop pending)
-    tut: { drops: 0, step: 0, skipped: false, tips: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen
+    tut: { drops: 0, step: 0, skipped: false, tips: [], shown: [] },   // first-run tutorial: fixed drops given, prompt step; TIPS ids seen; `sticky` TIPS shown
     obj: { i: 0, unlocks: [] },   // objectives strip: current goal index, UI it has unlocked so far
     story: { got: [], read: [] }, // story logs (STORY ids): recovered, already opened
     workshop: { retunes: 0, reforges: 0, fused: 0, grafts: 0, donors: 0 },   // Outpost uses (stats, and the objective)
@@ -220,6 +220,7 @@ export function migrate(data) {
   s.sigsFound = Object.assign({}, data.sigsFound);
   s.tut = Object.assign(newState().tut, data.tut);
   s.tut.tips = Array.isArray(s.tut.tips) ? s.tut.tips.filter(id => TIPS.some(t => t.id === id)) : [];
+  s.tut.shown = Array.isArray(s.tut.shown) ? s.tut.shown.filter(id => TIPS.some(t => t.id === id)) : [];
   s.obj = Object.assign(newState().obj, data.obj);
   s.obj.unlocks = Array.isArray(s.obj.unlocks) ? s.obj.unlocks.filter(u => OBJ_UNLOCKS.includes(u)) : [];
   // Find the current goal by id, so goals added mid-list (and Chapter 2 being on or off) don't shift it.

@@ -573,6 +573,9 @@ function coachTarget(step) {
     case 'fwRings': return { el: q('#fwRings .fw-svg') };
     case 'fwPatch': { const h = fwHazard(state); return { el: h && q(`#fwRings .fw-node[data-id="${h.patch}"]`) }; }
     case 'fwCard': return { el: q('#fwSide .fw-card') };
+    case 'opWorkshop': return { el: q('.op-plot[data-b="workshop"]') };
+    case 'wsArm': return { el: state.equipped.arm && q(`.ws-pick .tile[data-id="${state.equipped.arm.id}"]`) };
+    case 'wsReforge': return { el: q('[data-action=wsReforge]') };
     case 'bayStorage': return { el: q('.bay-storage') };
     case 'roller': return { el: q('.roller:not(.missed)'), clip: $('scene') };
     case 'event': return { el: $('eventBanner'), clip: $('scene') };
@@ -1201,7 +1204,7 @@ function refreshOutpost() {
       const enter = ui.opEnter ? ' op-enter' : '';
       ui.opEnter = false;
       setHTML($('ribbon'), '<span>🏚️</span>Outpost');
-      setHTML(view, `<div class="op-map${enter}">${outpostMapSVG(info, look, calm)}
+      setHTML(view, `<div class="op-map${enter}" data-screen="opmap">${outpostMapSVG(info, look, calm)}
         <div class="op-hud op-title">🏚️ Scrapyard Outpost</div>
         <button class="op-hud op-away" data-action="openExplore" id="opAway" title="Back to Explore"></button>
         </div>`);
@@ -1590,7 +1593,7 @@ function bayTimers(view) {
 function opScreenHTML(b, enter) {
   const building = b in state.builds;
   const tools = b === 'workshop' ? workshopHTML() : b === 'depot' ? depotHTML() : recyclerHTML();
-  return `<div class="op-screen${enter ? ' op-enter' : ''}">
+  return `<div class="op-screen${enter ? ' op-enter' : ''}" data-screen="${b}">
     <div class="op-side">
       <button class="ghost op-back" data-action="opBack">◀ Back to the Outpost</button>
       <div class="op-stage">${buildingSVG(b, building, state.outpost[b])}<span class="op-stage-lv">LV ${state.outpost[b]}</span></div>

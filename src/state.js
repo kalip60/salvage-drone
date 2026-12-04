@@ -80,6 +80,7 @@ export function newState() {
     track: newTrack(),            // balance tracking (track.js); saves from before it start one at load, no version bump
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
+    gfx: 'auto',        // Graphics: 'auto' (Light once frames run slow) | 'full' | 'light' (motion.js)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
     feelings: 'chat',   // Scrappy's feelings: 'chat' (emotes + bubbles) | 'emotes' | 'off'
     stats: true,        // send anonymous play stats to GameAnalytics (analytics.js)
@@ -299,6 +300,7 @@ export function migrate(data) {
   s.ach = { got: Array.isArray(ag.got) ? [...new Set(ag.got.filter(id => ACHIEVEMENTS.some(a => a.id === id)))] : [], init: !!data.ach && ag.init !== false };
   fitChapters(s);
   if (!['full', 'reduced', 'system'].includes(s.motion)) s.motion = 'full';
+  if (!['auto', 'full', 'light'].includes(s.gfx)) s.gfx = 'auto';
   if (!['chat', 'emotes', 'off'].includes(s.feelings)) s.feelings = 'chat';
   s.stats = s.stats !== false;
   return s;

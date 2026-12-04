@@ -302,6 +302,9 @@ select option { background: #151b20; color: var(--text); }
 .scene.shake { animation: shake .25s; }
 .layer { position: absolute; inset: 0; background-repeat: repeat-x; background-size: auto 100%; background-position: 0 0; }
 .layer.sky { background-size: cover; background-repeat: no-repeat; }
+/* The scrolling layers are one tile (--tile, set by main.js) wider than the scene and slide with a
+   transform, so the GPU moves an already-painted image instead of repainting the scene every frame. */
+.layer:is(.far, .mid, .ground) { right: auto; width: calc(100% + var(--tile, 0px)); will-change: transform; }
 .layer.fog { background: linear-gradient(to top, var(--fog, #0000) 15%, transparent 65%); opacity: .55; }
 .scene::after { /* vignette */
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -1410,6 +1413,11 @@ html.reduce-motion .ach-toast.show { animation-name: achToastFade; }
   .loadouts { padding: 8px 8px 0; }
   .tooltip { display: none; }
 }
+/* ---- Light effects (Settings → Graphics; motion.js sets html.lite-fx, also when "Auto" sees slow frames).
+   The looping animations on parts inside the SVG art (rotors, eyes, legs, Outpost and Greenhouse props)
+   can't run on the GPU: each one restyles, lays out and repaints its SVG every frame, which is most of
+   what a slow computer spends per frame. Stop them; sprites still bob, lunge and flash as whole images. */
+html.lite-fx svg * { animation: none !important; }
 /* ---- Reduced motion (Settings → Motion; main.js sets html.reduce-motion, also for "Follow system").
    Stop every looping or large animation, then bring back short, small feedback. ---- */
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; }

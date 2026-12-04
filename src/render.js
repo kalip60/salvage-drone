@@ -27,7 +27,7 @@ import { droneSVG, droneLook, zoneArt, partSVG, itemSVG, dmgSVG, achSVG } from '
 import { outpostMapSVG, buildingSVG, crawlerSVG } from './outpost.js';
 import { greenhouseSVG, ghViewBox, plotsSVG, shelfSVG, scrappyAt, harvestFxSVG, bookPlantSVG, jarOf, GH_DEFS } from './greenhouse.js';
 import { on } from './events.js';
-import { MOTION_MODES, systemReducesMotion, reducedMotion } from './motion.js';
+import { MOTION_MODES, systemReducesMotion, reducedMotion, GFX_MODES, autoLiteOn } from './motion.js';
 import { FEELING_MODES } from './data.js';
 import { $, fmt, fmtTime } from './util.js';
 
@@ -207,6 +207,20 @@ function renderAttrs() {
   setHTML($('attrs'), html);
 }
 
+// Zone backgrounds are SVGs built in code (art.js zoneArt, cached). Decoding one ahead of time keeps the
+// Image alive in `preloaded`, so the browser already holds it when the layer switches to it.
+const preloaded = {};
+function preloadZoneArt(z) {
+  if (preloaded[z]) return;
+  const art = zoneArt(z);
+  preloaded[z] = ['far', 'mid', 'ground'].map(k => {
+    const img = new Image();
+    img.src = art[k].slice(5, -2);   // url("…") → …
+    img.decode?.().catch(() => {});
+    return img;
+  });
+}
+
 function renderScene() {
   const z = zoneOf(state.lvl);
   if (ui.sceneZone !== z) {
@@ -217,6 +231,8 @@ function renderScene() {
     $('layMid').style.backgroundImage = art.mid;
     $('layGround').style.backgroundImage = art.ground;
     $('scene').style.setProperty('--fog', art.fog);
+    // Build and decode the next zone's backgrounds while idle, so walking into it doesn't hitch.
+    if (z + 1 < ZONES.length) (window.requestIdleCallback || setTimeout)(() => preloadZoneArt(z + 1));
   }
   const look = JSON.stringify(droneLook());
   if (ui.droneLook !== look) {
@@ -1816,11 +1832,17 @@ export function motionNote() {
   return 'Reduced keeps hit flashes and recoil but stops idle loops, screen shake, scrolling and flying loot.' +
     (state.motion === 'system' ? ` Your system currently asks for <b>${systemReducesMotion() ? 'reduced' : 'full'}</b> motion.` : '');
 }
+export function gfxNote() {
+  return 'Light stops the small looping animations inside the drone, enemy and Outpost art, for slower computers.' +
+    (state.gfx === 'auto' ? ` Auto is using <b>${autoLiteOn() ? 'Light' : 'Full'}</b>${autoLiteOn() ? ': frames were running slow' : ''}.` : '');
+}
 export function settingsModal() {
   showModal(`<h2>⚙️ Settings</h2>
     <div class="kv"><span>Combat effects</span><label class="switch"><input type="checkbox" id="fxToggle" ${state.fx ? 'checked' : ''}><span class="knob"></span></label></div>
     <div class="kv"><span>🎞️ Motion</span><select id="motionSel">${MOTION_MODES.map(m => `<option value="${m.id}" ${state.motion === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
     <p class="muted" id="motionNote" style="font-size:12px;margin:2px 0 6px">${motionNote()}</p>
+    <div class="kv"><span>🖥️ Graphics</span><select id="gfxSel">${GFX_MODES.map(m => `<option value="${m.id}" ${state.gfx === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
+    <p class="muted" id="gfxNote" style="font-size:12px;margin:2px 0 6px">${gfxNote()}</p>
     <div class="kv"><span>💬 Scrappy's feelings</span><select id="feelSel">${FEELING_MODES.map(m => `<option value="${m.id}" ${state.feelings === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
     <div class="kv"><span>🎵 Music volume</span><input type="range" class="vol" id="musicVol" min="0" max="1" step="0.05" value="${state.musicVol}"></div>
     <div class="kv"><span>🔊 Sound effects</span><input type="range" class="vol" id="sfxVol" min="0" max="1" step="0.05" value="${state.sfxVol}"></div>

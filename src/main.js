@@ -18,10 +18,10 @@ import { showWiki } from './wiki.js';
 import './rollers.js';
 import './happenings.js';
 import { applyVolumes, toggleMute, syncMuteButton } from './audio.js';
-import { applyMotion, reducedMotion, systemReducesMotion } from './motion.js';
+import { applyMotion, reducedMotion, systemReducesMotion, applyGfx, noteFrame } from './motion.js';
 import {
   renderPanels, renderHUD, openMenu, closeMenu, showTip, hideTip, placeFloating,
-  showModal, statsModal, showAchievements, settingsModal, motionNote, lootModal, logsModal, showChangelog, changelogUnseen, showChangelogPrompt, hideChangelogPrompt, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
+  showModal, statsModal, showAchievements, settingsModal, motionNote, gfxNote, lootModal, logsModal, showChangelog, changelogUnseen, showChangelogPrompt, hideChangelogPrompt, renderVersion, showOutpost, showExplore, outpostBack, opPeek, selectTrough, bookModal, fuseSelection, setFuseSelection, dismissFuseResult, openLoadoutMenu, toggleSalvageFilter, escapeHTML, positionCoach, handOffToObjective, bayPlan, setBayTab, showFirmware, selectPatch,
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
@@ -321,6 +321,7 @@ document.addEventListener('change', ev => {
     applyMotion();
     $('motionNote').innerHTML = motionNote();
   }
+  if (ev.target.id === 'gfxSel') { state.gfx = ev.target.value; applyGfx(); $('gfxNote').innerHTML = gfxNote(); }
   if (ev.target.id === 'statsToggle') setStatsEnabled(ev.target.checked);
   if (ev.target.id === 'muteToggle') { state.muted = ev.target.checked; applyVolumes(); syncMuteButton(); }
 });
@@ -332,17 +333,24 @@ document.addEventListener('input', ev => {
 // ============================================================
 //  Parallax camera
 // ============================================================
-let camX = 0, camV = 0, lastFrame = performance.now();
+// The layers slide with a transform (compositor only: no repaint, no layout). Each is one background
+// tile wider than the scene, so shifting it by the camera offset modulo the tile width loops seamlessly.
+// A tile is 800×300 drawn at the scene's height (art.js svgUrl, `background-size: auto 100%`).
+let camX = 0, camV = 0, lastFrame = performance.now(), tileW = 0;
+const PARALLAX = [['layFar', 0.2], ['layMid', 0.5], ['layGround', 1]].map(([id, k]) => [$(id), k]);
+new ResizeObserver(() => {
+  tileW = $('layGround').clientHeight * 800 / 300;
+  $('scene').style.setProperty('--tile', Math.ceil(tileW) + 'px');
+}).observe($('scene'));
 function frame(now) {
+  noteFrame(now - lastFrame);
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+  positionCoach();   // reads layout first, before this frame's style writes
   const travelling = !rt.enemy && rt.rebootT <= 0;
   camV += ((travelling ? 260 : 6) - camV) * Math.min(1, dt * 5);
   if (!reducedMotion()) camX += camV * dt;   // reduced motion: the background holds still
-  $('layFar').style.backgroundPositionX = (-camX * 0.2) + 'px';
-  $('layMid').style.backgroundPositionX = (-camX * 0.5) + 'px';
-  $('layGround').style.backgroundPositionX = (-camX) + 'px';
-  positionCoach();
+  if (tileW) for (const [el, k] of PARALLAX) el.style.transform = `translate3d(${-((camX * k) % tileW)}px,0,0)`;
   requestAnimationFrame(frame);
 }
 
@@ -397,6 +405,7 @@ function start() {
   if (firstBoot) gaReached(1);
   startSession(away);
   applyMotion();
+  applyGfx();
   if (state.motion === 'system' && !state.motionNoted && systemReducesMotion()) {
     emit('log', '🎞️ Animations are reduced to match your system setting — change it in ⚙️ Settings.');
     state.motionNoted = true;

@@ -61,6 +61,8 @@ export const CHANGELOG = [
         '📋 The changelog is easier to read: each version folds open, and older ones start closed.',
         '✨ A new part\'s shine now sweeps across it for 3 seconds before it settles into the still gleam.',
         '🌀 Boss parts\' gold rays spin for 3 seconds when they drop (and while you hover them), then hold still. A big hold of boss parts no longer lags the game.',
+        '🖥️ **Smoother on slower computers:** the scrolling background no longer repaints the scene every frame, and the next zone\'s background is prepared ahead of time.',
+        '🎞️ **New Graphics setting:** Light stops the small looping animations inside the drone, enemy and Outpost art. Auto (the default) switches to Light by itself when the game runs slow.',
       ] },
       { name: 'Fixes', items: [
         '♻️ Salvaging a big pile of ✦ signature parts no longer pushes the confirm button off screen: the box is wider and the list scrolls.',

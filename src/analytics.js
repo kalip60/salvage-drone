@@ -7,7 +7,8 @@
 //   dimension 01 the frontier zone (Z01…), so every dashboard can be split by how far the player is
 //   dimension 02 where the game is hosted: itch (itch.io's iframe) · local (?gadebug) · other
 //                (github is still declared for older data, but GitHub Pages no longer sends anything)
-//   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped (step)      value = play seconds
+//   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped:03 (the step up when skipped;
+//                no Step/Done after a skip)                                 value = play seconds
 //                Objective:04 · Achievement:<id> · Story:<id> · Outpost:<building>:L2
 //                Boss:Z03:FirstKill (drone level) · Boss:Z03:Mastery (tier) · Elite:Z02:FirstKill
 //                Boss:Z01:Death:Weak / Boss:Z01:Escape:Resisted (boss HP % left; arm vs the boss:
@@ -159,15 +160,17 @@ on('hybrid', (id, first) => { if (first) design(`Hybrid:${slug(id)}`, play()); }
 on('hazard', (id, what) => used(`hazard:${slug(id)}:${slug(what)}`));
 
 // ---- Tutorial funnel: each step reached, finished or skipped ----
+// Tutorial:Skipped:03 = skipped while step 03 was up. After a skip the steps still tick over in the
+// background (sim.js tutorialStep), so they are no longer sent: the funnel counts only guided players.
 let tutSeen = -1, tutSkipped = false;
 function watchTutorial() {
   const t = state.tut;
   if (tutSeen < 0) { tutSeen = t.step; tutSkipped = !!t.skipped; return; }   // where this load started
+  if (t.skipped && !tutSkipped) { tutSkipped = true; design(`Tutorial:Skipped:${pad(tutSeen)}`, play()); }
   while (tutSeen < t.step && tutSeen < TUTORIAL.length) {
     tutSeen++;
-    design(tutSeen >= TUTORIAL.length ? 'Tutorial:Done' : `Tutorial:Step:${pad(tutSeen)}`, play());
+    if (!tutSkipped) design(tutSeen >= TUTORIAL.length ? 'Tutorial:Done' : `Tutorial:Step:${pad(tutSeen)}`, play());
   }
-  if (t.skipped && !tutSkipped) { tutSkipped = true; design('Tutorial:Skipped', t.step); }
 }
 
 // ---- Batches: scrap flow and feature use since the last flush ----

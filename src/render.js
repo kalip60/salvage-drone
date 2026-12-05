@@ -732,6 +732,7 @@ export function openMenu(el, x, y) {
   if (noHover) html += `<div class="ctx-stats tt-stats">${statLines(it, equipped ? undefined : state.equipped[it.slot])}</div>`;
   if (equipped) {
     const c = upgradeCost(it);
+    html += upgradePreview(it);
     html += `<button class="primary" data-action="upgrade" data-slot="${it.slot}" ${state.scrap < c ? 'disabled' : ''}>🔧 Upgrade (🔩${fmt(c)})</button>`;
     html += `<button data-action="unequip" data-slot="${it.slot}" ${state.inv.length >= cargoMax(state) ? 'disabled' : ''}>⬇ Unequip</button>`;
   } else {
@@ -740,6 +741,16 @@ export function openMenu(el, x, y) {
   }
   if (outpostOpen(state)) html += `<button data-action="openOutpost" data-id="${it.id}">🛠️ Workshop…</button>`;
   showMenu(html, x, y);
+}
+// What the next 🔧 Upgrade gives: each stat now → after, with the gain in green.
+function upgradePreview(it) {
+  const now = itemStats(it), next = itemStats({ ...it, up: it.up + 1 });
+  let rows = '';
+  for (const k in now) {
+    const d = next[k] - now[k];
+    rows += `<div><span class="muted">${STAT_INFO[k].icon} ${STAT_INFO[k].name}</span><span>${fmtStat(k, now[k])} → <b>${fmtStat(k, next[k])}</b>${fmt(d) !== '0' ? ` <span class="up">▲${fmtStat(k, d)}</span>` : ''}</span></div>`;
+  }
+  return `<div class="ctx-label">Upgrade to +${it.up + 1} gives</div><div class="ctx-stats tt-stats up-preview">${rows}</div>`;
 }
 function showMenu(html, x, y, kind = '') {
   const m = $('ctx');

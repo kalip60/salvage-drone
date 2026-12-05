@@ -56,6 +56,7 @@ export const CHANGELOG = [
       ] },
       { name: 'Balance & polish', items: [
         '⚖️ Chapter 2 takes about 4 h to clear.',
+        '🦀 The **Barnacle Tank** (Flooded Metro, stage 5) is softer: 40% less health and 25% less attack. It was a far bigger wall than the Tunnel Leviathan behind it.',
         '🔁 The farm hint now points to a boss from the chapter you\'re stuck in.',
         '🛑 **Auto-advance stops at any wall,** not just bosses: after 3 failed tries in a row at an elite or a stage, it farms the stage before until Scrappy levels up or you tap Retry. Before, an idle drone could die at the same elite all night.',
         '📋 The changelog is easier to read: each version folds open, and older ones start closed.',
@@ -210,7 +211,9 @@ const ALL_ZONES = [
       { name: 'Barnacle Bot', icon: '🦀', resist: 'kinetic' },
       { name: 'Turnstile Mimic', icon: '🚧' },
     ],
-    elite: { name: 'Barnacle Tank', art: 'Barnacle Bot' },
+    // Softened (hpX/atkX × ELITE_HP / ELITE_ATK): live stats (Dec 2026) showed ~9 deaths per player here,
+    // 4× the Leviathan's; the sim's casual bot sat ~10 min at it, now ~3 min.
+    elite: { name: 'Barnacle Tank', art: 'Barnacle Bot', hpX: 0.6, atkX: 0.75 },
     // Softened (hpX/atkX × the usual boss): most players reach it without the Outpost, and the sim's casual
     // bot (no Workshop) took ~2 h in this zone; now ~1 h. The Outpost bots get through only a few minutes sooner.
     boss: { name: 'Tunnel Leviathan', icon: '🐋', weak: 'electric', resist: 'thermal', hpX: 0.45, atkX: 0.45 },

@@ -177,12 +177,12 @@ export function makeEnemy(lvl, avg = false, foe = null) {
   const z = ZONES[zoneOf(lvl)];
   const boss = stageOf(lvl) === 10, elite = isElite(lvl);
   const t = foe || (boss ? z.boss : elite ? eliteOf(zoneOf(lvl)) : pick(z.enemies));
-  const hp = enemyHp(lvl) * (boss ? bossHpMult(lvl) : elite ? ELITE_HP : 1) * (avg ? 1 : rand(0.9, 1.1));
+  const hp = enemyHp(lvl) * (boss ? bossHpMult(lvl) : elite ? ELITE_HP * (z.elite.hpX || 1) : 1) * (avg ? 1 : rand(0.9, 1.1));
   // Normal enemies take the stage's weakness; a resistance to that same type doesn't apply.
   const sw = boss || elite ? null : { weak: stageWeak(lvl), resist: t.resist === stageWeak(lvl) ? undefined : t.resist };
   return {
     ...t, ...sw, boss, elite, lvl, zone: zoneOf(lvl), hp, maxHp: hp,
-    atk: enemyAtk(lvl) * (boss ? 1.5 * (z.boss.atkX || 1) : elite ? ELITE_ATK : 1), def: lvl * 0.4,
+    atk: enemyAtk(lvl) * (boss ? 1.5 * (z.boss.atkX || 1) : elite ? ELITE_ATK * (z.elite.atkX || 1) : 1), def: lvl * 0.4,
     interval: boss ? 2.4 : 2.0, timer: 0,
     timeLeft: boss ? BOSS_TIME : Infinity, timeMax: boss ? BOSS_TIME : Infinity,
   };
@@ -192,6 +192,7 @@ export function makeEnemy(lvl, avg = false, foe = null) {
 export const BOSS_HP = 11;
 export const FIRST_BOSS_HP = 8;
 // A boss's own `hpX` (data.js ZONES) scales it on top, as `atkX` does its attack (makeEnemy).
+// An elite's own `hpX` / `atkX` (ZONES[z].elite) scale ELITE_HP / ELITE_ATK the same way.
 export const bossHpMult = lvl => (zoneOf(lvl) === 0 ? FIRST_BOSS_HP : BOSS_HP * BAL.bossHp) * (ZONES[zoneOf(lvl)].boss.hpX || 1);
 
 export function hitDamage(s, e) {

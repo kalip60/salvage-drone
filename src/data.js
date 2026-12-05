@@ -13,7 +13,7 @@ export const autoSalvageOn = f => typeof f === 'number' ? f > 0
   : !!f && f.rar.length > 0 && (f.plain || f.sig !== 'keep');
 
 export const CHANGELOG = [
-  { version: '0.6', date: '2026-12-03', title: 'Chapter 2',
+  { version: '0.6', date: '2026-12-04', title: 'Chapter 2',
     intro: 'Beat The Meltdown and the Comms Tower comes back online: five new zones, the Crawler, Signal contacts and Scrappy\'s Firmware.',
     sections: [
       { name: 'New zones', items: [

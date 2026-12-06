@@ -7,4 +7,5 @@
 !/itch/screenshots/
 !/itch/banner.png
 !/itch/banner@2x.png
-/crazygames/
+/crazygames/*
+!/crazygames/cover-*.png

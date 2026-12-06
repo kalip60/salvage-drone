@@ -6,6 +6,7 @@
 //   node tools/trailer/record.mjs --cut=tiktok    the vertical (1080×1920) "dress up Scrappy" short (tiktok.js)
 //   node tools/trailer/record.mjs --cut=tiktok15  a 15 s silent vertical cut of it (tiktok15.js)
 //   node tools/trailer/record.mjs --cut=tiktok18  an 18 s silent ad: build your own drone (tiktok18.js)
+//   node tools/trailer/record.mjs --cut=cg-landscape / --cut=cg-portrait   the CrazyGames previews (cg.js)
 //
 // How: serves the repo, opens the game in headless Chrome and plays the scripted director
 // (tools/trailer/director.js) on the live game in real time. Chrome's DevTools screencast captures the
@@ -36,6 +37,9 @@ const CUTS = {
   tiktok15: { director: 'tiktok15.js', W: 720, H: 1280, file: 'salvage-drone-scrappy-15s.mp4', silent: true },
   // 18 s, no sound track: the hook / upgrade / fight-loot-upgrade / scrap-to-legend / CTA ad.
   tiktok18: { director: 'tiktok18.js', W: 720, H: 1280, file: 'salvage-drone-scrap-to-legend-18s.mp4', silent: true },
+  // CrazyGames preview videos (cg.js): silent, opening and closing on the cover. npm run crazygames:video
+  'cg-landscape': { director: 'cg.js', W: 1280, H: 720, file: 'salvage-drone-crazygames-landscape.mp4', silent: true },
+  'cg-portrait': { director: 'cg.js', W: 720, H: 1280, file: 'salvage-drone-crazygames-portrait.mp4', silent: true },
 };
 const cut = CUTS[arg('cut')?.split('=')[1] || 'trailer'];
 if (!cut) throw new Error('unknown --cut; one of ' + Object.keys(CUTS).join(', '));
@@ -90,6 +94,7 @@ try {
   // Gaps in the screencast (the page stalled) show as frozen frames in the video: name them.
   const gaps = list.map((f, i) => i && f.t - list[i - 1].t > 0.12 ? `${list[i - 1].t.toFixed(2)}–${f.t.toFixed(2)} s` : null).filter(Boolean);
   if (gaps.length) log('Stalls (no frames): ' + gaps.join(', '));
+  if (arg('keep')) writeFileSync(join(work, 'frames.json'), JSON.stringify(list));   // frame file → seconds, to inspect
   log(`Captured ${list.length} frames over ${duration.toFixed(1)} s (${(list.length / duration).toFixed(1)} fps from the screencast), audio: ${wall1.rate ? wall1.rate + ' Hz' : 'none'}`);
 
   // ---- Encode (in the browser, WebCodecs), then mux ----

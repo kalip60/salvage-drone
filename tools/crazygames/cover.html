@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Salvage Drone CrazyGames cover</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Russo+One&display=swap" rel="stylesheet">
+<!-- The CrazyGames covers, from the itch cover's scene (tools/itch/cover.html) re-laid out per format:
+     ?f=landscape (960×540 CSS px → 1920×1080), ?f=portrait (400×600 → 800×1200), ?f=square (400×400 → 800×800),
+     and ?f=tall (360×640, 9:16): the first and last frame of the portrait preview video (tools/trailer/cg.js).
+     Their rules: no text but the title, no borders, no icons or badges. tools/crazygames/build.mjs --cover renders them. -->
+<style>
+  html, body { margin: 0; background: #0d1013; }
+  .cover { position: relative; overflow: hidden; font-family: 'Chakra Petch', sans-serif; isolation: isolate; }
+  .abs { position: absolute; }
+  .layer { position: absolute; inset: 0; background-repeat: repeat-x; }
+
+  #sky { filter: saturate(1.25) brightness(1.08); background-size: cover; }
+  .rays { background: repeating-conic-gradient(from 3deg at var(--sx) var(--sy), #ffe2a038 0 5deg, transparent 5deg 13deg);
+    -webkit-mask: radial-gradient(circle at var(--sx) var(--sy), #000 0, #0008 30%, transparent 62%); mask: radial-gradient(circle at var(--sx) var(--sy), #000 0, #0008 30%, transparent 62%); }
+  .sunball { border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(#fffbe8 0, #ffe7a6 30%, #ffc15e 55%, #ff9a3d00 72%); }
+  .far    { filter: brightness(.9); }
+  .mid    { filter: brightness(.75); }
+  .haze   { background: linear-gradient(transparent 46%, #ff9a5a40 66%, transparent 80%); }
+  .ground { filter: brightness(.7); }
+
+  .bg-mob { filter: brightness(.55) saturate(.7) blur(.4px) drop-shadow(0 0 6px #ffb06a66); }
+  .boss { filter: drop-shadow(-3px -3px 0 #ffd98a) drop-shadow(0 10px 0 #00000066) drop-shadow(0 0 22px #ff7a3d55); }
+  .drone { filter: drop-shadow(3px -2px 0 #ffd98acc) drop-shadow(0 10px 0 #00000066); }
+  .drone .d-trail, .drone .d-sparks, .drone .d-alarm, .drone .d-lid { display: none; }
+  .drone .d-flame { transform-origin: 62px 90px; transform: scaleY(1.6); }
+  .shadow { border-radius: 50%; background: #000; opacity: .5; filter: blur(4px); }
+
+  .beam { border-radius: 99px; transform-origin: 0 50%;
+    background: linear-gradient(90deg, #ff7a3d00, #ff7a3d 25%, #ffd27a 70%, #fffbe8);
+    box-shadow: 0 0 18px 4px #ff7a3daa, 0 0 3px #fff; }
+  .beam::after { content: ''; position: absolute; inset: 28% 5%; border-radius: 4px; background: #fffbe8; opacity: .85; }
+  .impact { border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(#fff 0, #fff6c8 12%, #ffd23a 26%, #ff7a3d 44%, #ff7a3d00 70%); mix-blend-mode: screen; }
+  .star { width: 0; height: 0; }
+  .star i { position: absolute; left: -2px; width: 4px; border-radius: 2px; background: linear-gradient(#fff0, #fff, #fff0); }
+
+  .pillar { background: radial-gradient(ellipse 22% 100% at 50% 100%, #fff0f0 0, #ff7a7acc 30%, #ff3b3b55 65%, #ff3b3b00 100%),
+                radial-gradient(ellipse 50% 100% at 50% 100%, #ff3b3b66 0, #ff3b3b00 80%); }
+  .loot { border-radius: 9px; display: grid; place-items: center; transform: rotate(-8deg);
+    background: linear-gradient(#2b343d, #161b20); border: 2px solid var(--c);
+    box-shadow: 0 0 18px var(--c), 0 0 4px var(--c), inset 0 0 10px #000, 0 4px 0 #0008; }
+  .loot svg { width: 75%; height: 75%; }
+
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  .vignette { box-shadow: inset 0 0 160px #000c; }
+  .grade { background: linear-gradient(#0d1013f2 0, #0d1013a6 18%, transparent 40%, transparent 80%, #0d1013b0 100%); }
+  .scan { background: repeating-linear-gradient(0deg, #ffffff07 0 1px, transparent 1px 4px); }
+
+  .title { left: 0; right: 0; text-align: center; font-family: 'Russo One', sans-serif; line-height: .86; }
+  .t1, .t2 { display: block; position: relative; }
+  .t1 { letter-spacing: .04em;
+    background: linear-gradient(#ffffff 0, #e4e9ef 45%, #9aa7b4 52%, #cfd7df 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 0 #14181d) drop-shadow(0 -1px 0 #14181d) drop-shadow(2px 0 0 #14181d) drop-shadow(-2px 0 0 #14181d) drop-shadow(0 6px 0 #000a); }
+  .t2 { letter-spacing: .067em; margin-top: 2px;
+    background: linear-gradient(#fff1b8 0, #ffc23d 38%, #ff9a1a 55%, #e0620e 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 #6e2510) drop-shadow(0 -2px 0 #3a1408) drop-shadow(3px 0 0 #3a1408) drop-shadow(-3px 0 0 #3a1408) drop-shadow(0 9px 0 #000b) drop-shadow(0 0 26px #ff8c2a88); }
+</style>
+</head>
+<body>
+<div class="cover" id="cover">
+  <div class="layer" id="sky"></div>
+  <div class="abs sunball" id="sun"></div>
+  <div class="layer rays"></div>
+  <div class="layer far" id="far"></div>
+  <div class="abs sprite bg-mob" id="lawn"></div>
+  <div class="layer mid" id="mid"></div>
+  <div class="layer haze"></div>
+  <div class="abs sprite bg-mob" id="roomba"></div>
+  <div class="layer ground" id="ground"></div>
+
+  <div class="abs pillar" id="pillar"></div>
+  <div class="abs shadow" id="lootShadow"></div>
+  <div class="abs loot" id="loot" style="--c:#ff3b3b"></div>
+
+  <div class="abs shadow" id="bossShadow"></div>
+  <div class="abs boss" id="boss"></div>
+  <div class="abs shadow" id="droneShadow"></div>
+  <div class="abs drone" id="drone"></div>
+
+  <div class="abs beam" id="beam"></div>
+  <div class="abs impact" id="impact"></div>
+  <div class="abs star" id="star"><i></i><i></i><i></i></div>
+  <svg class="fx" id="particles"></svg>
+
+  <div class="layer grade"></div>
+  <div class="layer vignette"></div>
+  <div class="layer scan"></div>
+
+  <div class="abs title" id="title"><span class="t1" id="t1">SALVAGE</span><span class="t2" id="t2">DRONE</span></div>
+</div>
+<script type="module">
+  import { droneSVG, zoneArt, partSVG } from '../../src/art.js';
+  import { mobArt } from '../../src/mobs.js';
+  import { mulberry32 } from '../../src/util.js';
+
+  // Per format, in CSS px. Boxes are [left, top, width, height]; layers are [background height, y].
+  // The beam runs from the drone's arm tip to a point on the boss, both found from the boxes, so moving
+  // a fighter keeps the shot lined up.
+  const F = {
+    landscape: { W: 960, H: 540, title: { top: 20, t1: 84, t2: 118 },
+      far: [350, 205], mid: [410, 186], ground: [330, 276], sun: [790, 330, 150],
+      drone: [30, 180, 400, 372], boss: [560, 168, 430, 376], loot: [452, 470, 44],
+      lawn: [470, 250, 76, 70], roomba: [640, 380, 70, 64] },
+    portrait: { W: 400, H: 600, title: { top: 26, t1: 58, t2: 82 },
+      far: [330, 300], mid: [380, 286], ground: [300, 370], sun: [300, 410, 130],
+      drone: [-40, 196, 290, 270], tilt: 24, boss: [120, 318, 330, 289], loot: [70, 566, 34],
+      lawn: [262, 214, 58, 54], roomba: [30, 470, 50, 46] },
+    tall: { W: 360, H: 640, title: { top: 34, t1: 54, t2: 76 },
+      far: [330, 340], mid: [380, 326], ground: [300, 410], sun: [280, 450, 130],
+      drone: [-44, 214, 280, 260], tilt: 24, boss: [96, 362, 320, 280], loot: [62, 606, 32],
+      lawn: [238, 236, 56, 52], roomba: [24, 506, 48, 44] },
+    square: { W: 400, H: 400, title: { top: 14, t1: 52, t2: 72 },
+      far: [250, 160], mid: [300, 140], ground: [240, 210], sun: [300, 170, 100],
+      drone: [-22, 168, 236, 220], boss: [190, 140, 250, 219], loot: [186, 364, 30],
+      lawn: [150, 150, 48, 44], roomba: [230, 270, 44, 40] },
+  };
+  const f = F[new URLSearchParams(location.search).get('f')] || F.landscape;
+  const $ = id => document.getElementById(id);
+  const box = (el, [l, t, w, h]) => Object.assign(el.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: (h ?? w) + 'px' });
+
+  Object.assign($('cover').style, { width: f.W + 'px', height: f.H + 'px' });
+  $('title').style.top = f.title.top + 'px';
+  $('t1').style.fontSize = f.title.t1 + 'px';
+  $('t2').style.fontSize = f.title.t2 + 'px';
+
+  const z = zoneArt(0);
+  for (const k of ['sky', 'far', 'mid', 'ground']) $(k).style.backgroundImage = z[k];
+  for (const k of ['far', 'mid', 'ground']) Object.assign($(k).style, { backgroundSize: `auto ${f[k][0]}px`, backgroundPosition: `${-f.W * .1}px ${f[k][1]}px` });
+  const [sx, sy, sr] = f.sun;
+  box($('sun'), [sx, sy, sr]);
+  $('cover').style.setProperty('--sx', sx + 'px'); $('cover').style.setProperty('--sy', sy + 'px');
+
+  box($('drone'), f.drone); box($('boss'), f.boss); box($('lawn'), f.lawn); box($('roomba'), f.roomba);
+  const [dl, dt, dw, dh] = f.drone, [bl, bt, bw, bh] = f.boss;
+  box($('droneShadow'), [dl + dw * .2, dt + dh * 1.02, dw * .57, Math.max(10, dw * .07)]);
+  box($('bossShadow'), [bl + bw * .1, bt + bh * .97, bw * .8, Math.max(12, bw * .07)]);
+  const [lx, ly, ls] = f.loot;   // loot: centre x, ground y, size
+  box($('loot'), [lx - ls / 2, ly - ls * 1.3, ls]);
+  box($('pillar'), [lx - ls * .62, ly - ls * 5.8, ls * 1.25, ls * 5]);
+  box($('lootShadow'), [lx - ls * .57, ly - 4, ls * 1.15, ls * .3]);
+
+  // The drone tilts (default -7°, as on the itch cover); its arm tip is .357 w right of centre and
+  // .013 h above it before the tilt. The impact point is a fraction of the boss box. Measured on the art.
+  const tilt = f.tilt ?? -7, rad = tilt * Math.PI / 180;
+  $('drone').style.transform = `rotate(${tilt}deg)`;
+  const ox = dw * .357, oy = -dh * .013;
+  const s = dw / 300, x0 = dl + dw / 2 + ox * Math.cos(rad) - oy * Math.sin(rad), y0 = dt + dh / 2 + ox * Math.sin(rad) + oy * Math.cos(rad);
+  const x1 = bl + bw * .375, y1 = bt + bh * .52;
+  const len = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(y1 - y0, x1 - x0);
+  Object.assign($('beam').style, { left: x0 + 'px', top: (y0 - 7 * s) + 'px', width: len + 'px', height: 14 * s + 'px', transform: `rotate(${ang}rad)` });
+  box($('impact'), [x1, y1, 120 * s]);
+  Object.assign($('star').style, { left: x1 + 'px', top: y1 + 'px' });
+  [[20, 1], [80, .7], [140, .85]].forEach(([r, k], i) => Object.assign($('star').children[i].style,
+    { height: 92 * s + 'px', top: -46 * s + 'px', transform: `rotate(${r}deg) scaleY(${k})` }));
+
+  $('drone').innerHTML = droneSVG({
+    accent: '#ff8c2a', eye: '#5ee7ff', arm: '#ff7a3d', flame: '#ffb347',
+    chassis: 'Plating', chassisR: 4, sensor: 'Lens', sensorC: '#4ea8ff',
+    armKind: 'thermal', utility: 'Magnet', utilC: '#5fd068', core: 'Dynamo',
+    grafts: { chassis: 'bloom', sensor: 'fern', utility: 'ivy' },
+  }, 'cov');
+  $('boss').innerHTML = mobArt({ name: 'Lawnmower Warlord' }).svg;
+  $('lawn').innerHTML = mobArt({ name: 'Lawn Drone' }).svg;
+  $('roomba').innerHTML = mobArt({ name: 'Feral Roomba' }).svg;
+  $('loot').innerHTML = partSVG('arm', '#ff3b3b', 'electric');
+
+  // Sparks and scrap off the impact, embers in the air.
+  const rnd = mulberry32(7);
+  $('particles').setAttribute('viewBox', `0 0 ${f.W} ${f.H}`);
+  let p = '<defs><filter id="gl"><feGaussianBlur stdDeviation="1.6"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gl)">';
+  for (let i = 0; i < 26; i++) {
+    const a = -Math.PI * (0.15 + rnd() * 1.1), d = (30 + rnd() * 90) * s, l = (8 + rnd() * 16) * s;
+    const x = x1 + Math.cos(a) * d, y = y1 + Math.sin(a) * d * .8;
+    p += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(a) * l}" y2="${y + Math.sin(a) * l * .8}" stroke="${rnd() < .5 ? '#ffe14d' : '#fff3c4'}" stroke-width="${(1.5 + rnd() * 1.5) * s}" stroke-linecap="round"/>`;
+  }
+  const embers = Math.round(f.W * f.H / 9300);
+  for (let i = 0; i < embers; i++) {
+    const x = rnd() * f.W, y = f.H * .3 + rnd() * f.H * .66, r = (.8 + rnd() * 1.8) * Math.max(1, s);
+    p += `<circle cx="${x}" cy="${y}" r="${r}" fill="${rnd() < .6 ? '#ffb347' : '#ffe2a0'}" opacity="${.4 + rnd() * .6}"/>`;
+  }
+  p += '</g>';
+  const gear = (x, y, r, rot, c) => {
+    let g = '';
+    for (let t = 0; t < 8; t++) g += `<rect x="${-r * .22}" y="${-r * 1.28}" width="${r * .44}" height="${r * .5}" rx="1" transform="rotate(${t * 45})"/>`;
+    return `<g transform="translate(${x} ${y}) rotate(${rot})" fill="${c}" stroke="#14181d" stroke-width="1.6">${g}<circle r="${r}"/><circle r="${r * .38}" fill="#14181d"/></g>`;
+  };
+  const bolt = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" stroke="#14181d" stroke-width="1.6"><rect x="-2.5" y="-2" width="14" height="5" rx="1.5" fill="#9aa5b1"/><rect x="-6" y="-5" width="6" height="11" rx="1.5" fill="#c9d1d9"/></g>`;
+  p += gear(x1 + 60 * s, y1 - 86 * s, 9 * s, 12, '#a9b5c1') + gear(x1 - 48 * s, y1 - 94 * s, 6 * s, 30, '#d9dee5') + gear(x1 + 96 * s, y1 - 22 * s, 5 * s, 0, '#8b97a4')
+     + bolt(x1 + 26 * s, y1 - 72 * s, -40) + bolt(x1 + 78 * s, y1 - 52 * s, 70) + bolt(x1 - 32 * s, y1 - 60 * s, 15);
+  $('particles').innerHTML = p;
+
+  await document.fonts.ready;
+  document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

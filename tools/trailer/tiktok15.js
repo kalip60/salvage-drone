@@ -49,7 +49,8 @@ export async function prepare() {
   await wait(600);
 }
 
-export async function run({ mark = () => {} } = {}) {
+// endCard: false stops after the before/after shot (the CrazyGames cut, cg.js, ends on its cover instead).
+export async function run({ mark = () => {}, endCard = true } = {}) {
   if (!$('tt15css')) await prepare();
   mark('start');
   const curtain = $('trCurtain');
@@ -131,6 +132,7 @@ export async function run({ mark = () => {} } = {}) {
   await wait(1300);
 
   // ---- 7. End card: FREE IDLE RPG · PLAY NOW (12.9–15 s) ----------------------------------------
+  if (!endCard) { mark('end'); immortal(false); return; }
   flash(400);
   unhead(); $('ttVs').classList.remove('on');
   const end = $('ttEnd');

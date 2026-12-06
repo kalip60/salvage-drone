@@ -517,4 +517,5 @@ export async function run({ mark = () => {} } = {}) {
 }
 
 // Shared with the other cuts (tiktok.js): the trailer's sounds and game-control helpers.
-export { overlay, sfx, cine, music, immortal, foe, killed, holdSpawn, partNamed, wear, snappy };
+export { overlay, sfx, cine, music, immortal, foe, killed, holdSpawn, partNamed, wear, snappy,
+  curtain, flash, caption, uncaption, title, untitle, logoHTML, lootBurst };

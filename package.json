@@ -15,6 +15,8 @@
     "itch:shots": "node tools/itch/shots.mjs",
     "crazygames": "node tools/crazygames/build.mjs",
     "crazygames:serve": "node tools/crazygames/build.mjs --serve",
+    "crazygames:cover": "node tools/crazygames/build.mjs --cover",
+    "crazygames:video": "node tools/trailer/record.mjs --cut=cg-landscape --out=crazygames && node tools/trailer/record.mjs --cut=cg-portrait --out=crazygames",
     "wiki:shots": "node tools/wiki/shots.mjs"
   }
 }

@@ -17,6 +17,8 @@
 
 import { state } from './state.js';
 import { gaCleared, gaFailed, gaBossFirstKill, gaOffline } from './analytics.js';
+import { happytime, reportProgress } from './platform.js';
+import { ZONES } from './data.js';
 
 const CURVE_MAX = 400, SESSIONS_MAX = 300;
 
@@ -78,6 +80,8 @@ export function bossFirstKill(zone, lvl) {
   const [d, e] = failsAt(lvl);
   T().bosses[zone] = { play: Math.round(state.playTime), level: state.level, tries: d + e + 1, gear: kit() };
   gaBossFirstKill(zone);
+  happytime();
+  reportProgress(100 * Object.keys(T().bosses).length / ZONES.length);
 }
 
 // ---- Time ----

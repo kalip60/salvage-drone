@@ -5,7 +5,8 @@
 //   progression  Z01 / S07   Start when a stage is first reached, Fail on each death or boss escape
 //                            before its first clear, Complete on the first clear
 //   dimension 01 the frontier zone (Z01…), so every dashboard can be split by how far the player is
-//   dimension 02 where the game is hosted: itch (itch.io's iframe) · local (?gadebug) · other
+//   dimension 02 where the game is hosted: itch (itch.io's iframe) · crazygames (the CrazyGames build,
+//                npm run crazygames, or any *.crazygames.* host) · local (?gadebug) · other
 //                (github is still declared for older data, but GitHub Pages no longer sends anything)
 //   design       Tutorial:Step:03 · Tutorial:Done · Tutorial:Skipped:03 (the step up when skipped;
 //                no Step/Done after a skip)                                 value = play seconds
@@ -35,6 +36,7 @@
 import { state } from './state.js';
 import { on } from './events.js';
 import { VERSION, ZONES, TUTORIAL, zoneOf, stageOf } from './data.js';
+import { PLATFORM } from './platform.js';
 
 const GAME_KEY = '2d933338e4d0c5277cf4c0ba44f04a9f';
 const SECRET_KEY = 'e611e931d5b7cd9f4e34ea3efc1ab14730bde64c';
@@ -59,8 +61,10 @@ const loc = globalThis.location || {};
 const HOST = loc.hostname || '';
 const LOCAL = loc.protocol === 'file:' || !HOST || HOST === 'localhost' || HOST.endsWith('.localhost')
   || HOST.endsWith('.local') || HOST === '[::1]' || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(HOST);
-const SITES = ['itch', 'github', 'local', 'other'];
-const site = () => LOCAL ? 'local' : /(^|\.)(itch\.zone|itch\.io|hwcdn\.net)$/.test(HOST) ? 'itch' : HOST.endsWith('.github.io') ? 'github' : 'other';
+const SITES = ['itch', 'github', 'local', 'other', 'crazygames'];
+const site = () => LOCAL ? 'local'
+  : PLATFORM === 'crazygames' || /(^|\.)crazygames\.[a-z.]+$/.test(HOST) ? 'crazygames'
+  :/(^|\.)(itch\.zone|itch\.io|hwcdn\.net)$/.test(HOST) ? 'itch' : HOST.endsWith('.github.io') ? 'github' : 'other';
 const DEBUG = /[?&]gadebug\b/.test(loc.search || '');
 
 const slug = s => String(s).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 32) || 'x';

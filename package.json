@@ -13,6 +13,8 @@
     "itch:serve": "node tools/itch/build.mjs --serve",
     "itch:cover": "node tools/itch/build.mjs --cover",
     "itch:shots": "node tools/itch/shots.mjs",
+    "crazygames": "node tools/crazygames/build.mjs",
+    "crazygames:serve": "node tools/crazygames/build.mjs --serve",
     "wiki:shots": "node tools/wiki/shots.mjs"
   }
 }

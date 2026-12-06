@@ -4,6 +4,7 @@
 import { LOADOUT_COUNT, RARITIES, ZONES, EVENTS, TUTORIAL, TUTORIAL_DROPS, OBJECTIVES, OBJ_UNLOCKS, OBJ_OLD_BOSS_FROM,STORY, TIPS, SEEDS, TROUGHS, FIRST_SEED, HYDRO_ZONE,
   troughCount, regridTroughs, VAULT_ZONE, VAULT_SEEDS, ACHIEVEMENTS, CHAPTERS, SIGNATURES, MAT, MODULE_MAX, TOOLS, CONTACTS, runLength, FIRMWARE } from './data.js';
 import { newTrack, cleanTrack } from './track.js';
+import { storage } from './platform.js';
 
 // The key never changes again — the save format version lives inside the save (`v`).
 export const SAVE_KEY = 'salvage-drone-mvp-v1';
@@ -371,17 +372,17 @@ function fitChapters(s) {
 
 export function save() {
   state.lastSave = Date.now();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  storage.setItem(SAVE_KEY, JSON.stringify(state));
 }
 
 export function load() {
   let raw = null;
-  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage unavailable */ }
+  raw = storage.getItem(SAVE_KEY);
   if (!raw) return false;
   try {
     const data = JSON.parse(raw);
     if (typeof data.v === 'number' && data.v < CURRENT_V) {
-      try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) { /* ignore */ }
+      storage.setItem(BACKUP_KEY, raw);
     }
     state = migrate(data);
     return true;
@@ -389,7 +390,7 @@ export function load() {
 }
 
 export function clearSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+  storage.removeItem(SAVE_KEY);
 }
 
 // ---- Export / import: "SD1:" + base64(UTF-8 JSON) ----

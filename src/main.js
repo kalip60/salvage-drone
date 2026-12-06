@@ -26,6 +26,7 @@ import {
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
+import { initPlatform, platformReady, onSdkSettings } from './platform.js';
 import { askConfirm, askText, showNotice } from './dialog.js';
 
 let saveTimer = null;
@@ -474,4 +475,7 @@ function dockMatchupOnPhones() {
   mq.addEventListener('change', place);
   place();
 }
+await initPlatform();   // CrazyGames build: the SDK (and its saved data) must be up before load()
 start();
+onSdkSettings(applyVolumes);
+platformReady();

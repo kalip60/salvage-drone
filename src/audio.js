@@ -5,6 +5,7 @@ import { ZONES, zoneOf, stageOf } from './data.js';
 import { state } from './state.js';
 import { on } from './events.js';
 import { rt } from './sim.js';
+import { sdkMuted } from './platform.js';
 
 let ctx = null, master, musicBus, musicFilter, sfxBus, delaySend, noiseBuf;
 
@@ -13,7 +14,7 @@ const vol = v => v * v;   // perceptual curve for 0..1 sliders
 export function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
-  master.gain.setTargetAtTime(state.muted ? 0 : 1, t, 0.05);
+  master.gain.setTargetAtTime(state.muted || sdkMuted() ? 0 : 1, t, 0.05);   // the site's mute wins
   musicBus.gain.setTargetAtTime(vol(state.musicVol) * 0.55, t, 0.1);
   sfxBus.gain.setTargetAtTime(vol(state.sfxVol) * 0.8, t, 0.05);
 }
@@ -97,7 +98,7 @@ function noise({ t = ctx.currentTime, dur = 0.2, peak = 0.3, type = 'bandpass', 
 const lastPlayed = {};
 // Rate-limit each sound so fast attack speeds or catch-up ticks never turn into a wall of noise.
 function sfx(name, minGap, fn) {
-  if (!ctx || ctx.state !== 'running' || state.muted || document.hidden) return;
+  if (!ctx || ctx.state !== 'running' || state.muted || sdkMuted() || document.hidden) return;
   const now = ctx.currentTime;
   if (now - (lastPlayed[name] || -1) < minGap) return;
   lastPlayed[name] = now;

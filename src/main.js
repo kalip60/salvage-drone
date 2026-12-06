@@ -26,7 +26,23 @@ import {
 } from './render.js';
 import { $, fmt, fmtTime } from './util.js';
 import { startUpdateCheck } from './update.js';
-import { initPlatform, platformReady, onSdkSettings } from './platform.js';
+import { PLATFORM, initPlatform, platformReady, onSdkSettings } from './platform.js';
+
+// CrazyGames asks for a privacy notice when a game collects data beyond its SDK events (we send
+// GameAnalytics stats). A plain, non-blocking bar until the player closes it; never shown again after.
+function showPrivacyNote() {
+  const bar = document.createElement('div');
+  bar.className = 'update-bar privacy-bar';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>📊 This game sends anonymous play stats (stages reached, play time) via GameAnalytics to help balance it.
+    No names or personal details. Turn them off any time in ⚙️ Settings.</span>`;
+  const btn = document.createElement('button');
+  btn.className = 'primary mini';
+  btn.textContent = 'OK';
+  btn.addEventListener('click', () => { state.privacyNoted = true; save(); bar.remove(); });
+  bar.append(btn);
+  document.body.append(bar);
+}
 import { askConfirm, askText, showNotice } from './dialog.js';
 
 let saveTimer = null;
@@ -477,5 +493,9 @@ function dockMatchupOnPhones() {
 }
 await initPlatform();   // CrazyGames build: the SDK (and its saved data) must be up before load()
 start();
+if (PLATFORM === 'crazygames' && !state.privacyNoted) showPrivacyNote();
 onSdkSettings(applyVolumes);
-platformReady();
+// CrazyGames: gameplay = the Explore fight with no modal or dialog over it; the Outpost, firmware, wiki,
+// achievements and changelog screens count as menus.
+platformReady(() => !$('exploreView').hidden && $('modal').hidden && $('dialog').hidden,
+  [$('exploreView'), $('modal'), $('dialog')]);

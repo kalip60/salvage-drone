@@ -82,6 +82,7 @@ export function newState() {
     fx: true,
     motion: 'full',     // 'full' | 'reduced' | 'system' (follow prefers-reduced-motion)
     gfx: 'auto',        // Graphics: 'auto' (Light once frames run slow) | 'full' | 'light' (motion.js)
+    privacyNoted: false, // CrazyGames build: the play-stats notice was closed (main.js showPrivacyNote)
     motionNoted: false, // the "reduced to match your system" log line was shown, or a mode was picked
     feelings: 'chat',   // Scrappy's feelings: 'chat' (emotes + bubbles) | 'emotes' | 'off'
     stats: true,        // send anonymous play stats to GameAnalytics (analytics.js)

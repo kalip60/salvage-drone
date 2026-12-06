@@ -6,8 +6,8 @@
 //   saves     storage.getItem/setItem/removeItem go through SDK.data (the Data module: localStorage
 //             for guests, synced to the CrazyGames account for signed-in players) when it is up, and
 //             plain localStorage otherwise. On the first SDK boot an existing local save is copied in.
-//   events    loadingStart/Stop around boot, gameplayStart once the game runs (an idle game never
-//             really stops), happytime() on a boss's first kill, reportGameCompletedPercentage by bosses
+//   events    loadingStart/Stop around boot; gameplayStart while playing, gameplayStop while a menu (modal or
+//             dialog) is open; happytime() on a boss's first kill; reportGameCompletedPercentage by bosses
 //   audio     the site's muteAudio setting overrides the in-game sound toggle (audio.js asks sdkMuted())
 //
 // Never calls the SDK when its environment is 'disabled' (any non-CrazyGames host): every call throws there.
@@ -30,9 +30,23 @@ export async function initPlatform() {
   migrateLocal();
 }
 
-// Called once the game is up and ticking.
-export function platformReady() {
-  call(s => { s.game.loadingStop(); s.game.gameplayStart(); });
+// Called once the game is up and ticking. isPlaying() says whether the player is in gameplay right now
+// (not in a menu); it is re-checked whenever the `hidden` attribute of one of `watch` changes, and
+// CrazyGames gets gameplayStart / gameplayStop on each change. Watched rather than hooked, since many
+// places open and close the views and modals.
+export function platformReady(isPlaying = () => true, watch = []) {
+  if (!sdk) return;
+  call(s => s.game.loadingStop());
+  let playing = null;
+  const update = () => {
+    const now = !!isPlaying();
+    if (now === playing) return;
+    playing = now;
+    call(s => now ? s.game.gameplayStart() : s.game.gameplayStop());
+  };
+  const mo = new MutationObserver(update);
+  for (const el of watch) if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  update();
 }
 
 export const happytime = () => call(s => s.game.happytime());

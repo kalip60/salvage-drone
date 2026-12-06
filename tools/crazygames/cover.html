@@ -5,8 +5,8 @@
 <title>Salvage Drone CrazyGames cover</title>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Russo+One&display=swap" rel="stylesheet">
 <!-- The CrazyGames covers, from the itch cover's scene (tools/itch/cover.html) re-laid out per format:
-     ?f=landscape (960×540 CSS px → 1920×1080), ?f=portrait (400×600 → 800×1200), ?f=square (400×400 → 800×800),
-     and ?f=tall (360×640, 9:16): the first and last frame of the portrait preview video (tools/trailer/cg.js).
+     ?f=landscape (960×540 CSS px → 1920×1080), ?f=portrait (400×600 → 800×1200), ?f=square (400×400 → 800×800).
+     The 2:3 portrait one is also the first and last frame of the portrait preview video (tools/trailer/cg.js).
      Their rules: no text but the title, no borders, no icons or badges. tools/crazygames/build.mjs --cover renders them. -->
 <style>
   html, body { margin: 0; background: #0d1013; }
@@ -111,10 +111,6 @@
       far: [330, 300], mid: [380, 286], ground: [300, 370], sun: [300, 410, 130],
       drone: [-40, 196, 290, 270], tilt: 24, boss: [120, 318, 330, 289], loot: [70, 566, 34],
       lawn: [262, 214, 58, 54], roomba: [30, 470, 50, 46] },
-    tall: { W: 360, H: 640, title: { top: 34, t1: 54, t2: 76 },
-      far: [330, 340], mid: [380, 326], ground: [300, 410], sun: [280, 450, 130],
-      drone: [-44, 214, 280, 260], tilt: 24, boss: [96, 362, 320, 280], loot: [62, 606, 32],
-      lawn: [238, 236, 56, 52], roomba: [24, 506, 48, 44] },
     square: { W: 400, H: 400, title: { top: 14, t1: 52, t2: 72 },
       far: [250, 160], mid: [300, 140], ground: [240, 210], sun: [300, 170, 100],
       drone: [-22, 168, 236, 220], boss: [190, 140, 250, 219], loot: [186, 364, 30],

@@ -39,7 +39,7 @@ const CUTS = {
   tiktok18: { director: 'tiktok18.js', W: 720, H: 1280, file: 'salvage-drone-scrap-to-legend-18s.mp4', silent: true },
   // CrazyGames preview videos (cg.js): silent, opening and closing on the cover. npm run crazygames:video
   'cg-landscape': { director: 'cg.js', W: 1280, H: 720, file: 'salvage-drone-crazygames-landscape.mp4', silent: true },
-  'cg-portrait': { director: 'cg.js', W: 720, H: 1280, file: 'salvage-drone-crazygames-portrait.mp4', silent: true },
+  'cg-portrait': { director: 'cg.js', W: 720, H: 1080, file: 'salvage-drone-crazygames-portrait.mp4', silent: true },
 };
 const cut = CUTS[arg('cut')?.split('=')[1] || 'trailer'];
 if (!cut) throw new Error('unknown --cut; one of ' + Object.keys(CUTS).join(', '));

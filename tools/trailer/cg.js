@@ -3,7 +3,7 @@
 // no sped-up footage). One module, two cuts, picked by the page's shape:
 //   landscape (1280×720 CSS → 1920×1080): fights across the zones, loot raining into the cargo hold,
 //     a boss going down. Trailer shots (director.js) without its letterbox bars.
-//   portrait (720×1280 CSS → 1080×1920): the 15 s "customise Scrappy" short (tiktok15.js) without its
+//   portrait (720×1080 CSS → 1080×1620, the 2:3 CrazyGames asks for): the 15 s "customise Scrappy" short (tiktok15.js) without its
 //     PLAY NOW end card.
 // Recorded by record.mjs --cut=cg-landscape / --cut=cg-portrait; npm run crazygames:video does both.
 
@@ -18,10 +18,10 @@ const $ = id => document.getElementById(id);
 const portrait = () => innerHeight > innerWidth;
 
 // The cover, drawn by tools/crazygames/cover.html in an iframe over everything, scaled to fill the
-// frame (its 'landscape' layout is 960×540, 'tall' is 360×640: both the video's own shape).
+// frame (its 'landscape' layout is 960×540, 'portrait' is 400×600: both the video's own shape).
 async function coverLayer() {
   if ($('cgCover')) return;
-  const [f, w, h] = portrait() ? ['tall', 360, 640] : ['landscape', 960, 540];
+  const [f, w, h] = portrait() ? ['portrait', 400, 600] : ['landscape', 960, 540];
   const wrap = document.createElement('div');
   wrap.id = 'cgCover';
   Object.assign(wrap.style, { position: 'fixed', inset: 0, zIndex: 2147483000, overflow: 'hidden', background: '#0d1013',

@@ -13,7 +13,7 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function copyGame(dest, html = s => s) {
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
-  for (const f of ['index.html', 'style.css', 'version.json', 'src']) cpSync(join(root, f), join(dest, f), { recursive: true });
+  for (const f of ['index.html', 'style.css', 'version.json', 'src', 'img']) cpSync(join(root, f), join(dest, f), { recursive: true });
   const index = join(dest, 'index.html');
   writeFileSync(index, html(readFileSync(index, 'utf8')));
   console.log(`game   → ${relative(root, dest)}${sep}`);
